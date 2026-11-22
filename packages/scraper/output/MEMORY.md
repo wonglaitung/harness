@@ -216,7 +216,36 @@
 
 ## 2026-11-21 提取
 
+## 2026-11-22 提取
+
 ## 注意事项
+
+### 新范式/工具
+- **OpenSRE — CI 失败归因 Agent：把「红构建」从重跑变成可分摊的调查** - https://github.com/trending/python?since=daily
+
+### 新范式/工具
+- **Phone Harness — 真实手机即 Agent 端点（无 root / 无越狱 / 零安装）** - https://github.com/trending/python?since=daily
+
+### 新范式/工具
+- **Zero C# — Runtime-Extraction：保留语言、删掉运行时** - https://onurgumus.github.io/zero-csharp/index.html
+
+### 新范式/工具
+- **ClawDOS — Harness-on-Metal：把 Agent Harness 下沉到 4.77MHz 裸机** - http://ricapar.net/ClawDOS/
+
+### 新范式/工具
+- **Community-Certified Proof Export（社区认证式证明导出）** - https://leanprover-community.github.io/blog/posts/riemann-hypothesis/
+
+### 新范式/工具
+- **Foolscap — 拒绝代写的写作 AI：只做「关联/悬空」提示，且引用作者自己的原话** - https://foolscap.works/
+
+### 新范式/工具
+- **OpenComputer — 云 Agent 的延迟平价：把「后台 Agent」当作一个需要被否证的等价性谬误** - https://opencomputer.dev/blog/cloud-agents-as-fast-as-local/
+
+### 新范式/工具
+- **Machine Code Programming：LLM 直接对可执行文件字节读写，反汇编器变成可选** - https://sgiannopoulos.github.io/blog/machine-code-programming/
+
+### 新范式/工具
+- **Inkling 2 Mini — Looped Transformer：把「推理深度」从「CoT 长度」里拆出来** - https://thinkingmachines.ai/news/inkling-2-mini/
 
 ### 新范式/工具
 - **Dettato — 音频转 MIDI 效率提升 60 倍的专用模型** - https://kobi.music/research/dettato
