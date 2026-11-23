@@ -218,7 +218,21 @@
 
 ## 2026-11-22 提取
 
+## 2026-11-23 提取
+
 ## 注意事项
+
+### 新范式/工具
+- **Worker 755 — Harness-Role Inversion（把 Agent 编排结构反转成可玩的拟真界面）** - https://github.com/gulivan/worker755
+
+### 新范式/工具
+- **Protected Reasoning Traces（受保护推理轨迹：把思维链升格为需独立防护的资产类）** - https://openai.com/index/combatting-adversarial-distillation
+
+### 新范式/工具
+- **fast-anything — Verified Partial Porting（记录-回放门控的热点函数局部移植）** - https://github.com/EL4CTEO/fast-anything
+
+### 新范式/工具
+- **Perplexity-as-Pacing-Metric（困惑度即产业级安全节奏度量）** - https://openai.com/index/perplexity-and-intelligence/
 
 ### 新范式/工具
 - **OpenSRE — CI 失败归因 Agent：把「红构建」从重跑变成可分摊的调查** - https://github.com/trending/python?since=daily
