@@ -220,7 +220,24 @@
 
 ## 2026-11-23 提取
 
+## 2026-11-25 提取
+
 ## 注意事项
+
+### 新范式/工具
+- **MedChemBench — 把「多性质权衡」立为药物化学评估单元** - https://openai.com/index/introducing-medchembench
+
+### 新范式/工具
+- **Heretic 2 — Scorer-Pluggable Steering as a Model Modification Primitive（打分器即行为旋钮：免训练、可写的模型行为改写原语）** - https://github.com/trending/python?since=daily
+
+### 新范式/工具
+- **MedChemBench — Trade-off Reasoning as the Eval Unit（把「多性质权衡」而非「单点正确答案」立为药物化学评估单元）** - https://openai.com/index/introducing-medchembench
+
+### 新范式/工具
+- **Shirudo — Shield-as-Patch-Precedent（Agent 生成的 eBPF 临时盾，把「打补丁前的空窗期」变成可签名、可存证的交付物）** - https://openai.com/index/introducing-shirudo/
+
+### 新范式/工具
+- **Songe — Idle-Compute Self-Distillation（把「闲置算力」变成模型自我改进的调度窗口）** - https://github.com/sous-labs/songe
 
 ### 新范式/工具
 - **Worker 755 — Harness-Role Inversion（把 Agent 编排结构反转成可玩的拟真界面）** - https://github.com/gulivan/worker755
