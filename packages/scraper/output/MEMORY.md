@@ -222,7 +222,24 @@
 
 ## 2026-11-25 提取
 
+## 2026-11-26 提取
+
 ## 注意事项
+
+### 新范式/工具
+- **Text-in-Text-out Brain + Thin Voice Shell（瘦声壳：语音是 Agent 外围的两层，本体只见文本）** - https://huggingface.co/blog/ibm-research/an-indic-voice-agent-with-cuga
+
+### 新范式/工具
+- **PenGPT — Strokes-as-Tokens（笔迹即语言：十符号笔画字母表 + BPE 统一书写与绘画）** - https://greydanus.github.io/2026/11/12/pengpt/
+
+### 新范式/工具
+- **Latency-as-Fingerprint（延迟即指纹：用 p99/p50 一致性与 tokenizer-延迟相关性反推模型血缘）** - https://modaic.dev/blog/latency-doesnt-lie
+
+### 新范式/工具
+- **Intrinsic Protein Design（内在蛋白设计：通用推理模型取代专用生物模型）** - https://openai.com/index/gpt-6-models-demonstrate-intrinsic-protein-design-capabilities
+
+### 新范式/工具
+- **Agentic Algorithm Engineering (AAE) — 可证伪假设门控的补丁优化** - https://chszlab.github.io/AgenticAlgorithmEngineering/
 
 ### 新范式/工具
 - **MedChemBench — 把「多性质权衡」立为药物化学评估单元** - https://openai.com/index/introducing-medchembench
