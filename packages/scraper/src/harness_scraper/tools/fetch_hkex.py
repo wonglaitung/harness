@@ -1,17 +1,18 @@
 """
 FetchHKEXTool - SDK Tool for fetching HK stock market data via AkShare.
 
-Uses AkShare's stable APIs (东方财富源) instead of fragile HKEX web scraping:
-- Real-time HK stock quotes and movements
-- High volume / significant price changes
-- Major announcements
+Uses AkShare's HK spot APIs with a source fallback chain:
+1. stock_hk_spot_em (东方财富, 全市场)
+2. stock_hk_main_board_spot_em (东方财富, 主板)
+3. stock_hk_spot (新浪财经, 全市场)
 
-This is production-ready and maintained by the open source community.
+Data-source failures are surfaced as tool errors instead of empty results, so
+the agent can apply its own fallback (e.g. media sources) and label the report
+accordingly.
 """
 
 import asyncio
 import logging
-from datetime import datetime
 from typing import Any
 
 import pandas as pd
@@ -21,17 +22,22 @@ from harness.types import ToolResult
 
 logger = logging.getLogger(__name__)
 
-# Default volume threshold: 50M HKD
 DEFAULT_VOLUME_THRESHOLD = 50_000_000
-# Default price change threshold: 3%
 DEFAULT_PCT_THRESHOLD = 3.0
+DEFAULT_LIMIT = 20
+
+MAX_ATTEMPTS_PER_SOURCE = 2
+SOURCE_BACKOFF_SECONDS = 1.0
+SOURCES = ("stock_hk_spot_em", "stock_hk_main_board_spot_em", "stock_hk_spot")
+REQUIRED_COLUMNS = ("代码", "名称", "最新价", "涨跌幅", "成交额")
+
+
+class FetchHKEXError(RuntimeError):
+    """Raised when every HK spot data source fails."""
 
 
 class FetchHKEXTool(Tool):
-    """Fetch HK stock market data: real-time quotes, significant movements, high volume stocks.
-
-    Uses AkShare (东方财富源) which is stable and community-maintained.
-    """
+    """Fetch HK stock market data: real-time quotes, significant movements, high volume stocks."""
 
     @property
     def name(self) -> str:
@@ -39,7 +45,7 @@ class FetchHKEXTool(Tool):
 
     @property
     def description(self) -> str:
-        return "Fetch Hong Kong stock market data: real-time quotes, significant price movements, and high volume stocks. Uses stable AkShare APIs. Returns stocks with major movements for LLM analysis."
+        return "Fetch Hong Kong stock market data: real-time quotes, significant price movements, and high volume stocks. Uses AkShare with a multi-source fallback chain."
 
     @property
     def input_schema(self) -> dict[str, Any]:
@@ -61,7 +67,7 @@ class FetchHKEXTool(Tool):
                 "focus_codes": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "Focus on specific stock codes (e.g., ['00700', '03690'])",
+                    "description": "Focus on specific stock codes (e.g., ['00700', '03690']); thresholds are bypassed for these codes",
                 },
             },
         }
@@ -73,34 +79,36 @@ class FetchHKEXTool(Tool):
     ) -> ToolResult:
         volume_threshold = arguments.get("volume_threshold", DEFAULT_VOLUME_THRESHOLD)
         pct_threshold = arguments.get("pct_threshold", DEFAULT_PCT_THRESHOLD)
-        limit = arguments.get("limit", 20)
+        limit = arguments.get("limit", DEFAULT_LIMIT)
         focus_codes = arguments.get("focus_codes", [])
 
         try:
-            # Fetch HK stock data via AkShare
             stocks = await self._fetch_hk_stocks(
                 volume_threshold=volume_threshold,
                 pct_threshold=pct_threshold,
                 focus_codes=focus_codes,
                 limit=limit,
             )
-
-            # Format output
-            content = self._format_stocks(stocks)
-
             return ToolResult(
                 tool_call_id="",
                 success=True,
-                content=content,
+                content=self._format_stocks(stocks),
             )
-
-        except Exception as e:
-            logger.error(f"Failed to fetch HK stock data: {e}")
+        except FetchHKEXError as e:
+            logger.error("HK spot data unavailable: %s", e)
             return ToolResult(
                 tool_call_id="",
                 success=False,
                 content="",
-                error=f"Failed to fetch HK stock data: {str(e)}",
+                error=str(e),
+            )
+        except Exception as e:
+            logger.error("Failed to fetch HK stock data: %s", e)
+            return ToolResult(
+                tool_call_id="",
+                success=False,
+                content="",
+                error=f"Failed to fetch HK stock data: {type(e).__name__}: {e}",
             )
 
     async def _fetch_hk_stocks(
@@ -110,87 +118,111 @@ class FetchHKEXTool(Tool):
         focus_codes: list[str],
         limit: int,
     ) -> list[dict]:
-        """Fetch HK stock data using AkShare in thread pool."""
         loop = asyncio.get_running_loop()
+        errors: list[str] = []
+        df = pd.DataFrame()
 
-        try:
-            # Run AkShare in thread pool (it's synchronous)
-            df = await loop.run_in_executor(None, self._get_hk_spot_data)
+        for source in SOURCES:
+            for attempt in range(MAX_ATTEMPTS_PER_SOURCE):
+                candidate: pd.DataFrame | None = None
+                try:
+                    raw = await loop.run_in_executor(None, self._get_hk_spot_data, source)
+                    candidate = self._normalize_columns(raw)
+                except Exception as e:
+                    errors.append(f"{source}: {type(e).__name__}: {e}")
 
+                if candidate is not None and not candidate.empty:
+                    df = candidate
+                    break
+                if candidate is not None and candidate.empty:
+                    errors.append(f"{source}: empty dataframe")
+
+                if attempt + 1 < MAX_ATTEMPTS_PER_SOURCE:
+                    await asyncio.sleep(SOURCE_BACKOFF_SECONDS * (attempt + 1))
+
+            if not df.empty:
+                break
+
+        if df.empty:
+            raise FetchHKEXError(
+                "All HK spot data sources failed; fall back to media sources and label "
+                "the report as unverified. Attempts: " + " | ".join(errors[-6:])
+            )
+
+        df = self._clean_dataframe(df)
+
+        if focus_codes:
+            df = df[df["代码"].isin(focus_codes)]
             if df.empty:
-                logger.warning("AkShare returned empty data")
-                return []
+                raise FetchHKEXError(
+                    f"focus_codes not found in HK spot data: {focus_codes}"
+                )
+            df = df.sort_values("成交额", ascending=False).head(limit)
+        else:
+            df = df[df["成交额"] >= volume_threshold]
+            df = df[df["涨跌幅"].abs() >= pct_threshold]
+            df = df.sort_values("成交额", ascending=False).head(limit)
 
-            # Clean data
-            df = self._clean_dataframe(df)
+        stocks = []
+        for _, row in df.iterrows():
+            stocks.append({
+                "code": row["代码"],
+                "name": row["名称"],
+                "price": row["最新价"],
+                "pct_change": row["涨跌幅"],
+                "volume": row["成交额"],
+                "turnover_rate": row.get("换手率", 0),
+                "url": f"https://guba.eastmoney.com/list,hk{row['代码']}.html",
+            })
 
-            # Filter by volume
-            df = df[df['成交额'] >= volume_threshold]
+        return stocks
 
-            # Filter by price change
-            df = df[df['涨跌幅'].abs() >= pct_threshold]
-
-            # Filter by focus codes if specified
-            if focus_codes:
-                df = df[df['代码'].isin(focus_codes)]
-
-            # Sort by volume descending
-            df = df.sort_values('成交额', ascending=False)
-
-            # Limit results
-            df = df.head(limit)
-
-            # Convert to list of dicts
-            stocks = []
-            for _, row in df.iterrows():
-                stocks.append({
-                    "code": row['代码'],
-                    "name": row['名称'],
-                    "price": row['最新价'],
-                    "pct_change": row['涨跌幅'],
-                    "volume": row['成交额'],
-                    "turnover_rate": row.get('换手率', 0),
-                    "url": f"https://guba.eastmoney.com/list,hk{row['代码']}.html",
-                })
-
-            return stocks
-
-        except Exception as e:
-            logger.error(f"Error in _fetch_hk_stocks: {e}")
-            return []
-
-    def _get_hk_spot_data(self) -> pd.DataFrame:
-        """Get HK stock spot data via AkShare (runs in thread pool)."""
+    def _get_hk_spot_data(self, source: str) -> pd.DataFrame:
         try:
             import akshare as ak
-            return ak.stock_hk_spot_em()
-        except ImportError:
-            logger.error("akshare not installed. Run: pip install akshare")
+        except ImportError as e:
+            raise FetchHKEXError("akshare not installed. Run: pip install akshare") from e
+
+        fetch = getattr(ak, source, None)
+        if fetch is None:
+            raise FetchHKEXError(f"akshare does not provide source: {source}")
+        return fetch()
+
+    def _normalize_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+        if df is None or df.empty:
             return pd.DataFrame()
 
-    def _clean_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Clean and convert dataframe columns."""
-        # Convert numeric columns
-        df['成交额'] = pd.to_numeric(df['成交额'], errors='coerce').fillna(0)
-        df['涨跌幅'] = pd.to_numeric(df['涨跌幅'], errors='coerce').fillna(0)
-        df['最新价'] = pd.to_numeric(df['最新价'], errors='coerce').fillna(0)
+        df = df.copy()
+        if "名称" not in df.columns and "中文名称" in df.columns:
+            df = df.rename(columns={"中文名称": "名称"})
 
+        missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+        if missing:
+            raise FetchHKEXError(f"data source missing columns: {missing}")
+
+        if "换手率" not in df.columns:
+            df["换手率"] = 0
+        return df
+
+    def _clean_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        for col in ("成交额", "涨跌幅", "最新价", "换手率"):
+            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0)
         return df
 
     def _format_stocks(self, stocks: list[dict]) -> str:
-        """Format stocks for output."""
         if not stocks:
             return "No significant HK stock movements found matching criteria."
 
         lines = ["## 港股异动监控\n"]
 
         for stock in stocks:
-            direction = "📈" if stock['pct_change'] > 0 else "📉"
+            direction = "📈" if stock["pct_change"] > 0 else "📉"
             lines.append(f"### {direction} {stock['name']} ({stock['code']}.HK)")
             lines.append(f"- 最新价: {stock['price']:.2f} 港元")
             lines.append(f"- 涨跌幅: **{stock['pct_change']:.2f}%**")
-            lines.append(f"- 成交额: {stock['volume']/1_000_000:.1f} 百万港元")
-            if stock.get('turnover_rate'):
+            lines.append(f"- 成交额: {stock['volume'] / 1_000_000:.1f} 百万港元")
+            if stock.get("turnover_rate"):
                 lines.append(f"- 换手率: {stock['turnover_rate']:.2f}%")
             lines.append(f"- 股吧: {stock['url']}")
             lines.append("")
