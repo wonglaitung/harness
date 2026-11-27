@@ -224,7 +224,69 @@
 
 ## 2026-11-26 提取
 
+## 2026-11-27 提取
+
 ## 注意事项
+
+### 港股分析
+- **南向覆盖三连降vs港股通互联网ETF持续扬升---「南向大额流入」右侧信号必须降级为无效**
+
+### 港股分析
+- **恒生科技扩容日---AI概念集体走强---制度性左侧信号首次获得价格端确认（含11-23「扩容难改弱势」判断被证伪）**
+
+### 港股分析
+- **2026-11-27 港股Alpha全景 — 恒科扩容生效在即、光通信证伪复盘、工程机械轮动确认、宏观否决层维持**
+
+### 港股分析
+- **工程机械板块集体走强---三一国际+6.13%领涨---周期股轮动右侧信号（内需政策链条的滞后确认）**
+
+### 港股分析
+- **光通信板块反弹---罗博特科+10%中际旭创+6%---11-17「需求下修」空头判断7个交易日后被价格证伪（含左侧机会重估）**
+
+### 港股分析
+- **美债10Y跌破5.00%至4.85% — 但高盛指美联储明年初"加息" — 降息叙事证伪 + 南向三连降至275只**
+
+### 港股分析
+- **创新药板块全线走高 — 中国生物制药+5% — 催化剂未披露的"待验证左侧信号"**
+
+### 港股分析
+- **恒生科技指数2020年推出以来首次扩容 — AI算力/半导体/机器人纳入 — 制度性被动买入左侧信号**
+
+### 新范式/工具
+- **Deterministic-Bookends Agent Runtime（确定性首尾 + Agentic 中段）** - https://openai.com/business/customer-stories/ifood
+
+### 新范式/工具
+- **Three-Era Eval Design + Harness-Variance Attribution（三代评估划分 + Harness 方差归因）** - https://huggingface.co/blog/agentic-evals
+
+### 新范式/工具
+- **Ceiling-First Hill-Climbing Skill（天花板优先的爬山协议：把推理优化写成 Agent 可执行的实验纪律）** - https://huggingface.co/blog/inkling-2-mini-inference-hillclimb
+
+### 新范式/工具
+- **Riemann Handbook — Human-Readable Companion to Machine-Checked Proof（机器可验证证明的人类可读伴生本）** - https://github.com/tamnd/riemann-handbook
+
+### 新范式/工具
+- **Nemotron 3.5 Parse — Render-then-Invert（渲染逆问题造数据）+ 多解容忍的 RLVR**
+
+### 新范式/工具
+- **llama-cpp-rdna-boosts — Patch-Stack Fork（补丁栈而非硬分叉）+ Cognition-Sacrificing Optimization 反模式**
+
+### 新范式/工具
+- **Google Workspace AI Tools Addendum — Declared-Agent Gate（Agent 自声明门）+ Memory-Retention Cap**
+
+### 新范式/工具
+- **grh-lean（Anthropic）— Machine-Checked-Only Proof：把证明可信度从「有人读过」转移到「公理审计」** - https://github.com/lsernau/grh-lean
+
+### 新范式/工具
+- **Scientific Trust Dimensions — 把「研究诚信」立为 Agent 的评估维度**
+
+### 新范式/工具
+- **Skill-Compounded Clean-Room Porting — 技能复利式净室移植（auto-rockbox / arb）**
+
+### 新范式/工具
+- **Matched-Budget Cooperation Test — 等预算合作检验 + 共享策略 Swarm RL**
+
+### 新范式/工具
+- **MOAT — 会员制批发 Token（Membership-Wholesale Token Pooling）**
 
 ### 新范式/工具
 - **Text-in-Text-out Brain + Thin Voice Shell（瘦声壳：语音是 Agent 外围的两层，本体只见文本）** - https://huggingface.co/blog/ibm-research/an-indic-voice-agent-with-cuga
