@@ -229,6 +229,51 @@
 ## 注意事项
 
 ### 港股分析
+- **2026-11-27 港股Alpha收市最终裁决 — 曲线由熊陡103bp转为趋平69bp（衰退预期分支触发）、恒科扩容A级三度确认仍无名单、仓位上限下调至20%**
+
+### 港股分析
+- **2026-11-27 港股 Alpha 收市 A 级验证 — 恒指公司官方收盘 +6.45%、成分股仍为 30 只（扩容无官方确认）、权重股 vs 广度拆解**
+
+### 港股分析
+- **2026-11-27 港股Alpha收市补充裁决 — 迅策+18.87%/琻捷+19.77% 新捕获异动、工具降级披露、宏观数据口径修正与验收状态**
+
+### 港股分析
+- **Alpha信号#4 创新药板块全线走高---中国生物制药+5---催化剂两次抓取均缺失的待验证信号**
+
+### 港股分析
+- **Alpha#3 恒科扩容确认但南向三连降275只+单日净卖213亿---「南向大额流入」右侧信号正式失效**
+
+### 港股分析
+- **Alpha#2 港股大模型双雄午后涨超20---智谱MINIMAX-W---AI叙事扩散的末端环节与最后一棒风险**
+
+### 港股分析
+- **Alpha#1 恒生科技指数首次扩容---制度性被动买入左侧信号---进入追高危险区**
+
+### 港股分析
+- **2026-11-27 港股Alpha收盘裁决 — 6信号分类裁决、恒科扩容追高危险区、南向右侧信号正式失效**
+
+### 新范式/工具
+- **NormalScript — Pausable Code-Mode Runtime（暂停即字节）** - https://psychoscript.com/
+
+### 新范式/工具
+- **academic-research-skills (ARS) — Claim-Faithfulness Gate（引用忠实度硬门禁）** - https://github.com/Imbad0202/academic-research-skills
+
+### 新范式/工具
+- **Mason — Agent-Scoped Columnar Read Replica（Agent 专属凭证即数据边界）** - https://masondata.ai/
+
+### 新范式/工具
+- **AutoClip — Stream-End as Ingest Trigger（下播即剪辑触发）+ 剪辑台即 MCP 端点**
+
+### 新范式/工具
+- **CodeGraph — Freshness-as-Invariant Code Graph（索引新鲜度即不变量）**
+
+### 新范式/工具
+- **CLI Agent Orchestrator (CAO) — Process-Fidelity Orchestration（进程保真编排）**
+
+### 新范式/工具
+- **Nod (n8n) — 成果范围授权：把「逐步审批」换成「成果信封 + 本地决策模型门」** - https://nod.n8n.io/docs/trust/approvals/
+
+### 港股分析
 - **2026-11-27 港股Alpha收盘裁决 — 全日轮动链条完整复盘、扩容行情性质定级与左侧机会清单最终结论**
 
 ### 港股分析
