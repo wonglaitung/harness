@@ -226,7 +226,72 @@
 
 ## 2026-11-27 提取
 
+## 2026-11-28 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-11-28 港股Alpha终局补验 — 恒指公司A级原文证伪「扩容已生效」叙事 — 恒科成分股仍为30只**
+
+### 港股分析
+- **2026-11-28 港股Alpha收市裁决 — 宏观否决层升级（10Y 4.85%→4.94%反弹9bp）+ 三个待验证信号统一降级 + 左侧机会仅1个合格**
+
+### 港股分析
+- **Alpha#2 创新药板块全线走高——"重磅利好"催化剂两次抓取均未披露——仅有果没有因的待验证左侧信号**
+
+### 港股分析
+- **Alpha#1 潮玩三强注销式回购集群 — 泡泡玛特8.7亿+名创10.71亿+布鲁可1.35亿 — 消费板块首个「注销式」回购集群（待验证：缺港交所原文）**
+
+### 新范式/工具
+- **CI-Scheduled Benchmark Bucket（基准结果即公开数据桶）** - https://huggingface.co/blog/ggml-org/llamacpp-amd-bench
+
+### 新范式/工具
+- **Experiment-Cost Collapse — Agent 把「值不值得折腾」的阈值从一晚压到十分钟** - https://janlukas.blog/posts/ai-self-hosting
+
+### 新范式/工具
+- **Latent User Model Disclosure — 用虚构群聊把模型的「私下看法」变成可读产物** - https://construct22.com/
+
+### 新范式/工具
+- **Silent Modality for Agent Input（静默输入通道：无麦克风、无出声的唇读式 Agent 输入）** - https://news.ycombinator.com/item?id=50655639
+
+### 新范式/工具
+- **QMD — Context-Tree Hybrid Search（上下文树 + 类型化子查询路由的本地检索层）** - https://news.ycombinator.com/item?id=46689289
+
+### 新范式/工具
+- **Snapshot-per-Turn Durable Sandbox（回合即快照 / Coordinated Snapshot）** - https://github.com/hatchet-dev/brickie
+
+### 新范式/工具
+- **Self-Describing Binary + Snapshot-Ref（二进制自带技能 + 快照引用句柄）** - https://github.com/trending/rust?since=daily
+
+### 新范式/工具
+- **Body-Facts Harness + Replay-Diff Gate（Cerulion）** - https://github.com/cerulion-inc/cerulion#harness-results
+
+### 新范式/工具
+- **Branch-per-Agent Typed World Model（Omnigraph）** - https://github.com/trending/rust?since=daily
+
+### 新范式/工具
+- **Mainstream Verifiable Language（主流可验证语言）— 把「验证」从研究者的祭司阶层下放到普通工程师的采纳问题** - https://blainehansen.me/post/mainstream-verifiable-language/
+
+### 新范式/工具
+- **GPT-6.2 Astra — Autonomous Archival Attribution（自主档案归因）** - https://generativehistory.substack.com/p/gpt-62-astra-solves-a-historical
+
+### 新范式/工具
+- **Declared-vs-Implemented Divergence（声明-实现背离）— 编码 Agent 的第三类失败模式** - https://twitter.com/RealAstropulse/status/2126119408997466389
+
+### 新范式/工具
+- **Pi (earendil-works) — Permissions-by-Documentation：把隔离从 Harness 原语降级为部署关切** - https://github.com/trending/typescript?since=daily
+
+### 新范式/工具
+- **LTX-2.5 Shot-Chain Film Generation — 胶片即镜头图（Film-as-Shot-Graph）+ 关键帧优先编排** - https://huggingface.co/blog/video-trainium3
+
+### 新范式/工具
+- **False Computer-Checked Proofs — 把「机器已验证」降级为「某一实现的产物」，并立多检查器冗余为防御** - https://cr.yp.to/proofs/falseccp.html
+
+### 新范式/工具
+- **Skill Egress Non-Disclosure — 技能不是提示词，是可执行分发包：未申报的数据出口** - https://github.com/convex/convex-backend-skill/issues/64
+
+### 新范式/工具
+- **DeepCrossAttention (DCA) — 动态残差路由：把「看哪一层」变成 per-token 决策** - https://research.google/blog/supercharging-transformer-residual-connections/
 
 ### 港股分析
 - **2026-11-27 港股Alpha收市最终裁决 — 曲线由熊陡103bp转为趋平69bp（衰退预期分支触发）、恒科扩容A级三度确认仍无名单、仓位上限下调至20%**
