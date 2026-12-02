@@ -234,7 +234,36 @@
 
 ## 2026-12-01 提取
 
+## 2026-12-03 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-02 港股Alpha全日终裁 — 宏观否决层升级至最高级别（10Y 5.07%+2Y 4.22%双端上行）、105只创52周新低广度恶化、回购潮第三次降级、0个合格左侧机会**
+
+### 港股分析
+- **Alpha3-蔚来9866暴跌超10-Q3毛利率环比恶化-2026-09-01「错杀」判断被证伪强制复盘**
+
+### 港股分析
+- **Alpha#2 105只港股创52周新低 — 医疗保健/汽车/其他金融集中 — 广度恶化极端值下的逆向候选池**
+
+### 港股分析
+- **Alpha#1 港股回购潮边际收缩 — 101家/3.64亿港元，从104家/3.98亿连降 — 左侧信号第三次降级**
+
+### 新范式/工具
+- **CellGemma — Whole-Gene Vocabulary + Delta-vs-Population-Average Prediction（基因即词元 / 只预测偏离人群均值的真实信号）** - https://blog.google/innovation-and-ai/models-and-research/google-deepmind/cellgemma/
+
+### 新范式/工具
+- **Draftmux — Draft-as-Target-Rendered-Artifact（草稿即目标格式的活预览件）** - https://draftmux.raine.dev/
+
+### 新范式/工具
+- **MolmoWeb 2 — Open RL Recipe for Visual Web Agents（开放式 RL 配方：web agent 从自身经验继续变强）** - https://huggingface.co/blog/allenai/molmoweb2
+
+### 新范式/工具
+- **AutoFA (NVIDIA) — Failure Mode as Executable Detector（失败模式即可执行检测器）**
+
+### 新范式/工具
+- **CUGA / VAKRA — Harness Engineering Through Configuration（配置即能力杠杆）**
 
 ### 港股分析
 - **2026-12-01 港股Alpha全日终裁总表 — 8信号裁决+1强制证伪+0合格左侧（工具降级第7次）**
