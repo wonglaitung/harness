@@ -236,7 +236,78 @@
 
 ## 2026-12-03 提取
 
+## 2026-12-04 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-04 港股Alpha全日终裁 — 宏观否决升至最高级别（10Y 5.08%）、四个信号全部不计入合格左侧、两项前次判断同期被验证**
+
+### 港股分析
+- **Alpha4-大模型双雄冲高回落-智谱12-02跌超10后12-03再涨5-MINIMAX涨15-12-01追高危险区判断48小时内被验证**
+
+### 港股分析
+- **Alpha3-光模块板块午后下挫-中际旭创跌超5-11-30「不追涨0仓位」判断3个交易日后被验证-光通信两段式修复逆转**
+
+### 港股分析
+- **Alpha2-港股医药创新药集体走强-招商证券指港股通创新药BD数据超预期-三个月来首个带明确因的医药信号**
+
+### 港股分析
+- **Alpha1-港股回购潮年度口径首次量化-388家1400亿近十年最高但单日金额仍收缩-左侧第四次降级**
+
+### 新范式/工具
+- **Capability-Elasticity of Demand（能力弹性：把 benchmark 增益当作需求预测变量）** - https://openai.com/index/the-demand-for-frontier-intelligence
+
+### 新范式/工具
+- **ArchLang — Agent-Applicable Compile Errors + Impact-Locked Spatial Source（错误码即可执行修复 / 改一行可证明其余未动）** - https://playground.archlang.uk/
+
+### 新范式/工具
+- **Alignment Measurement Triangulation — 三层对齐度量 + 预先声明的局限矩阵** - https://openai.com/index/how-we-measure-alignment
+
+### 新范式/工具
+- **Hub-Native Agent Evaluation — 评测全栈下沉为平台原语（沙箱 + 推理 + 轨迹三段皆在 Hub 上）** - https://huggingface.co/blog/agent-evals-on-the-hub
+
+### 新范式/工具
+- **Crashtral (Mistral Crash Dynamics) — 把 Scaling Law 搬到整车碰撞仿真** - https://mistral.ai/news/mistral-crash-dynamics/
+
+### 新范式/工具
+- **DocLang — AI-Native Document Format (tokens-first, not render-first)** - https://doclang.ai/
+
+### 新范式/工具
+- **Open-Weight Lag — 开放权重滞后天数（把「开源落后闭源多久」变成可逐日复算的发布纪律指标）** - https://sebastianraschka.com/blog/2026/how-far-behind-are-open-weight-models.html
+
+### 新范式/工具
+- **EVA-Multilingual — Language-Aware Judge Guidance（语言感知裁判指引）** - https://huggingface.co/blog/ServiceNow-AI/eva-bench-goes-multilingual
+
+### 新范式/工具
+- **Critical Token Entity Match — 关键实体命中率（语音评估的第二条轴）** - https://huggingface.co/blog/voice-code-bench
+
+### 新范式/工具
+- **Prelude 9B (OpenEuroLLM) — Checkpoint-Complete Sovereign Release（检查点完整的全栈主权发布）** - https://openeurollm.eu/blog/prelude-announcement
+
+### 新范式/工具
+- **warpspec — 位打包状态 + GPU 并行穷举模型检验（把 TLA+ 规约编译成三个 u64，慢 4,600× 变成 3.65 秒）** - https://praveenperera.com/blog/tla-model-checking-4600x-faster-on-a-gpu/
+
+### 新范式/工具
+- **MiniMax-M4 — Scale-Out-then-Scale-In RL + MOPD（先横向铺开训专家，再纵向并回一个模型）** - https://github.com/MiniMax-AI/MiniMax-M4
+
+### 新范式/工具
+- **VisionPsy2 (Tether AI) — 2-Sign Test Depth Pruning（双符号检验深度剪枝）** - https://huggingface.co/blog/qvac/visionpsy2-blog
+
+### 新范式/工具
+- **Molmo 3 (Ai2) — Spatial Grounding as a First-Class Token（点/掩码/3D 框即输出词元 + 置信度弃权）** - https://huggingface.co/blog/allenai/molmo3
+
+### 新范式/工具
+- **Workflow Half-Life（工作流半衰期：每个 AI 工作流都被「下一个模型」杀死，并在死后继续流行）** - https://zmievsa.org/posts/the-bitter-lesson-ate-your-ai-factory/
+
+### 新范式/工具
+- **Thought-Transfer Adapter + Depth-Gated Verbalization（思维注入层深决定「必须说出来」）** - https://ruxytrace.com/research/thought-transfer/
+
+### 新范式/工具
+- **Rex (Superlogical) — Agent-Drivable Session Fabric（把终端从「人类屏幕」改成「Agent 可寻址的会话总线」）** - https://www.superlogical.com/updates/rex-available-to-everyone
+
+### 新范式/工具
+- **ext — Agent Harnesses Need Their eBPF（可验证策略钩子：把「自我改进 Harness」的安全性交给 SMT 证明）** - https://ut-infraai.github.io/2026/12/01/agent-harnesses-need-their-ebpf/
 
 ### 港股分析
 - **2026-12-02 港股Alpha全日终裁 — 宏观否决层升级至最高级别（10Y 5.07%+2Y 4.22%双端上行）、105只创52周新低广度恶化、回购潮第三次降级、0个合格左侧机会**
