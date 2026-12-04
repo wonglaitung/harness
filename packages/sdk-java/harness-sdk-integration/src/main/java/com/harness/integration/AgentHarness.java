@@ -360,22 +360,24 @@ public class AgentHarness implements HookAwareHarness {
         session = session.addMessage(com.harness.types.Message.user(prompt));
         sessions.put(effectiveSessionId, session);
 
+        GovernanceGateway governanceGateway = null;
+        RunContext governanceContext = null;
         if (config.isStrict()) {
             PolicySnapshot policy = governancePolicy();
-            agentLoop.setGovernance(
-                buildGovernanceGateway(policy),
-                new RunContext("governance-" + System.nanoTime(), policy));
+            governanceGateway = buildGovernanceGateway(policy);
+            governanceContext = new RunContext("governance-" + System.nanoTime(), policy);
         }
 
         String enhancedSystemPrompt = skillInjector.injectSkills(
             config.getSystemPrompt() != null ? config.getSystemPrompt() : "", prompt);
-        agentLoop.setSystemPrompt(enhancedSystemPrompt);
-        agentLoop.setToolFilter(toolFilterFor(prompt));
+        LoopRunOptions options = new LoopRunOptions(
+            toolFilterFor(prompt), enhancedSystemPrompt,
+            governanceGateway, governanceContext);
 
         // Run agent loop (streaming or not)
         CompletableFuture<LoopResult> future = (onEvent != null)
-            ? agentLoop.streamRun(session, onEvent)
-            : agentLoop.run(session, onProgress);
+            ? agentLoop.streamRun(session, onEvent, options)
+            : agentLoop.run(session, onProgress, options);
         return future.thenApply(result -> {
             // Update session in map
             sessions.put(effectiveSessionId, result.session());
@@ -419,18 +421,20 @@ public class AgentHarness implements HookAwareHarness {
             );
         }
 
+        GovernanceGateway governanceGateway = null;
+        RunContext governanceContext = null;
         if (config.isStrict()) {
             PolicySnapshot policy = governancePolicy();
-            agentLoop.setGovernance(
-                buildGovernanceGateway(policy),
-                new RunContext("governance-" + System.nanoTime(), policy));
+            governanceGateway = buildGovernanceGateway(policy);
+            governanceContext = new RunContext("governance-" + System.nanoTime(), policy);
         }
 
         String enhancedSystemPrompt = skillInjector.injectSkills(
             config.getSystemPrompt() != null ? config.getSystemPrompt() : "", prompt);
-        agentLoop.setSystemPrompt(enhancedSystemPrompt);
-        agentLoop.setToolFilter(toolFilterFor(prompt));
-        return agentLoop.run(session, onProgress)
+        LoopRunOptions options = new LoopRunOptions(
+            toolFilterFor(prompt), enhancedSystemPrompt,
+            governanceGateway, governanceContext);
+        return agentLoop.run(session, onProgress, options)
             .thenApply(result -> {
                 sessions.put(sessionId, result.session());
                 return result;

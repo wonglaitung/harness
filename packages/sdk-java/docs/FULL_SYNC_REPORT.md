@@ -33,7 +33,7 @@
 - 表达式**求值**与条件步骤执行（Java 目前只校验不执行）；规则 16（outputs 字符串约束）与 19（汇聚点断言）未实现。
 - snapshot / restore。
 - `triggers.tools`（Python 也未实现）。
-- 并发：`AgentLoop.toolFilter` / systemPrompt / governance 为实例级，同一 harness 并发 run 会串。
+- 并发：filter/systemPrompt/governance 已按 run 传入；`stepBudget` / `circuitBreaker` 仍为 loop 实例级。
 
 ---
 

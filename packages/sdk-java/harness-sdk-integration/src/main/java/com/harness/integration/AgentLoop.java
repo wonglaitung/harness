@@ -204,11 +204,19 @@ public class AgentLoop {
         com.harness.types.Session session,
         Consumer<Object> onProgress
     ) {
+        return run(session, onProgress, LoopRunOptions.defaults());
+    }
+
+    public CompletableFuture<com.harness.types.LoopResult> run(
+        com.harness.types.Session session,
+        Consumer<Object> onProgress,
+        LoopRunOptions options
+    ) {
         logger.info("Running agent loop for session: {}", session.id());
 
         return CompletableFuture.supplyAsync(() -> {
             try {
-                return runSync(session, onProgress, null);
+                return runSync(session, onProgress, null, options);
             } catch (Exception e) {
                 logger.error("Agent loop error: {}", e.getMessage(), e);
                 return com.harness.types.LoopResult.error(session, 0, e.getMessage());
@@ -233,11 +241,19 @@ public class AgentLoop {
         com.harness.types.Session session,
         Consumer<StreamEvent> onEvent
     ) {
+        return streamRun(session, onEvent, LoopRunOptions.defaults());
+    }
+
+    public CompletableFuture<com.harness.types.LoopResult> streamRun(
+        com.harness.types.Session session,
+        Consumer<StreamEvent> onEvent,
+        LoopRunOptions options
+    ) {
         logger.info("Streaming agent loop for session: {}", session.id());
 
         return CompletableFuture.supplyAsync(() -> {
             try {
-                return runSync(session, null, onEvent);
+                return runSync(session, null, onEvent, options);
             } catch (Exception e) {
                 logger.error("Agent loop streaming error: {}", e.getMessage(), e);
                 return com.harness.types.LoopResult.error(session, 0, e.getMessage());
@@ -251,20 +267,21 @@ public class AgentLoop {
     private com.harness.types.LoopResult runSync(
         com.harness.types.Session session,
         Consumer<Object> onProgress,
-        Consumer<StreamEvent> onEvent
+        Consumer<StreamEvent> onEvent,
+        LoopRunOptions options
     ) {
         // Wrap with tracing if enabled
         if (tracingManager != null && tracingManager.isEnabled()) {
             try {
                 return tracingManager.withSpan("agent_loop.run", null, () ->
-                    runSyncImpl(session, onProgress, onEvent)
+                    runSyncImpl(session, onProgress, onEvent, options)
                 );
             } catch (Exception e) {
                 logger.error("Tracing error: {}", e.getMessage());
-                return runSyncImpl(session, onProgress, onEvent);
+                return runSyncImpl(session, onProgress, onEvent, options);
             }
         }
-        return runSyncImpl(session, onProgress, onEvent);
+        return runSyncImpl(session, onProgress, onEvent, options);
     }
 
     /**
@@ -273,7 +290,8 @@ public class AgentLoop {
     private com.harness.types.LoopResult runSyncImpl(
         com.harness.types.Session session,
         Consumer<Object> onProgress,
-        Consumer<StreamEvent> onEvent
+        Consumer<StreamEvent> onEvent,
+        LoopRunOptions options
     ) {
         // Add trace attributes
         if (tracingManager != null && tracingManager.isEnabled()) {
@@ -325,7 +343,7 @@ public class AgentLoop {
             // 4. Call LLM with retry
             LLMResponse response;
             try {
-                response = callLLMWithRetry(currentSession);
+                response = callLLMWithRetry(currentSession, options);
             } catch (Exception e) {
                 // ON_ERROR hook
                 HookContext errorContext = HookContext.builder()
@@ -427,7 +445,7 @@ public class AgentLoop {
                     // Execute tool
                     ToolResult result;
                     try {
-                        result = executeTool(call, currentSession);
+                        result = executeTool(call, currentSession, options);
                         if (circuitBreaker != null) {
                             circuitBreaker.recordSuccess();
                         }
@@ -545,9 +563,11 @@ public class AgentLoop {
      *
      * This ensures chat template requirements are met (system message first).
      */
-    private LLMResponse callLLMWithRetry(com.harness.types.Session session) {
+    private LLMResponse callLLMWithRetry(com.harness.types.Session session,
+                                         LoopRunOptions options) {
         // Build model-visible tools once: used for both context budget and schema
-        Predicate<String> filter = toolFilter;
+        Predicate<String> filter = options.toolFilter() != null
+            ? options.toolFilter() : toolFilter;
         List<Object> visibleTools = new ArrayList<>();
         List<LLMClient.ToolDefinition> toolDefs = new ArrayList<>();
         for (Tool tool : tools) {
@@ -566,7 +586,8 @@ public class AgentLoop {
         BuiltContext context = contextBuilder.build(session, null, visibleTools);
 
         List<Message> messages = context.messages();
-        String systemPrompt = context.systemPrompt();
+        String systemPrompt = options.systemPrompt() != null
+            ? options.systemPrompt() : context.systemPrompt();
 
         // Log compression info if it occurred
         if (context.compressionNeeded() && context.compressionResult() != null) {
@@ -608,9 +629,12 @@ public class AgentLoop {
     /**
      * Execute a tool.
      */
-    private ToolResult executeTool(ToolCall call, com.harness.types.Session session) {
-        GovernanceGateway gateway = this.governanceGateway;
-        RunContext govContext = this.governanceContext;
+    private ToolResult executeTool(ToolCall call, com.harness.types.Session session,
+                                   LoopRunOptions options) {
+        GovernanceGateway gateway = options.governanceGateway() != null
+            ? options.governanceGateway() : this.governanceGateway;
+        RunContext govContext = options.governanceContext() != null
+            ? options.governanceContext() : this.governanceContext;
         if (gateway != null) {
             if (govContext == null) {
                 return ToolResult.failure(call.id(),
@@ -626,14 +650,14 @@ public class AgentLoop {
         // Find tool
         Tool tool = findTool(call.name());
         if (tool == null) {
-            return finish(call.name(),
+            return finish(call.name(), options,
                 ToolResult.failure(call.id(), "Tool not found: " + call.name(), call.name()));
         }
 
         // Validate arguments
         ValidationResult validation = tool.validate(call.arguments());
         if (!validation.isValid()) {
-            return finish(call.name(),
+            return finish(call.name(), options,
                 ToolResult.failure(call.id(),
                     "Validation failed: " + validation.error(), call.name()));
         }
@@ -674,12 +698,15 @@ public class AgentLoop {
         } catch (Exception e) {
             result = ToolResult.failure(call.id(), e.getMessage(), call.name());
         }
-        return finish(call.name(), result);
+        return finish(call.name(), options, result);
     }
 
-    private ToolResult finish(String toolName, ToolResult result) {
-        GovernanceGateway gateway = this.governanceGateway;
-        RunContext context = this.governanceContext;
+    private ToolResult finish(String toolName, LoopRunOptions options,
+                              ToolResult result) {
+        GovernanceGateway gateway = options.governanceGateway() != null
+            ? options.governanceGateway() : this.governanceGateway;
+        RunContext context = options.governanceContext() != null
+            ? options.governanceContext() : this.governanceContext;
         if (gateway != null && context != null) {
             gateway.recordResult(context, toolName, result.success(),
                 result.metadata(), result.content());
