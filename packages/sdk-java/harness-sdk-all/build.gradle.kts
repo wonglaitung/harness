@@ -12,6 +12,9 @@ dependencies {
     // 确定性闸门（deterministic gate）
     api(project(":harness-sdk-gate"))
 
+    // HKMA 治理块
+    api(project(":harness-sdk-governance"))
+
     // 测试
     testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
 }
