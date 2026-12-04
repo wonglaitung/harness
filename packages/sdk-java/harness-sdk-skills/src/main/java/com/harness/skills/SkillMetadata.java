@@ -10,11 +10,22 @@ public record SkillMetadata(
     String version,
     List<String> tags,
     List<String> tools,       // Allowed tools for this skill
+    List<String> restricted,  // Explicitly denied tools (takes precedence)
     List<String> triggers,    // Keywords that trigger this skill
     boolean enabled           // Whether this skill is enabled (sync with Python SDK)
 ) {
 
     public SkillMetadata(String description, String version, List<String> tags) {
-        this(description, version, tags, List.of(), List.of(), true);
+        this(description, version, tags, List.of(), List.of(), List.of(), true);
+    }
+
+    public SkillMetadata(
+            String description,
+            String version,
+            List<String> tags,
+            List<String> tools,
+            List<String> triggers,
+            boolean enabled) {
+        this(description, version, tags, tools, List.of(), triggers, enabled);
     }
 }

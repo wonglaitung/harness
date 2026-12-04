@@ -423,6 +423,21 @@ public record Skill(
 }
 ```
 
+## 工具暴露语义
+
+`tools` 声明同时约束**本轮模型可见的工具**：
+
+- 每轮按「显式激活 + 触发匹配」选出技能（去重并按 `maxSkillsPerPrompt` 截断），
+  模型可见工具 = 这些技能 `allowed` 的交集。
+- `restricted` 优先拒绝：任一选中技能显式限制的工具，即使在其他技能的 `allowed`
+  中也会被隐藏。
+- 没有注入技能时不过滤，维持全量。
+- 交集为空时兜底暴露全量并打 warning，避免 Agent 无工具可用。
+- 这是**暴露过滤**，不是授权；`AgentLoop` 仍会按名称找到全部工具。
+
+使用注意：激活技能后，MCP 工具与 `update_core_memory` 也会被过滤；需要时写入
+该技能的 `allowed`。`triggers.patterns` / `triggers.tools` **尚未实现**。
+
 ## 技能与工具的关系
 
 技能可以限制可用工具范围，防止 Agent 执行不必要的操作：

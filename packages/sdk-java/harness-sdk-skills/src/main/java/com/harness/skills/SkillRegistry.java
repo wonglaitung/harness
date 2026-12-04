@@ -309,6 +309,11 @@ public class SkillRegistry {
             SkillMetadata meta = skill.metadata();
             if (meta == null) continue;
 
+            List<String> restricted = meta.restricted();
+            if (restricted != null && restricted.contains(toolName)) {
+                return false;
+            }
+
             List<String> tools = meta.tools();
             if (tools == null || tools.isEmpty()) {
                 continue; // unrestricted

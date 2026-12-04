@@ -90,6 +90,7 @@ public record Skill(
         String version = "1.0";
         boolean enabled = true;
         List<String> tools = new ArrayList<>();
+        List<String> restricted = new ArrayList<>();
         List<String> triggers = new ArrayList<>();
         boolean toolsDeclared = false;
         boolean triggersDeclared = false;
@@ -140,12 +141,17 @@ public record Skill(
                             subsection = "allowed";
                             tools.addAll(parseInlineList(trimmed.substring("allowed:".length())));
                         } else if (trimmed.startsWith("restricted:")) {
-                            subsection = "restricted"; // not represented in SkillMetadata
+                            subsection = "restricted";
+                            restricted.addAll(parseInlineList(trimmed.substring("restricted:".length())));
                         } else if (trimmed.endsWith(":")) {
                             subsection = trimmed.substring(0, trimmed.length() - 1);
-                        } else if (trimmed.startsWith("- ")
-                                && (subsection == null || "allowed".equals(subsection))) {
-                            tools.add(unquote(trimmed.substring(2).trim()));
+                        } else if (trimmed.startsWith("- ")) {
+                            String item = unquote(trimmed.substring(2).trim());
+                            if (subsection == null || "allowed".equals(subsection)) {
+                                tools.add(item);
+                            } else if ("restricted".equals(subsection)) {
+                                restricted.add(item);
+                            }
                         }
                     } else if ("triggers".equals(section)) {
                         if (trimmed.startsWith("keywords:")) {
@@ -169,7 +175,7 @@ public record Skill(
             tools = new ArrayList<>(extractTools(content));
         }
 
-        return new SkillMetadata(description, version, List.of(), tools, triggers, enabled);
+        return new SkillMetadata(description, version, List.of(), tools, restricted, triggers, enabled);
     }
 
     private static List<String> parseInlineList(String raw) {

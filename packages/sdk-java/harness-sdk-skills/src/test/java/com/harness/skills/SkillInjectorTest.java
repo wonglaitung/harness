@@ -83,6 +83,7 @@ class SkillInjectorTest {
               allowed:
                 - read
                 - grep
+                - write
               restricted: [write]
             triggers:
               keywords: [review, audit]
@@ -92,7 +93,8 @@ class SkillInjectorTest {
 
         Skill skill = Skill.fromFile(file);
 
-        assertEquals(List.of("read", "grep"), skill.metadata().tools());
+        assertEquals(List.of("read", "grep", "write"), skill.metadata().tools());
+        assertEquals(List.of("write"), skill.metadata().restricted());
         assertTrue(skill.metadata().triggers().contains("review"));
 
         SkillInjector injector = new SkillInjector(registry);

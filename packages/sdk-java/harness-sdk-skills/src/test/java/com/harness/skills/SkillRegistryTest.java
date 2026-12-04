@@ -148,4 +148,14 @@ class SkillRegistryTest {
         assertFalse(registry.isToolAllowedBy(List.of(a, b), "write"));
         assertTrue(registry.isToolAllowedBy(List.of(), "anything"));
     }
+
+    @Test
+    void testRestrictedTakesPrecedenceOverAllowed() {
+        Skill skill = new Skill("safe", new SkillMetadata(
+            "safe", "1.0", List.of(), List.of("read", "bash"), List.of("bash"),
+            List.of(), true), "", null);
+
+        assertTrue(registry.isToolAllowedBy(List.of(skill), "read"));
+        assertFalse(registry.isToolAllowedBy(List.of(skill), "bash"));
+    }
 }
