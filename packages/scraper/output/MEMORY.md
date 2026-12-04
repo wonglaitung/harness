@@ -241,6 +241,72 @@
 ## 注意事项
 
 ### 港股分析
+- **2026-12-04 港股Alpha收尾终裁 v4 — 左侧候选三件套显式清单（全部待验证·0仓位）+ 目标达成度如实说明**
+
+### 港股分析
+- **2026-12-04 港股Alpha全日终裁 v3 — 184只创52周新低（收盘口径）确认广度恶化、9个信号全部不计入合格左侧、合格左侧机会=0（未达3个·附不凑数说明）**
+
+### 港股分析
+- **Alpha#9 184只港股创52周新低（收盘口径）— 从105只到184只+75%，广度恶化升级并反向证实前一日"医药不可外推"纪律**
+
+### 港股分析
+- **2026-12-04 港股Alpha晚间增量终裁 — 4个新信号全部不计入合格左侧（诱多型2个）、宏观否决维持最高级别、MiniMax M4为三个月首个可量化因**
+
+### 港股分析
+- **Alpha#8 半导体及算力硬件冲高回落 — 机构12月超配港股科技的建议在10Y 5.08%下属"有名无实"**
+
+### 港股分析
+- **Alpha#7 科拓股份02272 — 累计+400%后单日再+15.61%，AI应用末端接力的第三次同构形态**
+
+### 港股分析
+- **Alpha#6 深圳控股暴涨71.83% — 2153万元收购对比2.5亿成交额的11.6倍量化错配，旧公告+仙股+巨量诱多形态**
+
+### 港股分析
+- **Alpha#5 MiniMax M4 发布 — AI 叙事三个月来首个「可量化因」，但稀疏激活是算力需求逆风而非顺风**
+
+### 新范式/工具
+- **Object-Storage-as-Transport（把对象存储当网络链路 / S3 Wormhole）** - https://www.daemonology.net/blog/2026-12-02-Launching-S3-Wormhole.html
+
+### 新范式/工具
+- **Deferred Tool Schema Loading（工具模式按需加载 / tool_search + defer_loading）** - https://blog.google/innovation-and-ai/technology/developers-tools/gemini-api-tool-retrieval/
+
+### 新范式/工具
+- **Intra-Task Model Handoff（任务中途模型交接 / Orchestrator）** - https://blog.google/innovation-and-ai/technology/developers-tools/google-antigravity-varun-mohan/
+
+### 新范式/工具
+- **Cache-Preserving Instruction Mutation（会话中途可变的指令流 / system_input 步）** - https://blog.google/innovation-and-ai/technology/developers-tools/gemini-api-mid-conversation-updates/
+
+### 新范式/工具
+- **Move-Timing Fingerprinting（时序即指纹 / Clock-as-Biometric）** - https://healeycodes.com/fingerprinting-chess-players-by-their-move-timings
+
+### 新范式/工具
+- **Alexandria（Firecrawl）— Provider Exchange：把数据源改造成带公开基准与分账的 Agent 工具目录** - https://alexandria.firecrawl.dev/what-is-alexandria
+
+### 新范式/工具
+- **Decode-First Codec（解压优先编解码器 / Write-Once-Read-Many 非对称压缩）** - https://news.ycombinator.com/show (Show HN, 273 points)
+
+### 新范式/工具
+- **Comprehension Debt Accounting — 理解债务核算（正确性掩盖另一类伤害）** - https://www.noemamag.com/intellectual-debt-after-generative-ai/
+
+### 新范式/工具
+- **Composed On-Device Pipeline — 组合式端侧流水线 + 渗透性验收** - https://huggingface.co/blog/Arm/edge-ai-in-wonderland
+
+### 新范式/工具
+- **Scaffolding Obsolescence — 脚手架半衰期（量化自我证伪）** - https://drawsolve.com/blog/building-with-ai
+
+### 新范式/工具
+- **Symphony — 工单即沙箱化 Agent 会话 (Ticket-as-Sandboxed-Agent-Session)**
+
+### 新范式/工具
+- **Axel Engine — 主机内存即权重主层 (Host-Memory-as-Weight-Tier)**
+
+### 新范式/工具
+- **Qwen4-35B-A3B — PLE 容量与计算解耦 (Per-Layer Embedding)**
+
+### 新范式/工具
+- **ArtexPot — 反向诱捕式 Agent 欺骗 (Counter-Agent Deception)**
+
+### 港股分析
 - **2026-12-04 港股Alpha全日终裁 — 宏观否决升至最高级别（10Y 5.08%）、四个信号全部不计入合格左侧、两项前次判断同期被验证**
 
 ### 港股分析
