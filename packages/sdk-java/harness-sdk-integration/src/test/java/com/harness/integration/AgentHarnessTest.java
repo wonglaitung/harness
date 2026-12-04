@@ -351,9 +351,9 @@ class AgentHarnessTest {
                 .governanceAgentId("strict-agent-987")
                 .build())
             .build();
-        agent.registerTool(new MockTool("read_api", "read"));
-        agent.registerTool(new MockTool("aml", "aml"));
-        agent.registerTool(new MockTool("note", "note"));
+        agent.registerTool(new GovernedMockTool("read_api", "read", true));
+        agent.registerTool(new GovernedMockTool("aml", "write", true));
+        agent.registerTool(new GovernedMockTool("note", "write", true));
         agent.getSkillRegistry().registerSkill(Skill.fromFile(file));
 
         PolicySnapshot policy = agent.governancePolicy();
@@ -424,7 +424,7 @@ class AgentHarnessTest {
                 .governanceAgentId("runtime-agent-987")
                 .build())
             .build();
-        CountingTool read = new CountingTool("read_api");
+        CountingTool read = new GovernedCountingTool("read_api", "read", true);
         CountingTool write = new CountingTool("write");
         agent.registerTool(read);
         agent.registerTool(write);
@@ -434,6 +434,50 @@ class AgentHarnessTest {
 
         assertEquals("done", result.finalResponse());
         assertEquals(0, write.calls);
+    }
+
+    @Test
+    void testStrictRejectsUndeclaredToolCapability() throws Exception {
+        Path dir = Files.createTempDirectory("undeclared");
+        Path file = dir.resolve("guarded.md");
+        Files.writeString(file, """
+            ---
+            name: guarded
+            description: Guarded
+            tools:
+              allowed: [read_api]
+            governance:
+              agent_id: undeclared-agent-987
+              version: 1.0.0
+              approved_by: owner
+              business_intent: intent
+              owners:
+                accountable: a
+                technical: b
+              tools:
+                - name: read_api
+                  capability: read
+                  idempotent: true
+              workflow:
+                steps:
+                  - id: collect
+                    tools: [read_api]
+              limits: {}
+            ---
+            body
+            """);
+
+        AgentHarness agent = AgentHarness.builder()
+            .llmClient(mockLLM)
+            .config(HarnessConfig.builder()
+                .strict(true)
+                .governanceAgentId("undeclared-agent-987")
+                .build())
+            .build();
+        agent.registerTool(new MockTool("read_api", "read"));
+        agent.getSkillRegistry().registerSkill(Skill.fromFile(file));
+
+        assertThrows(IllegalStateException.class, agent::governancePolicy);
     }
 
     // -------------------------------------------------------------------------
@@ -627,5 +671,39 @@ class AgentHarnessTest {
             return java.util.concurrent.CompletableFuture.completedFuture(
                 ToolResult.success("call-1", "ok", name));
         }
+    }
+
+    static class GovernedMockTool extends MockTool {
+        private final String capability;
+        private final boolean idempotent;
+
+        GovernedMockTool(String name, String capability, boolean idempotent) {
+            super(name, name);
+            this.capability = capability;
+            this.idempotent = idempotent;
+        }
+
+        @Override
+        public String capability() { return capability; }
+
+        @Override
+        public Boolean idempotent() { return idempotent; }
+    }
+
+    static class GovernedCountingTool extends CountingTool {
+        private final String capability;
+        private final boolean idempotent;
+
+        GovernedCountingTool(String name, String capability, boolean idempotent) {
+            super(name);
+            this.capability = capability;
+            this.idempotent = idempotent;
+        }
+
+        @Override
+        public String capability() { return capability; }
+
+        @Override
+        public Boolean idempotent() { return idempotent; }
     }
 }

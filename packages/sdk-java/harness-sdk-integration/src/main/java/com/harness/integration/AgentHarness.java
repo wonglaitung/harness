@@ -277,6 +277,13 @@ public class AgentHarness implements HookAwareHarness {
                 throw new IllegalStateException(
                     "governance assembly failed: " + String.join("; ", setup.errors()));
             }
+            java.util.List<String> declarationErrors =
+                GovernanceAssembler.checkToolDeclarations(setup.policy(), toolsList);
+            if (!declarationErrors.isEmpty()) {
+                throw new IllegalStateException(
+                    "governance tool declaration mismatch: "
+                        + String.join("; ", declarationErrors));
+            }
             governancePolicy = setup.policy();
             governanceLoaded = true;
             logger.info(

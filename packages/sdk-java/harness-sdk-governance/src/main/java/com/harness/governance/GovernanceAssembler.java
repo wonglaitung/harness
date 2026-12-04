@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.harness.core.Tool;
 import com.harness.skills.Skill;
 
 /**
@@ -19,6 +20,41 @@ import com.harness.skills.Skill;
 public final class GovernanceAssembler {
 
     private GovernanceAssembler() {
+    }
+
+    /**
+     * Cross-check the compiled policy against tools' code declarations.
+     *
+     * <p>Strict mode rejects undeclared or mismatching capability/idempotent
+     * (the governance block must not silently disagree with the tool).</p>
+     */
+    public static List<String> checkToolDeclarations(PolicySnapshot policy,
+                                                     List<Tool> tools) {
+        List<String> errors = new ArrayList<>();
+        Map<String, Tool> byName = new LinkedHashMap<>();
+        for (Tool tool : tools) {
+            byName.put(tool.name(), tool);
+        }
+        for (ToolSpec spec : policy.tools()) {
+            Tool tool = byName.get(spec.name());
+            if (tool == null) {
+                errors.add("tool `" + spec.name() + "` is not registered");
+                continue;
+            }
+            if (tool.capability() == null) {
+                errors.add("tool `" + spec.name() + "` does not declare capability");
+            } else if (!tool.capability().equals(spec.capability())) {
+                errors.add("tool `" + spec.name() + "` capability `"
+                    + tool.capability() + "` != governance `" + spec.capability() + "`");
+            }
+            if (tool.idempotent() == null) {
+                errors.add("tool `" + spec.name() + "` does not declare idempotent");
+            } else if (tool.idempotent() != spec.idempotent()) {
+                errors.add("tool `" + spec.name() + "` idempotent `"
+                    + tool.idempotent() + "` != governance `" + spec.idempotent() + "`");
+            }
+        }
+        return errors;
     }
 
     public static GovernanceSetup assemble(List<Skill> skills,
