@@ -19,12 +19,21 @@
 
 验证：`harness-sdk-core`、`harness-sdk-skills`、`harness-sdk-integration` 定向测试通过；`RealApiTest` 仍需真实 API。
 
-仍未同步：
+**治理块（P1-P5）**：Java 已新增 `harness-sdk-governance`：
 
-- HKMA 治理块（schema / gateway / approval / control / events）——Java 无对应实现。
+- Schema/解析、结构校验（规则 1-13、20-29 的结构部分）、`PolicySnapshot` 编译与多块合成。
+- strict 装配：`HarnessConfig.strict/governanceAgentId`，缺块/校验失败 fail-closed。
+- 运行期网关：白名单、审批绑定、限额、步骤游标/重入、shared tools、业务约束、`allowed_paths/hosts`。
+- 干预与留痕：文件 Kill Switch、审批队列、JSONL 事件日志。
+- CLI：`check/approve/reject/suspend/resume/status/init`。
+- 表达式：规则 14/15/17/18 的解析与安全校验（`ExpressionValidator`）。
+
+仍未同步/未完成：
+
+- 表达式**求值**与条件步骤执行（Java 目前只校验不执行）；规则 16（outputs 字符串约束）与 19（汇聚点断言）未实现。
 - snapshot / restore。
 - `triggers.tools`（Python 也未实现）。
-- 并发：`AgentLoop.toolFilter` / systemPrompt 为实例级，同一 harness 并发 run 会串。
+- 并发：`AgentLoop.toolFilter` / systemPrompt / governance 为实例级，同一 harness 并发 run 会串。
 
 ---
 

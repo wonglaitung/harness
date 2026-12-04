@@ -216,6 +216,10 @@ public final class GovernanceValidator {
                 }
             }
 
+            if (step.condition() != null && !step.condition().isBlank()) {
+                ExpressionValidator.validate(step.condition(), step.id(), errors);
+            }
+
             // Rule 27: step tools must be in the whitelist
             for (String toolName : step.tools()) {
                 if (!whitelist.contains(toolName)) {
