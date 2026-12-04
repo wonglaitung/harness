@@ -20,6 +20,8 @@ public final class RunContext {
     private final Set<String> sharedTools;
     private final Map<String, Set<String>> succeededTools = new LinkedHashMap<>();
     private final Map<String, Integer> toolCounts = new LinkedHashMap<>();
+    private final Map<String, Integer> signals = new LinkedHashMap<>();
+    private final Set<String> escalated = new LinkedHashSet<>();
 
     private int cursor;
     private int totalCalls;
@@ -106,6 +108,42 @@ public final class RunContext {
 
     public synchronized int totalCalls() {
         return totalCalls;
+    }
+
+    public synchronized int bumpSignal(String name) {
+        int count = signals.merge(name, 1, Integer::sum);
+        return count;
+    }
+
+    public synchronized int signalCount(String name) {
+        return signals.getOrDefault(name, 0);
+    }
+
+    public synchronized boolean signalExceeded(String name) {
+        Integer threshold = policy.limits().signalThresholds().get(name);
+        return threshold != null && signalCount(name) >= threshold;
+    }
+
+    public synchronized boolean markEscalated(String name) {
+        return escalated.add(name);
+    }
+
+    public synchronized void recordDenial() {
+        signals.merge("consecutive_denials", 1, Integer::sum);
+        signals.put("consecutive_failures", 0);
+    }
+
+    public synchronized void recordAllow() {
+        signals.put("consecutive_denials", 0);
+    }
+
+    public synchronized void recordFailure() {
+        signals.merge("consecutive_failures", 1, Integer::sum);
+        signals.put("consecutive_denials", 0);
+    }
+
+    public synchronized void recordSuccess() {
+        signals.put("consecutive_failures", 0);
     }
 
     /** Record a successful tool call and advance the cursor over completed steps. */

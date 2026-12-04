@@ -215,4 +215,72 @@ class GovernanceOperationsTest {
         assertFalse(exceeded.allowed());
         assertEquals("constraint", exceeded.rule());
     }
+
+    @Test
+    void testStepViolationThresholdSuspends() {
+        String yaml = """
+            agent_id: a
+            version: 1.0.0
+            approved_by: owner
+            business_intent: intent
+            owners:
+              accountable: a
+              technical: b
+            tools:
+              - name: read_api
+                capability: read
+                idempotent: true
+              - name: aml
+                capability: write
+                idempotent: true
+            workflow:
+              steps:
+                - id: collect
+                  tools: [read_api]
+                - id: check
+                  tools: [aml]
+            limits:
+              signal_thresholds:
+                step_violations: 1
+            """;
+        PolicySnapshot policy = policy(yaml);
+        ControlPlane control = new ControlPlane(dir.resolve("control"));
+        GovernanceGateway gateway = new GovernanceGateway(
+            policy, "a", control, null, null);
+        RunContext context = new RunContext("run-1", policy);
+
+        Decision decision = gateway.check(context, "aml", Map.of());
+
+        assertFalse(decision.allowed());
+        assertEquals("step", decision.rule());
+        assertEquals(ControlState.SUSPENDED, control.read("a"));
+    }
+
+    @Test
+    void testConsecutiveDenialsSignalCounted() {
+        String yaml = base("read_api", "read").replace(
+            "limits: {}",
+            "limits:\n  signal_thresholds:\n    consecutive_denials: 2");
+        PolicySnapshot policy = policy(yaml);
+        GovernanceGateway gateway = new GovernanceGateway(policy);
+        RunContext context = new RunContext("run-1", policy);
+
+        gateway.check(context, "ghost", Map.of());
+        gateway.check(context, "ghost", Map.of());
+
+        assertEquals(2, context.signalCount("consecutive_denials"));
+    }
+
+    @Test
+    void testFailureSignalResetsOnSuccess() {
+        PolicySnapshot policy = policy(base("read_api", "read"));
+        RunContext context = new RunContext("run-1", policy);
+
+        context.recordFailure();
+        context.recordFailure();
+        assertEquals(2, context.signalCount("consecutive_failures"));
+
+        context.recordSuccess();
+        assertEquals(0, context.signalCount("consecutive_failures"));
+    }
 }

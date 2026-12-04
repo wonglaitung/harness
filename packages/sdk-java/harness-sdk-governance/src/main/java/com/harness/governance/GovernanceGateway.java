@@ -40,8 +40,73 @@ public final class GovernanceGateway {
     public Decision check(RunContext context, String toolName,
                           Map<String, Object> arguments) {
         Decision decision = evaluate(context, toolName, arguments);
+        if (decision.allowed()) {
+            context.recordAllow();
+        } else {
+            onDeny(context, toolName, decision);
+        }
         logDecision(context, toolName, arguments, decision);
         return decision;
+    }
+
+    private void onDeny(RunContext context, String toolName, Decision decision) {
+        context.recordDenial();
+        escalate(context, "consecutive_denials");
+        String signal = switch (decision.rule()) {
+            case "whitelist", "permission" -> "out_of_scope_attempts";
+            case "step" -> "step_violations";
+            case "reentry" -> "step_reentry";
+            case "guard" -> "guard_unresolved";
+            default -> null;
+        };
+        if (signal != null) {
+            int count = context.bumpSignal(signal);
+            logSignal(context, signal, count);
+            escalate(context, signal);
+        }
+    }
+
+    private void escalate(RunContext context, String signal) {
+        if (!context.signalExceeded(signal) || !context.markEscalated(signal)) {
+            return;
+        }
+        boolean suspend = "step_violations".equals(signal)
+            || "out_of_scope_attempts".equals(signal);
+        if (suspend && control != null) {
+            try {
+                control.write(agentId, ControlState.SUSPENDED,
+                    "governance signal threshold: " + signal);
+                if (events != null) {
+                    Map<String, Object> fields = new LinkedHashMap<>();
+                    fields.put("run_id", context.runId());
+                    fields.put("agent_id", agentId);
+                    fields.put("action", "suspend");
+                    fields.put("detail", signal);
+                    events.log("control_plane", fields);
+                }
+            } catch (RuntimeException e) {
+                if (events != null) {
+                    Map<String, Object> fields = new LinkedHashMap<>();
+                    fields.put("run_id", context.runId());
+                    fields.put("agent_id", agentId);
+                    fields.put("action", "suspend_failed");
+                    fields.put("detail", e.getMessage());
+                    events.log("control_plane", fields);
+                }
+            }
+        }
+    }
+
+    private void logSignal(RunContext context, String signal, int count) {
+        if (events == null) {
+            return;
+        }
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("run_id", context.runId());
+        fields.put("agent_id", agentId);
+        fields.put("signal", signal);
+        fields.put("count", count);
+        events.log("signal", fields);
     }
 
     private Decision evaluate(RunContext context, String toolName,
@@ -124,8 +189,13 @@ public final class GovernanceGateway {
 
     /** Record the execution result so step completion/cursor can advance. */
     public void recordResult(RunContext context, String toolName, boolean success) {
-        if (context != null && success) {
-            context.recordSuccess(toolName);
+        if (context != null) {
+            if (success) {
+                context.recordSuccess(toolName);
+                context.recordSuccess();
+            } else {
+                context.recordFailure();
+            }
         }
         if (events != null && context != null) {
             Map<String, Object> fields = new LinkedHashMap<>();
