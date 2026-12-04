@@ -639,6 +639,20 @@ enabled=frontmatter.get("enabled", True)
 
 **关键提交**：`d63790e`
 
+### 8. 技能激活后模型可见工具会收窄
+
+**现象**：用户通过 `/skill` 激活技能后，模型只能看到该技能 `tools.allowed` 里的工具；
+MCP 工具或 `update_core_memory` 不在列表里就会“消失”，表现为模型不调用。
+
+**原因**：SDK 在请求模型前按本轮注入的技能过滤工具，与提示词中的技能集保持一致。
+这是**暴露过滤**，不是授权；治理网关仍独立裁决放行/阻断。
+
+**处理**：
+
+- 技能需要 MCP/记忆工具时，把 `mcp_<server>_<tool>`、`update_core_memory` 写入 `tools.allowed`。
+- 排障看日志：`Tool registry has N tools; exposing M tools (skills: [...])`。
+- 多技能交集为空时会兜底暴露全量并打 warning，不会让 Agent 无工具可用。
+
 ---
 
 ## 代码结构

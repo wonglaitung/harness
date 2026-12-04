@@ -23,7 +23,7 @@ from harness.types import ToolResult
 
 | 工具 | 名称 | 数据源 | 用途 |
 |------|------|--------|------|
-| FetchHKEXTool | `fetch_hkex` | AkShare (东方财富) | 港股实时行情、异动监控 |
+| FetchHKEXTool | `fetch_hkex` | AkShare（东财全市场 → 东财主板 → 新浪） | 港股实时行情、异动监控；失败显式报错，单工具超时 600s |
 | FetchFinancialNewsTool | `fetch_financial_news` | AkShare + yfinance | 财经快讯、美国国债收益率 |
 | ReadHistoryReportTool | `read_history_report` | 文件系统 | 读取历史 One-Pager 报告 |
 
@@ -593,7 +593,14 @@ async def execute(self, arguments: dict, context: ToolContext) -> ToolResult:
 
 ### 用途
 
-抓取港股实时行情数据，监控异动个股（高成交量、大幅涨跌）。使用 AkShare 稳定 API（东方财富数据源）。
+抓取港股实时行情数据，监控异动个股（高成交量、大幅涨跌）。数据源按顺序回退：
+
+1. `stock_hk_spot_em`（东财全市场）
+2. `stock_hk_main_board_spot_em`（东财主板）
+3. `stock_hk_spot`（新浪全市场）
+
+每个源最多重试 2 次；全部失败返回 `success=False` 并提示降级媒体源，不再静默返回空列表。
+`focus_codes` 绕过阈值过滤，代码不存在时显式报错。单工具超时 600s（全市场分页抓取较慢）。
 
 ### 输入 Schema
 
@@ -645,6 +652,7 @@ async def execute(self, arguments: dict, context: ToolContext) -> ToolResult:
 
     # 在线程池中运行同步的 AkShare API
     loop = asyncio.get_running_loop()
+    # 实际实现按 stock_hk_spot_em → stock_hk_main_board_spot_em → stock_hk_spot 回退
     df = await loop.run_in_executor(None, ak.stock_hk_spot_em)
 
     # 过滤：成交额 > threshold 且涨跌幅 > pct_threshold

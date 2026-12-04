@@ -174,8 +174,20 @@ AI 行业情报抽取技能。
 
 | 工具 | 数据源 | 用途 |
 |------|--------|------|
-| `fetch_hkex` | AkShare (东方财富) | 港股实时行情、异动监控 |
+| `fetch_hkex` | AkShare（东财全市场 → 东财主板 → 新浪） | 港股实时行情、异动监控；失败显式报错，超时 600s |
 | `fetch_financial_news` | 财联社 + yfinance | 财经快讯、美国国债收益率 |
+
+**治理块（strict）**：
+
+技能的 frontmatter 含 `governance` 块，接入后需以
+`strict=True` + `governance_agent_id=hk-stocks-alpha` 运行才生效：
+
+- 工具能力：`fetch_*` / `read_history_report` 为 `read`，`save_one_pager` 为 `write`
+- 步骤链：`collect`（抓取，`complete: any`）→ `publish`（保存报告，5 分钟超时）
+- `read_history_report` 为 shared tool：随时可读，但不作为完成证据
+- 限额：50 次工具调用/run、20 次/分、20 万 token；Kill Switch 用文件
+
+详见 [21-hkma-agentic-governance.md](../../sdk/docs/21-hkma-agentic-governance.md)。
 
 **判断标准**：
 
