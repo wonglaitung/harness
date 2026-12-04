@@ -42,6 +42,12 @@ class FetchHKEXTool(Tool):
     idempotent = True
     timeout = 600.0
 
+    #: 每个 session 的连续失败计数；连续 2 次后短路，避免模型反复重试。
+    _consecutive_failures: dict[str, int]
+
+    def __init__(self) -> None:
+        self._consecutive_failures = {}
+
     @property
     def name(self) -> str:
         return "fetch_hkex"
@@ -51,7 +57,8 @@ class FetchHKEXTool(Tool):
         return (
             "Fetch Hong Kong stock market data: real-time quotes, significant "
             "price movements, and high volume stocks. Uses AkShare with a "
-            "multi-source fallback chain."
+            "multi-source fallback chain. If it fails twice in one run, stop "
+            "retrying and fall back to media sources."
         )
 
     @property
@@ -87,6 +94,18 @@ class FetchHKEXTool(Tool):
         arguments: dict[str, Any],
         context: ToolContext,
     ) -> ToolResult:
+        session_key = getattr(context, "session_id", None) or "default"
+        if self._consecutive_failures.get(session_key, 0) >= 2:
+            return ToolResult(
+                tool_call_id="",
+                success=False,
+                content="",
+                error=(
+                    "fetch_hkex degraded after 2 consecutive failures in this run; "
+                    "do not retry, use media sources and label the report unverified"
+                ),
+            )
+
         volume_threshold = arguments.get("volume_threshold", DEFAULT_VOLUME_THRESHOLD)
         pct_threshold = arguments.get("pct_threshold", DEFAULT_PCT_THRESHOLD)
         limit = arguments.get("limit", DEFAULT_LIMIT)
@@ -99,6 +118,7 @@ class FetchHKEXTool(Tool):
                 focus_codes=focus_codes,
                 limit=limit,
             )
+            self._consecutive_failures.pop(session_key, None)
             return ToolResult(
                 tool_call_id="",
                 success=True,
@@ -106,6 +126,9 @@ class FetchHKEXTool(Tool):
             )
         except FetchHKEXError as e:
             logger.error("HK spot data unavailable: %s", e)
+            self._consecutive_failures[session_key] = (
+                self._consecutive_failures.get(session_key, 0) + 1
+            )
             return ToolResult(
                 tool_call_id="",
                 success=False,
@@ -114,6 +137,9 @@ class FetchHKEXTool(Tool):
             )
         except Exception as e:
             logger.error("Failed to fetch HK stock data: %s", e)
+            self._consecutive_failures[session_key] = (
+                self._consecutive_failures.get(session_key, 0) + 1
+            )
             return ToolResult(
                 tool_call_id="",
                 success=False,

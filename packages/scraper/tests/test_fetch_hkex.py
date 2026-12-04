@@ -138,3 +138,50 @@ def test_tool_timeout_covers_full_market_pull():
 
     assert tool.capability == "read"
     assert tool.timeout == 600.0
+
+async def test_circuit_breaker_after_two_failures(monkeypatch, tmp_path):
+    tool = FetchHKEXTool()
+    calls = {"n": 0}
+
+    def boom(*args, **kwargs):
+        calls["n"] += 1
+        raise RuntimeError("network down")
+
+    monkeypatch.setattr(tool, "_get_hk_spot_data", boom)
+    monkeypatch.setattr(fetch_hkex_module, "SOURCE_BACKOFF_SECONDS", 0)
+
+    for _ in range(2):
+        result = await tool.execute({}, _context(tmp_path))
+        assert result.success is False
+
+    attempts_before_short_circuit = calls["n"]
+    result = await tool.execute({}, _context(tmp_path))
+
+    assert result.success is False
+    assert "degraded after 2 consecutive failures" in result.error
+    assert calls["n"] == attempts_before_short_circuit
+
+
+async def test_success_resets_circuit_breaker(monkeypatch, tmp_path):
+    tool = FetchHKEXTool()
+    calls = {"n": 0}
+
+    def boom(*args, **kwargs):
+        calls["n"] += 1
+        raise RuntimeError("network down")
+
+    monkeypatch.setattr(tool, "_get_hk_spot_data", boom)
+    monkeypatch.setattr(fetch_hkex_module, "SOURCE_BACKOFF_SECONDS", 0)
+
+    await tool.execute({}, _context(tmp_path))
+
+    monkeypatch.setattr(tool, "_get_hk_spot_data", lambda source: _em_df())
+    ok = await tool.execute({"focus_codes": ["00700"]}, _context(tmp_path))
+    assert ok.success is True
+
+    # After a success the breaker resets, so the next failure hits the network again.
+    monkeypatch.setattr(tool, "_get_hk_spot_data", boom)
+    before = calls["n"]
+    failed = await tool.execute({}, _context(tmp_path))
+    assert failed.success is False
+    assert calls["n"] > before
