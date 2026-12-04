@@ -106,4 +106,34 @@ class SkillInjectorTest {
         assertTrue(filter.test("read"));
         assertFalse(filter.test("write"));
     }
+
+    @Test
+    void testFrontmatterPatternsSelectSkill() throws Exception {
+        Path file = tempDir.resolve("deployer.md");
+        Files.writeString(file, """
+            ---
+            name: deployer
+            description: Deploy
+            tools:
+              allowed: [deploy]
+            triggers:
+              patterns: ["deploy\\s+prod"]
+            ---
+            body
+            """);
+
+        Skill skill = Skill.fromFile(file);
+        registry.registerSkill(skill);
+        // Java registers enabled skills as active; deactivate to test pattern matching.
+        registry.deactivate("deployer");
+        SkillInjector injector = new SkillInjector(registry);
+
+        assertTrue(skill.metadata().patterns().contains("deploy\\s+prod"));
+
+        var matched = injector.getToolFilter("please deploy   prod now");
+        assertTrue(matched.test("deploy"));
+        assertFalse(matched.test("write"));
+
+        assertTrue(injector.getToolFilter("nothing to see").test("write"));
+    }
 }

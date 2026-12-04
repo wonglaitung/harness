@@ -92,6 +92,7 @@ public record Skill(
         List<String> tools = new ArrayList<>();
         List<String> restricted = new ArrayList<>();
         List<String> triggers = new ArrayList<>();
+        List<String> patterns = new ArrayList<>();
         boolean toolsDeclared = false;
         boolean triggersDeclared = false;
 
@@ -157,11 +158,18 @@ public record Skill(
                         if (trimmed.startsWith("keywords:")) {
                             subsection = "keywords";
                             triggers.addAll(parseInlineList(trimmed.substring("keywords:".length())));
+                        } else if (trimmed.startsWith("patterns:")) {
+                            subsection = "patterns";
+                            patterns.addAll(parseInlineList(trimmed.substring("patterns:".length())));
                         } else if (trimmed.endsWith(":")) {
                             subsection = trimmed.substring(0, trimmed.length() - 1);
-                        } else if (trimmed.startsWith("- ")
-                                && (subsection == null || "keywords".equals(subsection))) {
-                            triggers.add(unquote(trimmed.substring(2).trim()));
+                        } else if (trimmed.startsWith("- ")) {
+                            String item = unquote(trimmed.substring(2).trim());
+                            if (subsection == null || "keywords".equals(subsection)) {
+                                triggers.add(item);
+                            } else if ("patterns".equals(subsection)) {
+                                patterns.add(item);
+                            }
                         }
                     }
                 }
@@ -175,7 +183,7 @@ public record Skill(
             tools = new ArrayList<>(extractTools(content));
         }
 
-        return new SkillMetadata(description, version, List.of(), tools, restricted, triggers, enabled);
+        return new SkillMetadata(description, version, List.of(), tools, restricted, triggers, patterns, enabled);
     }
 
     private static List<String> parseInlineList(String raw) {

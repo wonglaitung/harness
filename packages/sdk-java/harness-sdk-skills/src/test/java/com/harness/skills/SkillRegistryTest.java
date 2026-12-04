@@ -158,4 +158,17 @@ class SkillRegistryTest {
         assertTrue(registry.isToolAllowedBy(List.of(skill), "read"));
         assertFalse(registry.isToolAllowedBy(List.of(skill), "bash"));
     }
+
+    @Test
+    void testFindMatchingSkillsByRegexPattern() {
+        SkillMetadata meta = new SkillMetadata(
+            "Regex", "1.0", List.of(),
+            List.of(), List.of(), List.of(), List.of("deploy\\s+prod"), true);
+        Skill skill = new Skill("deployer", meta, "content", null);
+        registry.registerSkill(skill);
+
+        assertEquals(1, registry.findMatchingSkills("deployer deploy   prod").size());
+        assertEquals(1, registry.findMatchingSkills("please deploy prod now").size());
+        assertTrue(registry.findMatchingSkills("deploy now").isEmpty());
+    }
 }

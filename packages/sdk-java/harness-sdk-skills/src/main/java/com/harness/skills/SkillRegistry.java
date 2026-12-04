@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.Set;
 
 import org.slf4j.Logger;
@@ -222,19 +224,45 @@ public class SkillRegistry {
             SkillMetadata meta = skill.metadata();
             if (meta == null) continue;
 
-            // Check triggers
+            boolean matched = false;
+
+            // Keyword triggers (substring, case-insensitive)
             List<String> triggers = meta.triggers();
             if (triggers != null) {
                 for (String trigger : triggers) {
-                    if (lowerInput.contains(trigger.toLowerCase())) {
-                        matching.add(skill);
+                    if (trigger != null && !trigger.isEmpty()
+                            && lowerInput.contains(trigger.toLowerCase())) {
+                        matched = true;
                         break;
                     }
                 }
             }
 
-            // Check if skill name appears in input
-            if (lowerInput.contains(skill.name().toLowerCase())) {
+            // Regex pattern triggers
+            if (!matched && meta.patterns() != null) {
+                for (String pattern : meta.patterns()) {
+                    if (pattern == null || pattern.isEmpty()) {
+                        continue;
+                    }
+                    try {
+                        if (Pattern.compile(pattern, Pattern.CASE_INSENSITIVE)
+                                .matcher(userInput).find()) {
+                            matched = true;
+                            break;
+                        }
+                    } catch (PatternSyntaxException e) {
+                        logger.warn("Invalid trigger pattern for skill {}: {}",
+                            skill.name(), pattern);
+                    }
+                }
+            }
+
+            // Skill name appears in input
+            if (!matched && lowerInput.contains(skill.name().toLowerCase())) {
+                matched = true;
+            }
+
+            if (matched) {
                 matching.add(skill);
             }
         }
