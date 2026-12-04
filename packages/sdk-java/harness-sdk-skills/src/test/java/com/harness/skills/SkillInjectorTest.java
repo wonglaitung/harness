@@ -191,4 +191,45 @@ class SkillInjectorTest {
         assertTrue(registry.isToolAllowedBy(List.of(skill), "read"));
         assertFalse(registry.isToolAllowedBy(List.of(skill), "write"));
     }
+
+    @Test
+    void testGovernanceBlockIsPreserved() throws Exception {
+        Path file = tempDir.resolve("governed.md");
+        Files.writeString(file, """
+            ---
+            name: governed
+            description: Governed skill
+            tools:
+              allowed: [read]
+            governance:
+              agent_id: governed
+              version: 1.0.0
+              tools:
+                - name: read
+                  capability: read
+                  idempotent: true
+            ---
+            body
+            """);
+
+        Skill skill = Skill.fromFile(file);
+
+        assertNotNull(skill.governance());
+        assertEquals("governed", skill.governance().get("agent_id"));
+        assertEquals("1.0.0", skill.governance().get("version"));
+    }
+
+    @Test
+    void testGovernanceMissingIsNull() throws Exception {
+        Path file = tempDir.resolve("plain.md");
+        Files.writeString(file, """
+            ---
+            name: plain
+            description: No governance
+            ---
+            body
+            """);
+
+        assertNull(Skill.fromFile(file).governance());
+    }
 }

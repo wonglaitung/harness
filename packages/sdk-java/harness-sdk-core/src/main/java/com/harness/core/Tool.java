@@ -56,6 +56,24 @@ public interface Tool {
     }
 
     /**
+     * Governance capability: read / write / payment / destructive.
+     *
+     * <p>null means undeclared; strict governance rejects undeclared tools.</p>
+     */
+    default String capability() {
+        return null;
+    }
+
+    /**
+     * Whether repeated calls have no additional business effect.
+     *
+     * <p>null means undeclared; strict governance rejects undeclared tools.</p>
+     */
+    default Boolean idempotent() {
+        return null;
+    }
+
+    /**
      * Whether this tool is dangerous (requires explicit permission).
      */
     default boolean isDangerous() {

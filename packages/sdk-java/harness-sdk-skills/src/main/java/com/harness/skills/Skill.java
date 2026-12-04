@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,10 +20,15 @@ public record Skill(
     String name,
     SkillMetadata metadata,
     String content,
-    Path filePath
+    Path filePath,
+    Map<String, Object> governance
 ) {
 
     private static final Logger logger = LoggerFactory.getLogger(Skill.class);
+
+    public Skill(String name, SkillMetadata metadata, String content, Path filePath) {
+        this(name, metadata, content, filePath, null);
+    }
 
     /**
      * Get skill description.
@@ -81,8 +87,9 @@ public record Skill(
         // Parse metadata from frontmatter
         SkillMetadata metadata = parseMetadata(content, name);
         String body = extractBody(content);
+        Map<String, Object> governance = parseGovernance(content);
 
-        return new Skill(name, metadata, body, path);
+        return new Skill(name, metadata, body, path, governance);
     }
 
     private static String parseName(String content) {
@@ -103,6 +110,33 @@ public record Skill(
             }
         }
         return "";
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> parseGovernance(String content) {
+        if (!content.startsWith("---")) {
+            return null;
+        }
+        int endIdx = content.indexOf("\n---", 3);
+        if (endIdx < 0) {
+            endIdx = content.indexOf("---", 3);
+        }
+        if (endIdx < 0) {
+            return null;
+        }
+        try {
+            Object loaded = new org.yaml.snakeyaml.Yaml()
+                .load(content.substring(3, endIdx));
+            if (loaded instanceof Map<?, ?> map) {
+                Object governance = map.get("governance");
+                if (governance instanceof Map<?, ?>) {
+                    return (Map<String, Object>) governance;
+                }
+            }
+        } catch (RuntimeException e) {
+            logger.warn("Failed to parse skill governance block: {}", e.getMessage());
+        }
+        return null;
     }
 
     /**
