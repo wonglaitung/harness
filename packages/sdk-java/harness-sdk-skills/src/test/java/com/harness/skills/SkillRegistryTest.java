@@ -201,4 +201,24 @@ class SkillRegistryTest {
         assertTrue(registry.getActiveSkills().isEmpty());
         assertFalse(registry.unregister("gone"));
     }
+
+    @Test
+    void testConstructorLoadsNestedSkillDirectories() throws Exception {
+        Path nested = tempDir.resolve("security");
+        java.nio.file.Files.createDirectories(nested);
+        java.nio.file.Files.writeString(nested.resolve("audit.md"), """
+            ---
+            name: audit
+            description: Audit skill
+            tools:
+              allowed: [read]
+            ---
+            body
+            """);
+
+        SkillRegistry nestedRegistry = new SkillRegistry(tempDir);
+
+        assertTrue(nestedRegistry.getSkill("audit").isPresent());
+        assertEquals(List.of("read"), nestedRegistry.getSkill("audit").orElseThrow().metadata().tools());
+    }
 }

@@ -59,8 +59,8 @@ public class SkillRegistry {
             return;
         }
 
-        try {
-            Files.list(skillsDir)
+        try (var stream = Files.walk(skillsDir)) {
+            stream.filter(Files::isRegularFile)
                 .filter(p -> p.toString().endsWith(".md"))
                 .forEach(this::loadSkill);
         } catch (IOException e) {
