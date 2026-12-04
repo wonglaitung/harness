@@ -1,6 +1,8 @@
 package com.harness.governance;
 
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -75,7 +77,17 @@ public final class GovernanceGateway {
             }
         }
 
-        if (!context.acquireCall()) {
+        Decision constraintDenied = checkConstraints(context, toolName, spec, arguments);
+        if (constraintDenied != null) {
+            return constraintDenied;
+        }
+
+        Decision permissionDenied = checkPermissions(toolName, spec, arguments);
+        if (permissionDenied != null) {
+            return permissionDenied;
+        }
+
+        if (!context.acquireCall(toolName)) {
             return Decision.deny("limit",
                 "tool call limit exceeded for this run/minute");
         }
@@ -138,6 +150,95 @@ public final class GovernanceGateway {
         fields.put("rule", decision.rule());
         fields.put("args_hash", ArgsHash.of(arguments));
         events.log("tool_call_decision", fields);
+    }
+
+    private Decision checkConstraints(RunContext context, String toolName,
+                                      ToolSpec spec, Map<String, Object> arguments) {
+        Map<String, Object> constraints = spec.constraints();
+        ConstraintResult result = ConstraintEvaluator.evaluate(arguments, constraints);
+        if (!result.ok()) {
+            return Decision.deny("constraint", String.join("; ", result.messages()));
+        }
+        Object maxCalls = constraints.get("max_calls_per_run");
+        if (maxCalls instanceof Integer limit && context.callCount(toolName) >= limit) {
+            return Decision.deny("constraint",
+                "tool `" + toolName + "` reached max_calls_per_run (" + limit + ")");
+        }
+        return null;
+    }
+
+    private Decision checkPermissions(String toolName, ToolSpec spec,
+                                      Map<String, Object> arguments) {
+        Object target = arguments.get("path");
+        if (target == null) {
+            target = arguments.get("file_path");
+        }
+        if (target != null && !policy.allowedPaths().isEmpty()
+                && !withinAny(String.valueOf(target), policy.allowedPaths())) {
+            return Decision.deny("permission",
+                "path is outside governance allowed_paths");
+        }
+
+        Object host = arguments.get("host");
+        if (host == null) {
+            host = arguments.get("url");
+        }
+        if (host != null && !policy.allowedHosts().isEmpty()) {
+            String hostname = hostname(String.valueOf(host));
+            if (!hostAllowed(hostname, policy.allowedHosts())) {
+                return Decision.deny("permission",
+                    "host is outside governance allowed_hosts");
+            }
+        }
+        return null;
+    }
+
+    private boolean withinAny(String target, List<String> prefixes) {
+        Path path = resolve(target);
+        for (String prefix : prefixes) {
+            Path root = resolve(prefix);
+            if (path.equals(root) || path.startsWith(root)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Path resolve(String value) {
+        String expanded = value;
+        if (expanded.startsWith("~")) {
+            expanded = System.getProperty("user.home") + expanded.substring(1);
+        }
+        return Path.of(expanded).toAbsolutePath().normalize();
+    }
+
+    private String hostname(String target) {
+        String host = target;
+        if (host.contains("://")) {
+            host = host.substring(host.indexOf("://") + 3);
+        }
+        host = host.split("/", 2)[0];
+        if (host.contains("@")) {
+            host = host.substring(host.lastIndexOf('@') + 1);
+        }
+        if (host.contains(":")) {
+            host = host.substring(0, host.indexOf(':'));
+        }
+        return host.trim().toLowerCase();
+    }
+
+    private boolean hostAllowed(String hostname, List<String> allowed) {
+        for (String entry : allowed) {
+            String candidate = entry.trim().toLowerCase();
+            if (candidate.startsWith("*.")) {
+                if (hostname.endsWith(candidate.substring(1))) {
+                    return true;
+                }
+            } else if (hostname.equals(candidate)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String stepsId(RunContext context) {

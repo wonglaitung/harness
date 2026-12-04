@@ -111,4 +111,108 @@ class GovernanceOperationsTest {
         Decision second = gateway.check(context, "pay", Map.of("amount", 100));
         assertTrue(second.allowed(), second.reason());
     }
+
+    @Test
+    void testAllowedPathsEnforced() {
+        String yaml = """
+            agent_id: a
+            version: 1.0.0
+            approved_by: owner
+            business_intent: intent
+            owners:
+              accountable: a
+              technical: b
+            tools:
+              - name: read_file
+                capability: read
+                idempotent: true
+            workflow:
+              steps:
+                - id: read
+                  tools: [read_file]
+            allowed_paths: ["%s"]
+            limits: {}
+            """.formatted(dir.resolve("safe").toString());
+        PolicySnapshot policy = policy(yaml);
+        GovernanceGateway gateway = new GovernanceGateway(policy);
+        RunContext context = new RunContext("run-1", policy);
+
+        assertTrue(gateway.check(context, "read_file",
+            Map.of("path", dir.resolve("safe").resolve("a.txt").toString())).allowed());
+        Decision outside = gateway.check(context, "read_file",
+            Map.of("path", dir.resolve("other").resolve("a.txt").toString()));
+        assertFalse(outside.allowed());
+        assertEquals("permission", outside.rule());
+    }
+
+    @Test
+    void testAllowedHostsEnforced() {
+        String yaml = """
+            agent_id: a
+            version: 1.0.0
+            approved_by: owner
+            business_intent: intent
+            owners:
+              accountable: a
+              technical: b
+            tools:
+              - name: fetch_url
+                capability: read
+                idempotent: true
+            workflow:
+              steps:
+                - id: fetch
+                  tools: [fetch_url]
+            allowed_hosts: ["*.example.com"]
+            limits: {}
+            """;
+        PolicySnapshot policy = policy(yaml);
+        GovernanceGateway gateway = new GovernanceGateway(policy);
+        RunContext context = new RunContext("run-1", policy);
+
+        assertTrue(gateway.check(context, "fetch_url",
+            Map.of("url", "https://api.example.com/x")).allowed());
+        Decision outside = gateway.check(context, "fetch_url",
+            Map.of("url", "https://evil.com/x"));
+        assertFalse(outside.allowed());
+        assertEquals("permission", outside.rule());
+    }
+
+    @Test
+    void testConstraintAndPerToolCallLimit() {
+        String yaml = """
+            agent_id: a
+            version: 1.0.0
+            approved_by: owner
+            business_intent: intent
+            owners:
+              accountable: a
+              technical: b
+            tools:
+              - name: pay
+                capability: write
+                idempotent: true
+                constraints:
+                  numeric_ranges:
+                    amount: [10, 100]
+                  max_calls_per_run: 1
+            workflow:
+              steps:
+                - id: act
+                  tools: [pay]
+            limits: {}
+            """;
+        PolicySnapshot policy = policy(yaml);
+        GovernanceGateway gateway = new GovernanceGateway(policy);
+        RunContext context = new RunContext("run-1", policy);
+
+        Decision violation = gateway.check(context, "pay", Map.of("amount", 500));
+        assertFalse(violation.allowed());
+        assertEquals("constraint", violation.rule());
+
+        assertTrue(gateway.check(context, "pay", Map.of("amount", 50)).allowed());
+        Decision exceeded = gateway.check(context, "pay", Map.of("amount", 50));
+        assertFalse(exceeded.allowed());
+        assertEquals("constraint", exceeded.rule());
+    }
 }

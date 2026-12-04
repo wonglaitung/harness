@@ -19,6 +19,7 @@ public final class RunContext {
     private final List<StepSpec> steps;
     private final Set<String> sharedTools;
     private final Map<String, Set<String>> succeededTools = new LinkedHashMap<>();
+    private final Map<String, Integer> toolCounts = new LinkedHashMap<>();
 
     private int cursor;
     private int totalCalls;
@@ -81,7 +82,11 @@ public final class RunContext {
      *
      * @return false if either limit would be exceeded
      */
-    public synchronized boolean acquireCall() {
+    public synchronized int callCount(String toolName) {
+        return toolCounts.getOrDefault(toolName, 0);
+    }
+
+    public synchronized boolean acquireCall(String toolName) {
         long now = System.nanoTime();
         if (now - windowStartNanos >= 60_000_000_000L) {
             windowStartNanos = now;
@@ -95,6 +100,7 @@ public final class RunContext {
         }
         totalCalls++;
         windowCalls++;
+        toolCounts.merge(toolName, 1, Integer::sum);
         return true;
     }
 
