@@ -22,6 +22,9 @@ README_NAMES = ["README.md", "README.rst", "README.txt", "readme.md", "docs/inde
 class FetchURLTool(Tool):
     """Fetch content from a URL, with special handling for GitHub repos."""
 
+    capability = "read"
+    idempotent = True
+
     @property
     def name(self) -> str:
         return "fetch_url"

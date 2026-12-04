@@ -39,6 +39,9 @@ class FetchHKEXError(RuntimeError):
 class FetchHKEXTool(Tool):
     """Fetch HK stock market data: real-time quotes, significant movements, high volume stocks."""
 
+    capability = "read"
+    idempotent = True
+
     @property
     def name(self) -> str:
         return "fetch_hkex"

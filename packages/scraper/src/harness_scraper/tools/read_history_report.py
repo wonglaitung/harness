@@ -27,6 +27,9 @@ DEFAULT_OUTPUT_DIR = Path(__file__).parent.parent.parent.parent / "output"
 class ReadHistoryReportTool(Tool):
     """Read historical One-Pager reports for trend analysis."""
 
+    capability = "read"
+    idempotent = True
+
     @property
     def name(self) -> str:
         return "read_history_report"

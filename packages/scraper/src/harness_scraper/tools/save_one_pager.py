@@ -26,6 +26,9 @@ MEMORY_PATH = DEFAULT_OUTPUT_DIR / "MEMORY.md"
 class SaveOnePagerTool(Tool):
     """Save a One-Pager Markdown file with extracted intelligence."""
 
+    capability = "write"
+    idempotent = False
+
     @property
     def name(self) -> str:
         return "save_one_pager"

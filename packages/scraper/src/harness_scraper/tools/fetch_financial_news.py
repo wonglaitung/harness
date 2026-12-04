@@ -29,6 +29,9 @@ class FetchFinancialNewsTool(Tool):
     - macro: US macro data (Treasury yields) via yfinance
     """
 
+    capability = "read"
+    idempotent = True
+
     @property
     def name(self) -> str:
         return "fetch_financial_news"

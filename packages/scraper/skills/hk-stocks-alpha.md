@@ -8,6 +8,57 @@ tools:
     - fetch_url
     - save_one_pager
     - read_history_report
+governance:
+  agent_id: hk-stocks-alpha
+  version: 0.1.0
+  approved_by: "wonglaitung (local activation 2026-11-27)"
+  business_intent: 捕捉港股 alpha 事件（政策、资金流、投行评级、衍生品）并输出可追溯研究报告；只做研究，不执行交易。
+  owners:
+    accountable: "wonglaitung (repo owner)"
+    technical: "wonglaitung (repo maintainer)"
+  material: true
+  tools:
+    - name: fetch_hkex
+      capability: read
+      idempotent: true
+    - name: fetch_financial_news
+      capability: read
+      idempotent: true
+    - name: fetch_url
+      capability: read
+      idempotent: true
+    - name: save_one_pager
+      capability: write
+      idempotent: false
+    - name: read_history_report
+      capability: read
+      idempotent: true
+  workflow:
+    shared_tools: [read_history_report]
+    steps:
+      - id: collect
+        tools: [fetch_hkex, fetch_financial_news, fetch_url]
+        complete: any
+      - id: publish
+        tools: [save_one_pager]
+        timeout-minutes: 5
+  limits:
+    max_tool_calls_per_run: 50
+    max_calls_per_minute: 20
+    max_tokens_per_run: 200000
+    approval_timeout_seconds: 300
+    signal_thresholds:
+      consecutive_denials: 5
+      consecutive_failures: 3
+      step_violations: 3
+      step_reentry: 5
+      out_of_scope_attempts: 3
+      guard_unresolved: 3
+      approval_timeout: 3
+      branch_overlap: 1
+  intervention:
+    kill_switch: file
+    fallback: manual_report
 ---
 
 # 港股 Alpha 事件捕获技能
