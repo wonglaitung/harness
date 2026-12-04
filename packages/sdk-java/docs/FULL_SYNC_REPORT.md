@@ -30,10 +30,11 @@
 
 仍未同步/未完成：
 
-- 表达式**求值**与条件步骤执行（Java 目前只校验不执行）；规则 16（outputs 字符串约束）与 19（汇聚点断言）未实现。
+- 规则 19（汇聚点断言）与完整分支 DAG；Python 校验也未实现规则 19。
 - snapshot / restore。
 - `triggers.tools`（Python 也未实现）。
 - 并发：filter/systemPrompt/governance 已按 run 传入；`stepBudget` / `circuitBreaker` 仍为 loop 实例级。
+- 审批为非阻塞；`ReviewSink` 已提供，默认未接线具体 ReviewQueue。
 
 ---
 

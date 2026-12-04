@@ -25,6 +25,7 @@ import com.harness.governance.GovernanceEventLog;
 import com.harness.governance.GovernanceGateway;
 import com.harness.governance.GovernanceSetup;
 import com.harness.governance.PolicySnapshot;
+import com.harness.governance.ReviewSink;
 import com.harness.governance.RunContext;
 import com.harness.core.LifecycleHook;
 import com.harness.loop.GoalLoop;
@@ -91,6 +92,8 @@ public class AgentHarness implements HookAwareHarness {
     private final List<ProgressiveSkillLoader.SkillMetadata> skillMetadata = new ArrayList<>();
     private final Map<String, ProgressiveSkillLoader.SkillMetadata> skillMetadataByName = new ConcurrentHashMap<>();
     private final Set<String> activatedSkills = ConcurrentHashMap.newKeySet();
+
+    private volatile ReviewSink reviewSink;
 
     // Governance (strict) — assembled lazily on first run, fixed for the run.
     private volatile PolicySnapshot governancePolicy;
@@ -231,6 +234,11 @@ public class AgentHarness implements HookAwareHarness {
         return filter;
     }
 
+    /** Optional review-queue sink for governance signals. */
+    public void setReviewSink(ReviewSink sink) {
+        this.reviewSink = sink;
+    }
+
     private GovernanceEventLog createGovernanceEventLog(java.nio.file.Path directory) {
         GovernanceEventLog log = new GovernanceEventLog(directory);
         log.cleanup(30);
@@ -246,7 +254,8 @@ public class AgentHarness implements HookAwareHarness {
             policy.agentId(),
             new ControlPlane(root.resolve("control")),
             new ApprovalManager(root.resolve("approvals")),
-            createGovernanceEventLog(root.resolve("audit").resolve("governance"))
+            createGovernanceEventLog(root.resolve("audit").resolve("governance")),
+            reviewSink
         );
     }
 

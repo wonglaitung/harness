@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,19 +23,27 @@ public final class GovernanceGateway {
     private final ApprovalManager approvals;
     private final GovernanceEventLog events;
     private final ObjectMapper mapper = new ObjectMapper();
+    private final ReviewSink reviewSink;
 
     public GovernanceGateway(PolicySnapshot policy) {
-        this(policy, policy.agentId(), null, null, null);
+        this(policy, policy.agentId(), null, null, null, null);
     }
 
     public GovernanceGateway(PolicySnapshot policy, String agentId,
                              ControlPlane control, ApprovalManager approvals,
                              GovernanceEventLog events) {
+        this(policy, agentId, control, approvals, events, null);
+    }
+
+    public GovernanceGateway(PolicySnapshot policy, String agentId,
+                             ControlPlane control, ApprovalManager approvals,
+                             GovernanceEventLog events, ReviewSink reviewSink) {
         this.policy = policy;
         this.agentId = agentId;
         this.control = control;
         this.approvals = approvals;
         this.events = events;
+        this.reviewSink = reviewSink;
     }
 
     public PolicySnapshot policy() {
@@ -76,29 +85,51 @@ public final class GovernanceGateway {
         }
         boolean suspend = "step_violations".equals(signal)
             || "out_of_scope_attempts".equals(signal);
+        boolean review = Set.of("consecutive_denials", "guard_unresolved",
+            "approval_timeout", "branch_overlap", "out_of_scope_attempts")
+            .contains(signal);
         if (suspend && control != null) {
             try {
                 control.write(agentId, ControlState.SUSPENDED,
                     "governance signal threshold: " + signal);
-                if (events != null) {
-                    Map<String, Object> fields = new LinkedHashMap<>();
-                    fields.put("run_id", context.runId());
-                    fields.put("agent_id", agentId);
-                    fields.put("action", "suspend");
-                    fields.put("detail", signal);
-                    events.log("control_plane", fields);
-                }
+                logControl(context, "suspend", signal);
             } catch (RuntimeException e) {
-                if (events != null) {
-                    Map<String, Object> fields = new LinkedHashMap<>();
-                    fields.put("run_id", context.runId());
-                    fields.put("agent_id", agentId);
-                    fields.put("action", "suspend_failed");
-                    fields.put("detail", e.getMessage());
-                    events.log("control_plane", fields);
-                }
+                logControl(context, "suspend_failed", e.getMessage());
             }
         }
+        if (review) {
+            enqueueReview(context, signal);
+        }
+    }
+
+    private void enqueueReview(RunContext context, String signal) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("run_id", context.runId());
+        metadata.put("agent_id", agentId);
+        metadata.put("signal", signal);
+        if (reviewSink == null) {
+            logControl(context, "review_unavailable", signal);
+            return;
+        }
+        try {
+            reviewSink.enqueue("governance:" + signal,
+                "governance signal threshold: " + signal, metadata);
+            logControl(context, "review_enqueued", signal);
+        } catch (RuntimeException e) {
+            logControl(context, "review_failed", signal + ": " + e.getMessage());
+        }
+    }
+
+    private void logControl(RunContext context, String action, String detail) {
+        if (events == null) {
+            return;
+        }
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("run_id", context.runId());
+        fields.put("agent_id", agentId);
+        fields.put("action", action);
+        fields.put("detail", detail);
+        events.log("control_plane", fields);
     }
 
     private void logSignal(RunContext context, String signal, int count) {

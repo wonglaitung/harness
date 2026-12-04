@@ -88,7 +88,7 @@ java -cp ... GovernanceCli init skill.md --dry-run
 
 - 表达式条件已支持求值/跳过；规则 19（汇聚点断言）与完整的分支 DAG 尚未实现。
 - 审批为**非阻塞**：未批准时创建请求并拒绝本次调用；等待/超时轮询未实现。
-- 人工复核队列（review queue）未接入。
+- 已提供 `ReviewSink` 接口；默认未注入具体队列，需要复核的信号会记录 `review_unavailable` 事件。
 - `snapshot/restore` 尚未在 Java SDK 实现。
 - tool filter / systemPrompt / governance context 已改为按 run 传入；但 `stepBudget`、`circuitBreaker` 等仍是 loop 实例级，同一 harness 并发 run 仍不安全。
 - `triggers.tools` 与 Python 一样尚未实现。

@@ -361,4 +361,74 @@ class GovernanceOperationsTest {
         assertEquals(1, context.signalCount("guard_unresolved"));
         assertEquals("skipped", context.outcome("check"));
     }
+
+    private PolicySnapshot stepSignalPolicy() {
+        String yaml = """
+            agent_id: a
+            version: 1.0.0
+            approved_by: owner
+            business_intent: intent
+            owners:
+              accountable: a
+              technical: b
+            tools:
+              - name: read_api
+                capability: read
+                idempotent: true
+              - name: aml
+                capability: write
+                idempotent: true
+            workflow:
+              steps:
+                - id: collect
+                  tools: [read_api]
+                - id: check
+                  tools: [aml]
+            limits:
+              signal_thresholds:
+                out_of_scope_attempts: 1
+            """;
+        return policy(yaml);
+    }
+
+    @Test
+    void testSignalEnqueuesReview() {
+        PolicySnapshot policy = stepSignalPolicy();
+        RecordingSink sink = new RecordingSink();
+        GovernanceGateway gateway = new GovernanceGateway(
+            policy, "a", null, null, null, sink);
+        RunContext context = new RunContext("run-1", policy);
+
+        gateway.check(context, "ghost", Map.of());
+
+        assertEquals(1, sink.count);
+        assertTrue(sink.source.contains("out_of_scope_attempts"));
+    }
+
+    @Test
+    void testReviewUnavailableIsLogged() throws Exception {
+        PolicySnapshot policy = stepSignalPolicy();
+        GovernanceEventLog events = new GovernanceEventLog(dir.resolve("audit"));
+        GovernanceGateway gateway = new GovernanceGateway(
+            policy, "a", null, null, events, null);
+        RunContext context = new RunContext("run-1", policy);
+
+        gateway.check(context, "ghost", Map.of());
+
+        Path log = Files.walk(dir.resolve("audit"))
+            .filter(p -> p.toString().endsWith(".jsonl"))
+            .findFirst().orElseThrow();
+        assertTrue(Files.readString(log).contains("review_unavailable"));
+    }
+
+    static class RecordingSink implements ReviewSink {
+        int count;
+        String source;
+
+        @Override
+        public void enqueue(String source, String message, Map<String, Object> metadata) {
+            this.count++;
+            this.source = source;
+        }
+    }
 }
