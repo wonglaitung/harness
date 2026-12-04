@@ -27,6 +27,7 @@
 - [21-orchestrator.md](./21-orchestrator.md) - Orchestrator 工作流编排
 - [22-examples.md](./22-examples.md) - 示例代码
 - [23-deterministic-gate.md](./23-deterministic-gate.md) - Deterministic Gate 确定性闸门（三层验证、声明式规则、治理率指标）
+- [24-governance.md](./24-governance.md) - Governance 治理块（strict 装配、运行期网关、审批、Kill Switch、事件、CLI）
 - [programmer_skill.md](./programmer_skill.md) - 编程规范
 
 ## 项目定位
