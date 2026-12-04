@@ -18,6 +18,9 @@ import com.harness.core.StreamEvent;
 import com.harness.core.LoopConfig;
 import com.harness.core.Tool;
 import com.harness.core.ToolRegistry;
+import com.harness.governance.GovernanceAssembler;
+import com.harness.governance.GovernanceSetup;
+import com.harness.governance.PolicySnapshot;
 import com.harness.core.LifecycleHook;
 import com.harness.loop.GoalLoop;
 import com.harness.loop.types.GoalConfig;
@@ -83,6 +86,10 @@ public class AgentHarness implements HookAwareHarness {
     private final List<ProgressiveSkillLoader.SkillMetadata> skillMetadata = new ArrayList<>();
     private final Map<String, ProgressiveSkillLoader.SkillMetadata> skillMetadataByName = new ConcurrentHashMap<>();
     private final Set<String> activatedSkills = ConcurrentHashMap.newKeySet();
+
+    // Governance (strict) — assembled lazily on first run, fixed for the run.
+    private volatile PolicySnapshot governancePolicy;
+    private volatile boolean governanceLoaded;
     private final SkillInjector skillInjector;
 
     // MCP system
@@ -220,6 +227,52 @@ public class AgentHarness implements HookAwareHarness {
     }
 
     /**
+     * Assemble (once) and return the governance policy.
+     *
+     * <p>strict=false returns null without touching governance. strict=true is
+     * fail-closed: missing identity, missing blocks or invalid blocks throw.</p>
+     */
+    public PolicySnapshot governancePolicy() {
+        if (!config.isStrict()) {
+            return null;
+        }
+        if (governanceLoaded) {
+            return governancePolicy;
+        }
+        synchronized (this) {
+            if (governanceLoaded) {
+                return governancePolicy;
+            }
+            String agentId = config.getGovernanceAgentId();
+            if (agentId == null || agentId.isBlank()) {
+                throw new IllegalStateException(
+                    "strict=true requires governanceAgentId");
+            }
+
+            java.util.Set<String> known = new java.util.HashSet<>();
+            for (Tool tool : toolsList) {
+                known.add(tool.name());
+            }
+            GovernanceSetup setup = GovernanceAssembler.assemble(
+                skillRegistry.getAllSkills(), agentId, known);
+            if (setup.policy() == null) {
+                throw new IllegalStateException(
+                    "governance assembly failed: " + String.join("; ", setup.errors()));
+            }
+            governancePolicy = setup.policy();
+            governanceLoaded = true;
+            logger.info(
+                "Governance policy assembled: agent_id={}, tools={}, steps={}, material={}",
+                governancePolicy.agentId(),
+                governancePolicy.tools().size(),
+                governancePolicy.workflow().steps().size(),
+                governancePolicy.material()
+            );
+            return governancePolicy;
+        }
+    }
+
+    /**
      * Run the agent, optionally emitting structured {@link StreamEvent}s.
      *
      * @param prompt User prompt
@@ -276,6 +329,10 @@ public class AgentHarness implements HookAwareHarness {
         session = session.addMessage(com.harness.types.Message.user(prompt));
         sessions.put(effectiveSessionId, session);
 
+        if (config.isStrict()) {
+            governancePolicy();
+        }
+
         String enhancedSystemPrompt = skillInjector.injectSkills(
             config.getSystemPrompt() != null ? config.getSystemPrompt() : "", prompt);
         agentLoop.setSystemPrompt(enhancedSystemPrompt);
@@ -326,6 +383,10 @@ public class AgentHarness implements HookAwareHarness {
             return CompletableFuture.completedFuture(
                 LoopResult.completed(session, "Placeholder", 1, new TokenUsage(0, 0))
             );
+        }
+
+        if (config.isStrict()) {
+            governancePolicy();
         }
 
         String enhancedSystemPrompt = skillInjector.injectSkills(

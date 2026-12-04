@@ -19,6 +19,7 @@ dependencies {
 
     // 技能系统
     api(project(":harness-sdk-skills"))
+    api(project(":harness-sdk-governance"))
 
     // MCP 协议
     api(project(":harness-sdk-mcp"))

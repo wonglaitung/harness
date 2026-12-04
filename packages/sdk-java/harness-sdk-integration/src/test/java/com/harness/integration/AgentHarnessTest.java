@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.harness.core.HarnessConfig;
+import com.harness.governance.PolicySnapshot;
 import com.harness.skills.Skill;
 import com.harness.skills.SkillMetadata;
 import com.harness.core.LLMClient;
@@ -268,6 +269,100 @@ class AgentHarnessTest {
             .map(LLMClient.ToolDefinition::name)
             .toList();
         assertEquals(List.of("read"), exposed);
+    }
+
+
+    @Test
+    void testStrictFalseDoesNotTouchGovernance() {
+        AgentHarness agent = AgentHarness.builder()
+            .llmClient(mockLLM)
+            .build();
+
+        assertNull(agent.governancePolicy());
+    }
+
+    @Test
+    void testStrictTrueWithoutAgentIdFails() {
+        AgentHarness agent = AgentHarness.builder()
+            .llmClient(mockLLM)
+            .config(HarnessConfig.builder().strict(true).build())
+            .build();
+
+        assertThrows(IllegalStateException.class, agent::governancePolicy);
+    }
+
+    @Test
+    void testStrictTrueWithValidBlockAssembles() throws Exception {
+        Path dir = Files.createTempDirectory("governed-skills");
+        Path file = dir.resolve("governed.md");
+        Files.writeString(file, """
+            ---
+            name: governed
+            description: Governed skill
+            tools:
+              allowed: [read_api, aml, note]
+            governance:
+              agent_id: strict-agent-987
+              version: 1.0.0
+              approved_by: owner
+              business_intent: intent
+              owners:
+                accountable: a
+                technical: b
+              tools:
+                - name: read_api
+                  capability: read
+                  idempotent: true
+                - name: aml
+                  capability: write
+                  idempotent: true
+                - name: note
+                  capability: write
+                  idempotent: true
+              workflow:
+                shared_tools: [note]
+                steps:
+                  - id: collect
+                    tools: [read_api]
+                  - id: check
+                    tools: [aml]
+              limits:
+                max_tool_calls_per_run: 40
+            ---
+            body
+            """);
+
+        AgentHarness agent = AgentHarness.builder()
+            .llmClient(mockLLM)
+            .config(HarnessConfig.builder()
+                .strict(true)
+                .governanceAgentId("strict-agent-987")
+                .build())
+            .build();
+        agent.registerTool(new MockTool("read_api", "read"));
+        agent.registerTool(new MockTool("aml", "aml"));
+        agent.registerTool(new MockTool("note", "note"));
+        agent.getSkillRegistry().registerSkill(Skill.fromFile(file));
+
+        PolicySnapshot policy = agent.governancePolicy();
+
+        assertNotNull(policy);
+        assertEquals("strict-agent-987", policy.agentId());
+        assertEquals(List.of("aml", "note", "read_api"),
+            policy.toolNames().stream().sorted().toList());
+    }
+
+    @Test
+    void testStrictTrueWithoutBlockFails() {
+        AgentHarness agent = AgentHarness.builder()
+            .llmClient(mockLLM)
+            .config(HarnessConfig.builder()
+                .strict(true)
+                .governanceAgentId("missing-agent-987")
+                .build())
+            .build();
+
+        assertThrows(IllegalStateException.class, agent::governancePolicy);
     }
 
     // -------------------------------------------------------------------------

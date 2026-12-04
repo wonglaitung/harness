@@ -66,6 +66,10 @@ public class HarnessConfig {
     private final int maxIterations;
     private final double toolTimeout;
 
+    // Governance settings
+    private final boolean strict;
+    private final String governanceAgentId;
+
     // System prompt
     private final String systemPrompt;
 
@@ -99,6 +103,8 @@ public class HarnessConfig {
         this.toolResultRole = builder.toolResultRole;
         this.maxIterations = builder.maxIterations;
         this.toolTimeout = builder.toolTimeout;
+        this.strict = builder.strict;
+        this.governanceAgentId = builder.governanceAgentId;
         this.systemPrompt = builder.systemPrompt;
         this.maxDocumentSize = builder.maxDocumentSize;
         this.maxTotalDocumentsSize = builder.maxTotalDocumentsSize;
@@ -128,6 +134,8 @@ public class HarnessConfig {
     public String getToolResultRole() { return toolResultRole; }
     public int getMaxIterations() { return maxIterations; }
     public double getToolTimeout() { return toolTimeout; }
+    public boolean isStrict() { return strict; }
+    public String getGovernanceAgentId() { return governanceAgentId; }
     public String getSystemPrompt() { return systemPrompt; }
     public int getMaxDocumentSize() { return maxDocumentSize; }
     public int getMaxTotalDocumentsSize() { return maxTotalDocumentsSize; }
@@ -206,6 +214,16 @@ public class HarnessConfig {
             builder.memoryDir(memoryDir);
         }
 
+        String strict = System.getenv("HARNESS_STRICT");
+        if (strict != null) {
+            builder.strict(Boolean.parseBoolean(strict));
+        }
+
+        String governanceAgentId = System.getenv("HARNESS_GOVERNANCE_AGENT_ID");
+        if (governanceAgentId != null) {
+            builder.governanceAgentId(governanceAgentId);
+        }
+
         return builder.build();
     }
 
@@ -227,6 +245,8 @@ public class HarnessConfig {
         map.put("toolResultRole", toolResultRole);
         map.put("maxIterations", maxIterations);
         map.put("toolTimeout", toolTimeout);
+        map.put("strict", strict);
+        map.put("governanceAgentId", governanceAgentId);
         map.put("systemPrompt", systemPrompt);
         return map;
     }
@@ -247,6 +267,8 @@ public class HarnessConfig {
         private String toolResultRole = "tool"; // "tool" (native) or "user" (compatibility mode)
         private int maxIterations = 10;
         private double toolTimeout = 30.0;
+        private boolean strict = false;
+        private String governanceAgentId = null;
         private String systemPrompt = "";
         private int maxDocumentSize = 10 * 1024 * 1024;  // 10MB
         private int maxTotalDocumentsSize = 20 * 1024 * 1024;  // 20MB
@@ -331,6 +353,16 @@ public class HarnessConfig {
 
         public Builder toolTimeout(double toolTimeout) {
             this.toolTimeout = toolTimeout;
+            return this;
+        }
+
+        public Builder strict(boolean strict) {
+            this.strict = strict;
+            return this;
+        }
+
+        public Builder governanceAgentId(String governanceAgentId) {
+            this.governanceAgentId = governanceAgentId;
             return this;
         }
 
