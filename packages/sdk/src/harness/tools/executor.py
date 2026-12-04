@@ -115,12 +115,13 @@ class ToolExecutor:
                 tool_name=tool_call.name,
             )
 
-        # Execute with timeout
+        # Execute with timeout (per-tool override wins over executor default)
+        timeout = tool.timeout if tool.timeout is not None else self.config.timeout
         started = time.monotonic()
         try:
             result = await asyncio.wait_for(
                 tool.execute(tool_call.arguments, context),
-                timeout=self.config.timeout,
+                timeout=timeout,
             )
             # Ensure the tool_call_id and tool_name are set
             result.tool_call_id = tool_call.id
@@ -130,7 +131,8 @@ class ToolExecutor:
             )
             return result
 
-        except TimeoutError:
+        # py3.10: asyncio.TimeoutError is not builtin TimeoutError (3.11+ alias)
+        except (asyncio.TimeoutError, TimeoutError):  # noqa: UP041
             self._record_governance_result(
                 gov_ctx,
                 tool_call.name,
@@ -143,7 +145,7 @@ class ToolExecutor:
                 tool_call_id=tool_call.id,
                 success=False,
                 content="",
-                error=f"Tool execution timed out after {self.config.timeout}s",
+                error=f"Tool execution timed out after {timeout}s",
                 tool_name=tool_call.name,
             )
 

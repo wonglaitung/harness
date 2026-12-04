@@ -37,7 +37,7 @@ from harness.skills import (
     SkillRegistry,
 )
 from harness.tools.base import Tool
-from harness.tools.executor import ToolExecutor
+from harness.tools.executor import ExecutorConfig, ToolExecutor
 from harness.tools.permissions import PermissionSet
 from harness.tools.registry import ToolRegistry
 from harness.types import (
@@ -164,7 +164,10 @@ class AgentHarness:
                     _logger.warning(f"Failed to register tool: {e}")
 
         # Initialize tool executor
-        self._tool_executor = ToolExecutor(self._tool_registry)
+        self._tool_executor = ToolExecutor(
+            self._tool_registry,
+            ExecutorConfig(timeout=self.config.tool_timeout),
+        )
 
         # Initialize session storage
         self._session_store = self._create_session_store()

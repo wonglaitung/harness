@@ -16,7 +16,6 @@ import logging
 from typing import Any
 
 import pandas as pd
-
 from harness.tools.base import Tool, ToolContext
 from harness.types import ToolResult
 
@@ -41,6 +40,7 @@ class FetchHKEXTool(Tool):
 
     capability = "read"
     idempotent = True
+    timeout = 600.0
 
     @property
     def name(self) -> str:
@@ -48,7 +48,11 @@ class FetchHKEXTool(Tool):
 
     @property
     def description(self) -> str:
-        return "Fetch Hong Kong stock market data: real-time quotes, significant price movements, and high volume stocks. Uses AkShare with a multi-source fallback chain."
+        return (
+            "Fetch Hong Kong stock market data: real-time quotes, significant "
+            "price movements, and high volume stocks. Uses AkShare with a "
+            "multi-source fallback chain."
+        )
 
     @property
     def input_schema(self) -> dict[str, Any]:
@@ -70,7 +74,10 @@ class FetchHKEXTool(Tool):
                 "focus_codes": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "Focus on specific stock codes (e.g., ['00700', '03690']); thresholds are bypassed for these codes",
+                    "description": (
+                        "Focus on specific stock codes (e.g., ['00700', '03690']); "
+                        "thresholds are bypassed for these codes"
+                    ),
                 },
             },
         }

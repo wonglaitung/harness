@@ -131,3 +131,10 @@ async def test_focus_codes_missing_returns_error(monkeypatch, tmp_path):
 
     assert result.success is False
     assert "focus_codes not found" in result.error
+
+
+def test_tool_timeout_covers_full_market_pull():
+    tool = FetchHKEXTool()
+
+    assert tool.capability == "read"
+    assert tool.timeout == 600.0

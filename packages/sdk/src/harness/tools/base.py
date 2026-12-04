@@ -51,6 +51,8 @@ class Tool(ABC):
     capability: str | None = None
     #: 重复调用是否不产生额外业务效果。未声明时为 None。
     idempotent: bool | None = None
+    #: 单工具超时覆盖（秒）。None 表示沿用执行器默认值。
+    timeout: float | None = None
     #: 业务参数约束（§6.4）。自研工具在代码里声明；MCP 工具在治理块声明。
     constraints: dict[str, Any] | None = None
 
