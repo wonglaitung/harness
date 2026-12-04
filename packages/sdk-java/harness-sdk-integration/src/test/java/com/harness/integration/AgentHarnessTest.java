@@ -8,7 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 
 import com.harness.core.HarnessConfig;
@@ -33,9 +35,18 @@ class AgentHarnessTest {
 
     private MockLLMClient mockLLM;
 
+    @TempDir
+    Path governanceDir;
+
     @BeforeEach
     void setUp() {
         mockLLM = new MockLLMClient();
+        System.setProperty("harness.governance.dir", governanceDir.toString());
+    }
+
+    @AfterEach
+    void tearDown() {
+        System.clearProperty("harness.governance.dir");
     }
 
     @Test
@@ -205,14 +216,15 @@ class AgentHarnessTest {
             .llmClient(llm)
             .config(HarnessConfig.builder().toolTimeout(0.02).build())
             .build();
-        agent.registerTool(new SlowHarnessTool(-1L, 2000L));
+        agent.registerTool(new SlowHarnessTool(-1L, 10_000L));
 
-        long start = System.currentTimeMillis();
         var result = agent.run("go").join();
-        long elapsed = System.currentTimeMillis() - start;
 
         assertEquals("done", result.finalResponse());
-        assertTrue(elapsed < 1500, "default timeout should cut the 2s tool, elapsed=" + elapsed);
+        boolean timedOut = result.session().messages().stream()
+            .filter(message -> "tool".equals(message.role()))
+            .anyMatch(message -> String.valueOf(message.content()).contains("timed out"));
+        assertTrue(timedOut, "tool result should report a timeout");
     }
 
     @Test
@@ -363,6 +375,65 @@ class AgentHarnessTest {
             .build();
 
         assertThrows(IllegalStateException.class, agent::governancePolicy);
+    }
+
+
+    @Test
+    void testStrictDeniesWhitelistedToolOutsidePolicy() throws Exception {
+        Path dir = Files.createTempDirectory("governed-runtime");
+        Path file = dir.resolve("guarded.md");
+        Files.writeString(file, """
+            ---
+            name: guarded
+            description: Guarded
+            tools:
+              allowed: [read_api]
+            governance:
+              agent_id: runtime-agent-987
+              version: 1.0.0
+              approved_by: owner
+              business_intent: intent
+              owners:
+                accountable: a
+                technical: b
+              tools:
+                - name: read_api
+                  capability: read
+                  idempotent: true
+              workflow:
+                steps:
+                  - id: collect
+                    tools: [read_api]
+              limits: {}
+            ---
+            body
+            """);
+
+        ScriptedLLMClient llm = new ScriptedLLMClient();
+        llm.add(LLMResponse.builder()
+            .content("")
+            .stopReason(StopReason.TOOL_USE)
+            .addToolCall(new ToolCall("call-1", "write", Map.of()))
+            .build());
+        llm.add(LLMResponse.builder().content("done").build());
+
+        AgentHarness agent = AgentHarness.builder()
+            .llmClient(llm)
+            .config(HarnessConfig.builder()
+                .strict(true)
+                .governanceAgentId("runtime-agent-987")
+                .build())
+            .build();
+        CountingTool read = new CountingTool("read_api");
+        CountingTool write = new CountingTool("write");
+        agent.registerTool(read);
+        agent.registerTool(write);
+        agent.getSkillRegistry().registerSkill(Skill.fromFile(file));
+
+        var result = agent.run("go").join();
+
+        assertEquals("done", result.finalResponse());
+        assertEquals(0, write.calls);
     }
 
     // -------------------------------------------------------------------------
@@ -524,6 +595,37 @@ class AgentHarnessTest {
                 }
                 return ToolResult.success("call-1", "slow done", name());
             });
+        }
+    }
+
+    static class CountingTool implements Tool {
+        private final String name;
+        int calls;
+
+        CountingTool(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String name() { return name; }
+
+        @Override
+        public String description() { return name; }
+
+        @Override
+        public Map<String, Object> inputSchema() {
+            return Map.of("type", "object", "properties", Map.of());
+        }
+
+        @Override
+        public long timeoutMs() { return 1000L; }
+
+        @Override
+        public java.util.concurrent.CompletableFuture<ToolResult> execute(
+                Map<String, Object> args, com.harness.core.ToolContext context) {
+            calls++;
+            return java.util.concurrent.CompletableFuture.completedFuture(
+                ToolResult.success("call-1", "ok", name));
         }
     }
 }

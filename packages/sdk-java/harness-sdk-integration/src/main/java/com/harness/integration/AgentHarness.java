@@ -18,9 +18,14 @@ import com.harness.core.StreamEvent;
 import com.harness.core.LoopConfig;
 import com.harness.core.Tool;
 import com.harness.core.ToolRegistry;
+import com.harness.governance.ApprovalManager;
+import com.harness.governance.ControlPlane;
 import com.harness.governance.GovernanceAssembler;
+import com.harness.governance.GovernanceEventLog;
+import com.harness.governance.GovernanceGateway;
 import com.harness.governance.GovernanceSetup;
 import com.harness.governance.PolicySnapshot;
+import com.harness.governance.RunContext;
 import com.harness.core.LifecycleHook;
 import com.harness.loop.GoalLoop;
 import com.harness.loop.types.GoalConfig;
@@ -226,6 +231,19 @@ public class AgentHarness implements HookAwareHarness {
         return filter;
     }
 
+    private GovernanceGateway buildGovernanceGateway(PolicySnapshot policy) {
+        String base = System.getProperty("harness.governance.dir",
+            java.nio.file.Path.of(System.getProperty("user.home"), ".harness").toString());
+        java.nio.file.Path root = java.nio.file.Path.of(base);
+        return new GovernanceGateway(
+            policy,
+            policy.agentId(),
+            new ControlPlane(root.resolve("control")),
+            new ApprovalManager(root.resolve("approvals")),
+            new GovernanceEventLog(root.resolve("audit").resolve("governance"))
+        );
+    }
+
     /**
      * Assemble (once) and return the governance policy.
      *
@@ -330,7 +348,10 @@ public class AgentHarness implements HookAwareHarness {
         sessions.put(effectiveSessionId, session);
 
         if (config.isStrict()) {
-            governancePolicy();
+            PolicySnapshot policy = governancePolicy();
+            agentLoop.setGovernance(
+                buildGovernanceGateway(policy),
+                new RunContext("governance-" + System.nanoTime(), policy));
         }
 
         String enhancedSystemPrompt = skillInjector.injectSkills(
@@ -386,7 +407,10 @@ public class AgentHarness implements HookAwareHarness {
         }
 
         if (config.isStrict()) {
-            governancePolicy();
+            PolicySnapshot policy = governancePolicy();
+            agentLoop.setGovernance(
+                buildGovernanceGateway(policy),
+                new RunContext("governance-" + System.nanoTime(), policy));
         }
 
         String enhancedSystemPrompt = skillInjector.injectSkills(

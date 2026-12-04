@@ -33,6 +33,9 @@ import com.harness.core.TracingManager;
 import com.harness.core.TraceContext;
 import com.harness.core.TracingConfig;
 import com.harness.core.ValidationResult;
+import com.harness.governance.Decision;
+import com.harness.governance.GovernanceGateway;
+import com.harness.governance.RunContext;
 import com.harness.memory.BuiltContext;
 import com.harness.memory.ContextBuilder;
 import com.harness.memory.ContextConfig;
@@ -88,8 +91,12 @@ public class AgentLoop {
     private final TracingManager tracingManager;
     private final ContextBuilder contextBuilder;
 
-    /** Model-visible tool filter (exposure only; execution is not gated here). */
+    /** Model-visible tool filter (exposure only). */
     private volatile Predicate<String> toolFilter = toolName -> true;
+
+    /** Optional governance gate (strict mode). */
+    private volatile GovernanceGateway governanceGateway;
+    private volatile RunContext governanceContext;
 
     /**
      * Create AgentLoop with LLM client and tools.
@@ -155,6 +162,14 @@ public class AgentLoop {
      */
     public void setToolFilter(Predicate<String> toolFilter) {
         this.toolFilter = toolFilter != null ? toolFilter : toolName -> true;
+    }
+
+    /**
+     * Install the governance gate for subsequent runs.
+     */
+    public void setGovernance(GovernanceGateway gateway, RunContext context) {
+        this.governanceGateway = gateway;
+        this.governanceContext = context;
     }
 
     /**
@@ -594,16 +609,33 @@ public class AgentLoop {
      * Execute a tool.
      */
     private ToolResult executeTool(ToolCall call, com.harness.types.Session session) {
+        GovernanceGateway gateway = this.governanceGateway;
+        RunContext govContext = this.governanceContext;
+        if (gateway != null) {
+            if (govContext == null) {
+                return ToolResult.failure(call.id(),
+                    "Governance denied: missing run context", call.name());
+            }
+            Decision decision = gateway.check(govContext, call.name(), call.arguments());
+            if (!decision.allowed()) {
+                return ToolResult.failure(call.id(),
+                    "Governance denied: " + decision.reason(), call.name());
+            }
+        }
+
         // Find tool
         Tool tool = findTool(call.name());
         if (tool == null) {
-            return ToolResult.failure(call.id(), "Tool not found: " + call.name(), call.name());
+            return finish(call.name(),
+                ToolResult.failure(call.id(), "Tool not found: " + call.name(), call.name()));
         }
 
         // Validate arguments
         ValidationResult validation = tool.validate(call.arguments());
         if (!validation.isValid()) {
-            return ToolResult.failure(call.id(), "Validation failed: " + validation.error(), call.name());
+            return finish(call.name(),
+                ToolResult.failure(call.id(),
+                    "Validation failed: " + validation.error(), call.name()));
         }
 
         // Build tool context with memory path
@@ -623,23 +655,35 @@ public class AgentLoop {
 
         // Execute with timeout (per-tool override wins over loop default)
         long timeoutMs = tool.timeoutMs() > 0 ? tool.timeoutMs() : config.timeoutPerTool();
+        ToolResult result;
         try {
-            return tool.execute(call.arguments(), ctx)
+            result = tool.execute(call.arguments(), ctx)
                 .orTimeout(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .join();
         } catch (java.util.concurrent.CompletionException e) {
             Throwable cause = e.getCause() != null ? e.getCause() : e;
             if (cause instanceof java.util.concurrent.TimeoutException) {
-                return ToolResult.failure(
+                result = ToolResult.failure(
                     call.id(),
                     "Tool execution timed out after " + timeoutMs + "ms",
                     call.name()
                 );
+            } else {
+                result = ToolResult.failure(call.id(), cause.getMessage(), call.name());
             }
-            return ToolResult.failure(call.id(), cause.getMessage(), call.name());
         } catch (Exception e) {
-            return ToolResult.failure(call.id(), e.getMessage(), call.name());
+            result = ToolResult.failure(call.id(), e.getMessage(), call.name());
         }
+        return finish(call.name(), result);
+    }
+
+    private ToolResult finish(String toolName, ToolResult result) {
+        GovernanceGateway gateway = this.governanceGateway;
+        RunContext context = this.governanceContext;
+        if (gateway != null && context != null) {
+            gateway.recordResult(context, toolName, result.success());
+        }
+        return result;
     }
 
     /**
