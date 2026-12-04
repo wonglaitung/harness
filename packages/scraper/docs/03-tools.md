@@ -602,6 +602,8 @@ async def execute(self, arguments: dict, context: ToolContext) -> ToolResult:
 每个源最多重试 2 次；全部失败返回 `success=False` 并提示降级媒体源，不再静默返回空列表。
 `focus_codes` 绕过阈值过滤，代码不存在时显式报错。单工具超时 600s（全市场分页抓取较慢）。
 
+**失败熔断**：同一 session 内连续 2 次失败后，后续调用直接快速失败（不再发起网络请求），错误信息提示停止重试并改用媒体源；成功一次重置计数，熔断后本 session 内不自动恢复。
+
 ### 输入 Schema
 
 ```json
