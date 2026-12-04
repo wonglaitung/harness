@@ -18,6 +18,7 @@
 - ✅ Connectors（GitHub, Slack, Webhook）
 - ✅ Loop Engineering（GoalLoop, ParallelGoalExecutor, Automation）
 - ✅ Orchestrator（WorkflowEngine, TeamOrchestrator, DependencyGraph）
+- ✅ Governance（治理块 Schema/校验、strict 装配、运行期网关、审批、Kill Switch、事件、CLI）
 
 **未实现（设计差异）**：
 - Python `pytest_plugin`（Python 测试框架特有）
@@ -45,6 +46,7 @@ harness-sdk-java/
 ├── harness-sdk-connectors/    # 外部系统集成（GitHub, Slack, Webhook）
 ├── harness-sdk-loop/          # Loop Engineering（GoalLoop, ParallelGoalExecutor, Automation）
 ├── harness-sdk-orchestrator/  # 工作流编排（WorkflowEngine, TeamOrchestrator）
+├── harness-sdk-governance/    # 治理块（strict、网关、审批、Kill Switch、事件、CLI）
 ├── harness-sdk-integration/   # AgentHarness 入口类 + 测试工具（RecordingHarness 回放版）
 ├── harness-sdk-all/           # 聚合模块（单 JAR 包含所有依赖）
 └── examples/                  # 示例代码
@@ -74,6 +76,13 @@ harness-sdk-java/
 - **进度事件**: ProgressEvent, ProgressEventType
 - **TokenCounter**: 基于 jtokkit 的 Token 计数
 - **MockHarness**: 测试 Harness，支持预定义响应
+
+### harness-sdk-governance
+- **GovernanceBlock**: frontmatter `governance` 解析、29 条结构/治理校验（表达式规则 14/15/17/18）
+- **PolicySnapshot**: 多块合成（工具交集、限额最严、审批并集）
+- **GovernanceGateway**: 运行期判定（Kill Switch、白名单、审批、限额、约束、路径/主机、步骤/条件、重入）
+- **ApprovalManager / ControlPlane / GovernanceEventLog**: 文件审批队列、Kill Switch、JSONL 事件（30 天保留）
+- **GovernanceCli**: `check/approve/reject/suspend/resume/status/init`
 
 ### harness-sdk-integration
 - **AgentHarness**: 统一 SDK 入口

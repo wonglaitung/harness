@@ -431,3 +431,8 @@ HarnessConfig config = HarnessConfig.builder()
 1. **事实溯源**是独有能力——其他框架只做格式校验，不做"这个数字从哪来"的核验
 2. **交付隔离**（而非 deny）——不是拒绝整个请求，而是标记并隔离无源声明，保留有源内容
 3. **内置于 Agent**——`strict=true` 一行代码启用，无需外部 sidecar
+
+## 相关文档
+
+- [24-governance.md](./24-governance.md) - HKMA 治理块（strict、运行期网关、审批、Kill Switch、事件、CLI）
+- [21-hkma-agentic-governance.md](https://github.com/wonglaitung/harness/blob/main/packages/sdk/docs/21-hkma-agentic-governance.md) - Python 侧设计稿
