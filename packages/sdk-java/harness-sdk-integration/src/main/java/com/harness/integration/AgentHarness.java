@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -191,6 +192,34 @@ public class AgentHarness implements HookAwareHarness {
     }
 
     /**
+     * Build the model-visible tool filter for this prompt.
+     *
+     * <p>Exposure only; execution is not gated. If the skill filter would hide
+     * every tool, fall back to the full set (with a warning) so the agent is
+     * never left with zero tools.</p>
+     */
+    private Predicate<String> toolFilterFor(String prompt) {
+        Predicate<String> filter = skillInjector.getToolFilter(prompt);
+        boolean any = toolsList.stream().anyMatch(tool -> filter.test(tool.name()));
+        if (!any && !toolsList.isEmpty()) {
+            logger.warn(
+                "Skill tool filter excluded all {} tools; exposing all (exposure only)",
+                toolsList.size()
+            );
+            return toolName -> true;
+        }
+        long exposed = toolsList.stream().filter(tool -> filter.test(tool.name())).count();
+        List<String> selected = skillInjector.selectSkills(prompt).stream()
+            .map(Skill::name)
+            .toList();
+        logger.info(
+            "Tool registry has {} tools; exposing {} (skills: {})",
+            toolsList.size(), exposed, selected.isEmpty() ? "-" : selected
+        );
+        return filter;
+    }
+
+    /**
      * Run the agent, optionally emitting structured {@link StreamEvent}s.
      *
      * @param prompt User prompt
@@ -247,6 +276,11 @@ public class AgentHarness implements HookAwareHarness {
         session = session.addMessage(com.harness.types.Message.user(prompt));
         sessions.put(effectiveSessionId, session);
 
+        String enhancedSystemPrompt = skillInjector.injectSkills(
+            config.getSystemPrompt() != null ? config.getSystemPrompt() : "", prompt);
+        agentLoop.setSystemPrompt(enhancedSystemPrompt);
+        agentLoop.setToolFilter(toolFilterFor(prompt));
+
         // Run agent loop (streaming or not)
         CompletableFuture<LoopResult> future = (onEvent != null)
             ? agentLoop.streamRun(session, onEvent)
@@ -294,6 +328,10 @@ public class AgentHarness implements HookAwareHarness {
             );
         }
 
+        String enhancedSystemPrompt = skillInjector.injectSkills(
+            config.getSystemPrompt() != null ? config.getSystemPrompt() : "", prompt);
+        agentLoop.setSystemPrompt(enhancedSystemPrompt);
+        agentLoop.setToolFilter(toolFilterFor(prompt));
         return agentLoop.run(session, onProgress)
             .thenApply(result -> {
                 sessions.put(sessionId, result.session());

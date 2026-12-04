@@ -479,7 +479,7 @@ HarnessConfig config = HarnessConfig.builder()
 
     // Agent Loop 配置
     .maxIterations(10)           // 最大迭代次数
-    .toolTimeout(30.0)           // 工具超时（秒）
+    .toolTimeout(30.0)           // 默认工具超时（秒）；Tool.timeoutMs() 可覆盖
 
     // 兼容性配置
     .toolResultRole("tool")      // "tool" (原生) 或 "user" (兼容模式)
@@ -524,7 +524,7 @@ HarnessConfig config = HarnessConfig.builder()
 | `maxTokens` | int | `4096` | 最大输出 token |
 | `temperature` | double | `1.0` | 生成温度 |
 | `maxIterations` | int | `10` | 最大迭代次数 |
-| `toolTimeout` | double | `30.0` | 工具超时（秒） |
+| `toolTimeout` | double | `30.0` | 默认工具超时（秒）；`Tool.timeoutMs()` 可覆盖 |
 | `toolResultRole` | String | `tool` | 工具结果角色 |
 | `memoryDir` | String | `.harness/memory` | 记忆目录 |
 | `sessionWindow` | int | `100` | 会话滑动窗口大小 |

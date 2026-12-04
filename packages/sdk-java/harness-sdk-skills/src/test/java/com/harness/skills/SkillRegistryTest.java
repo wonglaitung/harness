@@ -136,4 +136,16 @@ class SkillRegistryTest {
         // Should be empty since temp dir is empty
         assertTrue(registry.listSkills().isEmpty());
     }
+
+    @Test
+    void testIsToolAllowedByUsesIntersection() {
+        Skill a = new Skill("a", new SkillMetadata(
+            "a", "1.0", List.of(), List.of("read", "write"), List.of(), true), "", null);
+        Skill b = new Skill("b", new SkillMetadata(
+            "b", "1.0", List.of(), List.of("read"), List.of(), true), "", null);
+
+        assertTrue(registry.isToolAllowedBy(List.of(a, b), "read"));
+        assertFalse(registry.isToolAllowedBy(List.of(a, b), "write"));
+        assertTrue(registry.isToolAllowedBy(List.of(), "anything"));
+    }
 }

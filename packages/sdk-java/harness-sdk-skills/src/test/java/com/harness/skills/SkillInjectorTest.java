@@ -1,0 +1,107 @@
+package com.harness.skills;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class SkillInjectorTest {
+
+    @TempDir
+    Path tempDir;
+
+    private SkillRegistry registry;
+
+    @BeforeEach
+    void setUp() {
+        registry = new SkillRegistry(tempDir);
+    }
+
+    private Skill skill(String name, List<String> tools, List<String> triggers) {
+        SkillMetadata meta = new SkillMetadata(
+            name, "1.0", List.of(), tools, triggers, true);
+        return new Skill(name, meta, "body", null);
+    }
+
+    @Test
+    void testSelectSkillsMergesActiveAndMatched() {
+        SkillInjector injector = new SkillInjector(registry);
+        registry.registerSkill(skill("active", List.of("read"), List.of()));
+        registry.registerSkill(skill("matched", List.of("write"), List.of("deploy")));
+        registry.activate("active");
+
+        List<String> selected = injector.selectSkills("please deploy")
+            .stream().map(Skill::name).toList();
+
+        assertEquals(List.of("matched", "active"), selected);
+    }
+
+    @Test
+    void testSelectSkillsRespectsCap() {
+        InjectionConfig config = InjectionConfig.builder().maxSkillsPerPrompt(1).build();
+        SkillInjector injector = new SkillInjector(registry, config);
+        registry.registerSkill(skill("a", List.of("read"), List.of("x")));
+        registry.registerSkill(skill("b", List.of("write"), List.of("x")));
+
+        assertEquals(1, injector.selectSkills("x").size());
+    }
+
+    @Test
+    void testToolFilterNoSkillsAllowsAll() {
+        SkillInjector injector = new SkillInjector(registry);
+
+        assertTrue(injector.getToolFilter("hello").test("anything"));
+    }
+
+    @Test
+    void testToolFilterUsesSelectedSkillsIntersection() {
+        SkillInjector injector = new SkillInjector(registry);
+        registry.registerSkill(skill("reader", List.of("read", "write"), List.of()));
+        registry.registerSkill(skill("readonly", List.of("read"), List.of()));
+        registry.activate("reader");
+        registry.activate("readonly");
+
+        var filter = injector.getToolFilter("hello");
+
+        assertTrue(filter.test("read"));
+        assertFalse(filter.test("write"));
+    }
+
+    @Test
+    void testFrontmatterToolsDriveFilter() throws Exception {
+        Path file = tempDir.resolve("review.md");
+        Files.writeString(file, """
+            ---
+            name: review
+            description: Review code
+            tools:
+              allowed:
+                - read
+                - grep
+              restricted: [write]
+            triggers:
+              keywords: [review, audit]
+            ---
+            body
+            """);
+
+        Skill skill = Skill.fromFile(file);
+
+        assertEquals(List.of("read", "grep"), skill.metadata().tools());
+        assertTrue(skill.metadata().triggers().contains("review"));
+
+        SkillInjector injector = new SkillInjector(registry);
+        registry.registerSkill(skill);
+        registry.activate("review");
+
+        var filter = injector.getToolFilter("hello");
+
+        assertTrue(filter.test("read"));
+        assertFalse(filter.test("write"));
+    }
+}

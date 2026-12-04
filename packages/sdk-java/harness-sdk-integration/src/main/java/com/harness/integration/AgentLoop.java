@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -87,6 +88,9 @@ public class AgentLoop {
     private final TracingManager tracingManager;
     private final ContextBuilder contextBuilder;
 
+    /** Model-visible tool filter (exposure only; execution is not gated here). */
+    private volatile Predicate<String> toolFilter = toolName -> true;
+
     /**
      * Create AgentLoop with LLM client and tools.
      */
@@ -141,6 +145,23 @@ public class AgentLoop {
 
         logger.info("AgentLoop initialized with maxIterations={}, tools={}, contextWindow={}",
             config.maxIterations(), this.tools.size(), config.contextWindow());
+    }
+
+    /**
+     * Set the model-visible tool filter for subsequent runs.
+     *
+     * <p>This narrows the tool definitions sent to the LLM; it does not gate
+     * execution. Callers are expected to set it per prompt.</p>
+     */
+    public void setToolFilter(Predicate<String> toolFilter) {
+        this.toolFilter = toolFilter != null ? toolFilter : toolName -> true;
+    }
+
+    /**
+     * Override the system prompt for subsequent runs (skill injection).
+     */
+    public void setSystemPrompt(String systemPrompt) {
+        this.contextBuilder.setSystemPrompt(systemPrompt != null ? systemPrompt : "");
     }
 
     /**
@@ -510,8 +531,24 @@ public class AgentLoop {
      * This ensures chat template requirements are met (system message first).
      */
     private LLMResponse callLLMWithRetry(com.harness.types.Session session) {
+        // Build model-visible tools once: used for both context budget and schema
+        Predicate<String> filter = toolFilter;
+        List<Object> visibleTools = new ArrayList<>();
+        List<LLMClient.ToolDefinition> toolDefs = new ArrayList<>();
+        for (Tool tool : tools) {
+            if (!filter.test(tool.name())) {
+                continue;
+            }
+            visibleTools.add(tool);
+            toolDefs.add(LLMClient.ToolDefinition.of(
+                tool.name(),
+                tool.description(),
+                tool.inputSchema()
+            ));
+        }
+
         // Build context using ContextBuilder (handles compression)
-        BuiltContext context = contextBuilder.build(session, null, convertToolsToObjects());
+        BuiltContext context = contextBuilder.build(session, null, visibleTools);
 
         List<Message> messages = context.messages();
         String systemPrompt = context.systemPrompt();
@@ -524,15 +561,6 @@ public class AgentLoop {
                 context.compressionResult().compressionSaved());
         }
 
-        // Build tool definitions
-        List<LLMClient.ToolDefinition> toolDefs = new ArrayList<>();
-        for (Tool tool : tools) {
-            toolDefs.add(LLMClient.ToolDefinition.of(
-                tool.name(),
-                tool.description(),
-                tool.inputSchema()
-            ));
-        }
 
         int retries = 0;
         Exception lastError = null;
@@ -560,17 +588,6 @@ public class AgentLoop {
         }
 
         throw new RuntimeException("LLM call failed after " + retries + " retries", lastError);
-    }
-
-    /**
-     * Convert tools list to Object list for ContextBuilder.
-     */
-    private List<Object> convertToolsToObjects() {
-        List<Object> objects = new ArrayList<>();
-        for (Tool tool : tools) {
-            objects.add(tool);
-        }
-        return objects;
     }
 
     /**
@@ -604,9 +621,22 @@ public class AgentLoop {
             .metadata(metadata)
             .build();
 
-        // Execute
+        // Execute with timeout (per-tool override wins over loop default)
+        long timeoutMs = tool.timeoutMs() > 0 ? tool.timeoutMs() : config.timeoutPerTool();
         try {
-            return tool.execute(call.arguments(), ctx).join();
+            return tool.execute(call.arguments(), ctx)
+                .orTimeout(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .join();
+        } catch (java.util.concurrent.CompletionException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            if (cause instanceof java.util.concurrent.TimeoutException) {
+                return ToolResult.failure(
+                    call.id(),
+                    "Tool execution timed out after " + timeoutMs + "ms",
+                    call.name()
+                );
+            }
+            return ToolResult.failure(call.id(), cause.getMessage(), call.name());
         } catch (Exception e) {
             return ToolResult.failure(call.id(), e.getMessage(), call.name());
         }

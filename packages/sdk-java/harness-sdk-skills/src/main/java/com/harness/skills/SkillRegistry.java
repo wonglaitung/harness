@@ -296,33 +296,41 @@ public class SkillRegistry {
     }
 
     /**
-     * Check if a tool is allowed based on active/matching skills.
+     * Check a tool against an explicit skill set (intersection semantics).
      *
-     * @param toolName Name of the tool
-     * @return True if the tool is allowed
+     * <p>A skill with no declared tools imposes no restriction. Empty input
+     * means no narrowing (all tools allowed).</p>
      */
-    public boolean isToolAllowed(String toolName) {
-        // If no active skills, allow all tools
-        List<Skill> activeSkills = getActiveSkills();
-        if (activeSkills.isEmpty()) {
+    public boolean isToolAllowedBy(List<Skill> skills, String toolName) {
+        if (skills == null || skills.isEmpty()) {
             return true;
         }
-
-        // Check if any active skill allows this tool
-        for (Skill skill : activeSkills) {
+        for (Skill skill : skills) {
             SkillMetadata meta = skill.metadata();
             if (meta == null) continue;
 
             List<String> tools = meta.tools();
             if (tools == null || tools.isEmpty()) {
-                // No tool restriction for this skill
-                return true;
+                continue; // unrestricted
             }
-            if (tools.contains(toolName)) {
-                return true;
+            if (!tools.contains(toolName)) {
+                return false;
             }
         }
+        return true;
+    }
 
-        return false;
+    /**
+     * Check if a tool is allowed by all active skills.
+     *
+     * @param toolName Name of the tool
+     * @return True if the tool is allowed
+     */
+    public boolean isToolAllowed(String toolName) {
+        List<Skill> activeSkills = getActiveSkills();
+        if (activeSkills.isEmpty()) {
+            return true;
+        }
+        return isToolAllowedBy(activeSkills, toolName);
     }
 }

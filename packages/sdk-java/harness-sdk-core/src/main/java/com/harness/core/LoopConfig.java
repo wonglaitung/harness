@@ -8,7 +8,7 @@ package com.harness.core;
  *                      - Medium tasks (code analysis, multi-step reasoning): 5-7
  *                      - Complex tasks (code generation, research): 10-15
  *                      Default is 10 (industry standard: OpenAI Agents SDK, LangChain).
- * @param timeoutPerTool Timeout in seconds for each tool execution.
+ * @param timeoutPerTool Default timeout in milliseconds for each tool execution.
  * @param enableParallelTools Whether to execute tools in parallel when possible.
  * @param retryOnError Number of retries on LLM API errors.
  * @param enableProgress Whether to emit progress events.

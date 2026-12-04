@@ -1351,38 +1351,27 @@ if (customCb.isOpen()) {
 
 ### 工具执行超时
 
-Agent Loop 使用 `asyncio.wait_for` 强制执行工具超时，防止病态工具阻塞整个执行：
+工具超时由执行路径按「单工具覆盖 > 默认值」强制：
 
 ```java
-import com.harness.types.ToolResult;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+long timeoutMs = tool.timeoutMs() > 0
+    ? tool.timeoutMs()
+    : config.timeoutPerTool();   // 默认 30_000ms
 
-// 工具执行超时保护（Java SDK 内部使用 CompletableFuture）
-// AgentHarness 配置中通过 LoopConfig.timeoutPerTool 控制
-LoopConfig config = LoopConfig.builder()
-    .timeoutPerTool(30000L)  // 默认 30000ms (30s)
-    .build();
-
-// 内部实现类似：
-try {
-    ToolResult result = tool.execute(args, context)
-        .get(30, TimeUnit.SECONDS);  // 超时等待
-} catch (TimeoutException e) {
-    // 超时后返回错误结果
-    ToolResult result = ToolResult.failure(
-        toolCallId,
-        "Tool execution timed out after 30s",
-        toolName
-    );
-}
+tool.execute(args, context)
+    .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+    .join();
 ```
 
-**配置**：
-- `LoopConfig.timeout_per_tool`: 单个工具的超时时间（默认 30.0 秒）
+- `Tool.timeoutMs()`：单工具覆盖（非正值表示用默认值）。例如全市场分页抓取的
+  工具可声明 600_000ms。
+- `LoopConfig.timeoutPerTool`：默认值，单位**毫秒**（`HarnessConfig.toolTimeout`
+  以秒配置，AgentHarness 构造时换算）。
+- 超时返回 `ToolResult.failure(..., "Tool execution timed out after Xms", ...)`，
+  Agent 可继续决策。
 
-**注意**：超时后工具执行会被取消，Agent 会收到错误信息并可以决定下一步操作。
+**注意**：`AgentLoop` 直接执行工具，不经过 `ToolExecutor`；两处都按同一优先级
+解析超时，避免外层默认值覆盖单工具设置。
 
 ### Step Budget 资源清理
 

@@ -53,6 +53,7 @@ public interface Tool {
     Map<String, Object> inputSchema();                    // 参数 JSON Schema
     CompletableFuture<ToolResult> execute(Map<String, Object> args, ToolContext ctx); // 执行工具并返回结果
     default ValidationResult validate(Map<String, Object> args) { return ValidationResult.valid(); }
+    default long timeoutMs() { return -1L; }              // 单工具超时（毫秒），<=0 用默认值
     default boolean isDangerous() { return false; }       // 是否为危险工具
     default ToolCategory category() { return ToolCategory.GENERAL; }
 }

@@ -10,6 +10,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.harness.core.HarnessConfig;
+import com.harness.skills.Skill;
+import com.harness.skills.SkillMetadata;
 import com.harness.core.LLMClient;
 import com.harness.core.LoopConfig;
 import com.harness.core.Tool;
@@ -163,19 +165,96 @@ class AgentHarnessTest {
         assertEquals(60.0, agent.getConfig().getToolTimeout());
     }
 
+    @Test
+    void testActiveSkillNarrowsModelVisibleTools() {
+        mockLLM.setResponse(LLMResponse.builder().content("hi").build());
+        AgentHarness agent = AgentHarness.builder()
+            .llmClient(mockLLM)
+            .build();
+        agent.registerTool(new MockTool("read", "read"));
+        agent.registerTool(new MockTool("write", "write"));
+        agent.registerTool(new MockTool("bash", "bash"));
+
+        SkillMetadata meta = new SkillMetadata(
+            "review", "1.0", List.of(), List.of("read"), List.of(), true);
+        agent.getSkillRegistry().registerSkill(new Skill("review", meta, "body", null));
+        assertTrue(agent.activateSkill("review"));
+
+        agent.run("zzz-no-skill-match-987").join();
+
+        List<String> exposed = mockLLM.getLastTools().stream()
+            .map(LLMClient.ToolDefinition::name)
+            .toList();
+        assertEquals(List.of("read"), exposed);
+    }
+
+    @Test
+    void testLoopEnforcesDefaultToolTimeout() {
+        ScriptedLLMClient llm = new ScriptedLLMClient();
+        llm.add(LLMResponse.builder()
+            .content("")
+            .stopReason(StopReason.TOOL_USE)
+            .addToolCall(new ToolCall("call-1", "slow", Map.of()))
+            .build());
+        llm.add(LLMResponse.builder().content("done").build());
+
+        AgentHarness agent = AgentHarness.builder()
+            .llmClient(llm)
+            .config(HarnessConfig.builder().toolTimeout(0.02).build())
+            .build();
+        agent.registerTool(new SlowHarnessTool(-1L, 2000L));
+
+        long start = System.currentTimeMillis();
+        var result = agent.run("go").join();
+        long elapsed = System.currentTimeMillis() - start;
+
+        assertEquals("done", result.finalResponse());
+        assertTrue(elapsed < 1500, "default timeout should cut the 2s tool, elapsed=" + elapsed);
+    }
+
+    @Test
+    void testPerToolTimeoutOverridesLoopDefault() {
+        ScriptedLLMClient llm = new ScriptedLLMClient();
+        llm.add(LLMResponse.builder()
+            .content("")
+            .stopReason(StopReason.TOOL_USE)
+            .addToolCall(new ToolCall("call-1", "slow", Map.of()))
+            .build());
+        llm.add(LLMResponse.builder().content("done").build());
+
+        AgentHarness agent = AgentHarness.builder()
+            .llmClient(llm)
+            .config(HarnessConfig.builder().toolTimeout(0.02).build())
+            .build();
+        agent.registerTool(new SlowHarnessTool(1000L, 200L));
+
+        long start = System.currentTimeMillis();
+        var result = agent.run("go").join();
+        long elapsed = System.currentTimeMillis() - start;
+
+        assertEquals("done", result.finalResponse());
+        assertTrue(elapsed >= 150, "per-tool timeout should not be capped by loop default, elapsed=" + elapsed);
+    }
+
     // -------------------------------------------------------------------------
     // Mock classes for testing
     // -------------------------------------------------------------------------
 
     static class MockLLMClient implements LLMClient {
         private LLMResponse response;
+        private List<ToolDefinition> lastTools = List.of();
 
         public void setResponse(LLMResponse response) {
             this.response = response;
         }
 
+        public List<ToolDefinition> getLastTools() {
+            return lastTools;
+        }
+
         @Override
         public LLMResponse call(List<Message> messages, List<ToolDefinition> tools, String systemPrompt) {
+            this.lastTools = tools != null ? tools : List.of();
             return response != null ? response :
                 LLMResponse.builder()
                     .content("Default response")
@@ -242,6 +321,80 @@ class AgentHarnessTest {
         public com.harness.core.HookResult execute(com.harness.core.HookContext context) {
             executed = true;
             return com.harness.core.HookResult.continue_();
+        }
+    }
+
+    static class ScriptedLLMClient implements LLMClient {
+        private final List<LLMResponse> responses = new ArrayList<>();
+        private int index = 0;
+
+        void add(LLMResponse response) {
+            responses.add(response);
+        }
+
+        @Override
+        public LLMResponse call(List<Message> messages, List<ToolDefinition> tools, String systemPrompt) {
+            if (index < responses.size()) {
+                return responses.get(index++);
+            }
+            return LLMResponse.builder().content("done").build();
+        }
+
+        @Override
+        public java.util.concurrent.CompletableFuture<LLMResponse> callAsync(
+                List<Message> messages, List<ToolDefinition> tools, String systemPrompt) {
+            return java.util.concurrent.CompletableFuture.completedFuture(call(messages, tools, systemPrompt));
+        }
+
+        @Override
+        public void stream(List<Message> messages, List<ToolDefinition> tools,
+                           String systemPrompt, StreamCallback onChunk) {
+            LLMResponse resp = call(messages, tools, systemPrompt);
+            if (resp.content() != null) {
+                onChunk.onChunk(resp.content());
+            }
+        }
+
+        @Override
+        public String modelName() {
+            return "scripted-model";
+        }
+    }
+
+    static class SlowHarnessTool implements Tool {
+        private final long timeoutMs;
+        private final long delayMs;
+
+        SlowHarnessTool(long timeoutMs, long delayMs) {
+            this.timeoutMs = timeoutMs;
+            this.delayMs = delayMs;
+        }
+
+        @Override
+        public String name() { return "slow"; }
+
+        @Override
+        public String description() { return "slow"; }
+
+        @Override
+        public Map<String, Object> inputSchema() {
+            return Map.of("type", "object", "properties", Map.of());
+        }
+
+        @Override
+        public long timeoutMs() { return timeoutMs; }
+
+        @Override
+        public java.util.concurrent.CompletableFuture<ToolResult> execute(
+                Map<String, Object> args, com.harness.core.ToolContext context) {
+            return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                try {
+                    Thread.sleep(delayMs);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return ToolResult.success("call-1", "slow done", name());
+            });
         }
     }
 }

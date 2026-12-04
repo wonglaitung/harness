@@ -134,7 +134,11 @@ public class SkillRegistry {
     }
 
     public boolean isToolAllowed(String toolName) {
-        // 检查工具是否被所有激活技能允许
+        // 检查工具是否被所有激活技能允许（交集语义）
+    }
+
+    public boolean isToolAllowedBy(List<Skill> skills, String toolName) {
+        // 检查工具是否被指定技能集合允许（暴露过滤复用）
     }
 
     public void reload() {
@@ -367,8 +371,12 @@ public class SkillInjector {
         // 返回注入技能后的系统提示
     }
 
-    public Predicate<String> getToolFilter() {
-        // 获取工具过滤函数，返回 true 表示工具被允许
+    public List<Skill> selectSkills(String userInput) {
+        // 选出本轮注入的技能（激活 + 匹配，去重并截断）
+    }
+
+    public Predicate<String> getToolFilter(String userInput) {
+        // 获取模型可见工具过滤函数（按本轮技能收窄；暴露过滤，非授权）
     }
 
     public InjectionPreview getInjectionPreview(

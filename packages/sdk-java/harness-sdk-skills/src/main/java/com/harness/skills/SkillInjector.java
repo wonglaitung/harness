@@ -40,6 +40,35 @@ public class SkillInjector {
     }
 
     /**
+     * Select the skills injected for this turn (active + matched, capped).
+     *
+     * <p>Single source of truth shared by prompt injection and model-visible
+     * tool filtering, so both always agree.</p>
+     */
+    public List<Skill> selectSkills(String userInput) {
+        List<Skill> matchingSkills = registry.findMatchingSkills(userInput != null ? userInput : "");
+        List<Skill> activeSkills = registry.getActiveSkills();
+
+        Set<String> seen = new HashSet<>();
+        List<Skill> allSkills = new ArrayList<>();
+        for (Skill s : matchingSkills) {
+            if (seen.add(s.name())) {
+                allSkills.add(s);
+            }
+        }
+        for (Skill s : activeSkills) {
+            if (seen.add(s.name())) {
+                allSkills.add(s);
+            }
+        }
+
+        if (allSkills.size() > config.maxSkillsPerPrompt()) {
+            allSkills = new ArrayList<>(allSkills.subList(0, config.maxSkillsPerPrompt()));
+        }
+        return allSkills;
+    }
+
+    /**
      * Inject skills into system prompt.
      *
      * @param systemPrompt Original system prompt
@@ -59,30 +88,7 @@ public class SkillInjector {
      * @return System prompt with skills injected
      */
     public String injectSkills(String systemPrompt, String userInput, java.util.Map<String, Object> context) {
-        // Find matching skills
-        List<Skill> matchingSkills = registry.findMatchingSkills(userInput);
-
-        // Get active skills
-        List<Skill> activeSkills = registry.getActiveSkills();
-
-        // Merge and deduplicate
-        Set<String> seen = new HashSet<>();
-        List<Skill> allSkills = new ArrayList<>();
-        for (Skill s : matchingSkills) {
-            if (seen.add(s.name())) {
-                allSkills.add(s);
-            }
-        }
-        for (Skill s : activeSkills) {
-            if (seen.add(s.name())) {
-                allSkills.add(s);
-            }
-        }
-
-        // Limit number of skills
-        if (allSkills.size() > config.maxSkillsPerPrompt()) {
-            allSkills = allSkills.subList(0, config.maxSkillsPerPrompt());
-        }
+        List<Skill> allSkills = selectSkills(userInput);
 
         if (allSkills.isEmpty()) {
             logger.debug("No skills matched for input: {}", userInput.substring(0, Math.min(50, userInput.length())));
@@ -154,12 +160,18 @@ public class SkillInjector {
     }
 
     /**
-     * Get a tool filter function.
+     * Get a filter for model-visible tools.
      *
-     * @return Predicate that returns true if a tool is allowed
+     * <p>Mirrors the skills injected this turn: a tool must be allowed by every
+     * selected skill. No selected skills means no narrowing. This is an
+     * exposure filter, not authorization.</p>
      */
-    public Predicate<String> getToolFilter() {
-        return toolName -> registry.isToolAllowed(toolName);
+    public Predicate<String> getToolFilter(String userInput) {
+        List<Skill> skills = selectSkills(userInput);
+        if (skills.isEmpty()) {
+            return toolName -> true;
+        }
+        return toolName -> registry.isToolAllowedBy(skills, toolName);
     }
 
     /**
@@ -172,28 +184,14 @@ public class SkillInjector {
     public InjectionPreview getInjectionPreview(String systemPrompt, String userInput) {
         List<Skill> matching = registry.findMatchingSkills(userInput);
         List<Skill> active = registry.getActiveSkills();
-
-        Set<String> seen = new HashSet<>();
-        List<Skill> allSkills = new ArrayList<>();
-        for (Skill s : matching) {
-            if (seen.add(s.name())) {
-                allSkills.add(s);
-            }
-        }
-        for (Skill s : active) {
-            if (seen.add(s.name())) {
-                allSkills.add(s);
-            }
-        }
-
-        int totalToInject = Math.min(allSkills.size(), config.maxSkillsPerPrompt());
+        List<Skill> selected = selectSkills(userInput);
         String injected = injectSkills(systemPrompt, userInput);
 
         return new InjectionPreview(
             matching.stream().map(Skill::name).toList(),
             active.stream().map(Skill::name).toList(),
-            totalToInject,
-            allSkills.stream().limit(totalToInject).map(Skill::name).toList(),
+            selected.size(),
+            selected.stream().map(Skill::name).toList(),
             systemPrompt.length(),
             injected.length()
         );

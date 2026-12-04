@@ -37,6 +37,15 @@ public interface Tool {
     CompletableFuture<ToolResult> execute(Map<String, Object> args, ToolContext context);
 
     /**
+     * Per-tool timeout in milliseconds.
+     *
+     * <p>Non-positive values fall back to the executor default.</p>
+     */
+    default long timeoutMs() {
+        return -1L;
+    }
+
+    /**
      * Validate arguments (optional implementation).
      *
      * @param args Input arguments

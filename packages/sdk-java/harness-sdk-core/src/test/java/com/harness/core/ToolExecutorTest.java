@@ -70,6 +70,35 @@ class ToolExecutorTest {
         assertTrue(result.error().contains("Validation failed"));
     }
 
+    @Test
+    void testPerToolTimeoutOverridesDefault() {
+        ToolExecutor executor = new ToolExecutor(List.of(new SlowTool(500)), 20);
+        ToolContext context = ToolContext.builder()
+            .workingDirectory("/tmp")
+            .sessionId("test-session")
+            .build();
+        ToolCall call = new ToolCall("call-1", "slow", Map.of());
+
+        ToolResult result = executor.execute(call, context).join();
+
+        assertTrue(result.success());
+    }
+
+    @Test
+    void testDefaultTimeoutAppliesWithoutOverride() {
+        ToolExecutor executor = new ToolExecutor(List.of(new SlowTool(-1)), 20);
+        ToolContext context = ToolContext.builder()
+            .workingDirectory("/tmp")
+            .sessionId("test-session")
+            .build();
+        ToolCall call = new ToolCall("call-1", "slow", Map.of());
+
+        ToolResult result = executor.execute(call, context).join();
+
+        assertFalse(result.success());
+        assertTrue(result.error().contains("timed out after 20ms"));
+    }
+
     // Helper test tools
     static class SimpleTool implements Tool {
         @Override
@@ -120,6 +149,41 @@ class ToolExecutorTest {
                 Map<String, Object> args, ToolContext ctx) {
             return CompletableFuture.completedFuture(
                 ToolResult.success("", "OK", name()));
+        }
+    }
+
+    static class SlowTool implements Tool {
+        private final long timeoutMs;
+
+        SlowTool(long timeoutMs) {
+            this.timeoutMs = timeoutMs;
+        }
+
+        @Override
+        public String name() { return "slow"; }
+
+        @Override
+        public String description() { return "Slow tool"; }
+
+        @Override
+        public Map<String, Object> inputSchema() {
+            return Map.of("type", "object", "properties", Map.of());
+        }
+
+        @Override
+        public long timeoutMs() { return timeoutMs; }
+
+        @Override
+        public CompletableFuture<ToolResult> execute(
+                Map<String, Object> args, ToolContext ctx) {
+            return CompletableFuture.supplyAsync(() -> {
+                try {
+                    Thread.sleep(100);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return ToolResult.success("", "slow done", name());
+            });
         }
     }
 }

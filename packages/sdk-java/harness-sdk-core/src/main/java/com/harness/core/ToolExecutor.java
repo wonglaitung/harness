@@ -53,10 +53,28 @@ public class ToolExecutor {
             );
         }
 
-        // Execute with timeout
+        // Execute with timeout (per-tool override wins over executor default)
+        long timeoutMs = tool.timeoutMs() > 0 ? tool.timeoutMs() : defaultTimeoutMs;
         return tool.execute(call.arguments(), context)
-            .orTimeout(defaultTimeoutMs, TimeUnit.MILLISECONDS)
-            .exceptionally(e -> ToolResult.failure(call.id(), "Execution timeout/error: " + e.getMessage(), call.name()))
+            .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .handle((result, throwable) -> {
+                if (throwable == null) {
+                    return result;
+                }
+                Throwable cause = throwable.getCause() != null ? throwable.getCause() : throwable;
+                if (cause instanceof java.util.concurrent.TimeoutException) {
+                    return ToolResult.failure(
+                        call.id(),
+                        "Tool execution timed out after " + timeoutMs + "ms",
+                        call.name()
+                    );
+                }
+                return ToolResult.failure(
+                    call.id(),
+                    "Tool execution failed: " + cause.getMessage(),
+                    call.name()
+                );
+            })
             .thenApply(result -> {
                 // Add tool name to result if not present
                 if (result.toolName() == null) {

@@ -89,34 +89,114 @@ public record Skill(
         String description = "";
         String version = "1.0";
         boolean enabled = true;
-        List<String> tools = List.of();
+        List<String> tools = new ArrayList<>();
+        List<String> triggers = new ArrayList<>();
+        boolean toolsDeclared = false;
+        boolean triggersDeclared = false;
 
         if (content.startsWith("---")) {
-            int endIdx = content.indexOf("---", 3);
+            int endIdx = content.indexOf("\n---", 3);
+            if (endIdx < 0) {
+                endIdx = content.indexOf("---", 3);
+            }
             if (endIdx > 0) {
                 String frontmatter = content.substring(3, endIdx).trim();
+                String section = null;
+                String subsection = null;
 
-                for (String line : frontmatter.split("\n")) {
-                    if (line.startsWith("description:")) {
-                        description = line.substring("description:".length()).trim();
-                    } else if (line.startsWith("version:")) {
-                        version = line.substring("version:".length()).trim();
-                    } else if (line.startsWith("enabled:")) {
-                        String value = line.substring("enabled:".length()).trim().toLowerCase();
-                        enabled = !value.equals("false") && !value.equals("no") && !value.equals("0");
+                for (String rawLine : frontmatter.split("\n")) {
+                    String line = rawLine.stripTrailing();
+                    if (line.isBlank()) {
+                        continue;
+                    }
+                    String trimmed = line.trim();
+                    if (trimmed.startsWith("#")) {
+                        continue;
+                    }
+
+                    int indent = line.length() - line.stripLeading().length();
+                    if (indent == 0) {
+                        section = null;
+                        subsection = null;
+                        if (trimmed.startsWith("description:")) {
+                            description = unquote(trimmed.substring("description:".length()).trim());
+                        } else if (trimmed.startsWith("version:")) {
+                            version = unquote(trimmed.substring("version:".length()).trim());
+                        } else if (trimmed.startsWith("enabled:")) {
+                            String value = unquote(trimmed.substring("enabled:".length()).trim()).toLowerCase();
+                            enabled = !value.equals("false") && !value.equals("no") && !value.equals("0");
+                        } else if (trimmed.equals("tools:")) {
+                            section = "tools";
+                            toolsDeclared = true;
+                        } else if (trimmed.equals("triggers:")) {
+                            section = "triggers";
+                            triggersDeclared = true;
+                        }
+                        continue;
+                    }
+
+                    if ("tools".equals(section)) {
+                        if (trimmed.startsWith("allowed:")) {
+                            subsection = "allowed";
+                            tools.addAll(parseInlineList(trimmed.substring("allowed:".length())));
+                        } else if (trimmed.startsWith("restricted:")) {
+                            subsection = "restricted"; // not represented in SkillMetadata
+                        } else if (trimmed.endsWith(":")) {
+                            subsection = trimmed.substring(0, trimmed.length() - 1);
+                        } else if (trimmed.startsWith("- ")
+                                && (subsection == null || "allowed".equals(subsection))) {
+                            tools.add(unquote(trimmed.substring(2).trim()));
+                        }
+                    } else if ("triggers".equals(section)) {
+                        if (trimmed.startsWith("keywords:")) {
+                            subsection = "keywords";
+                            triggers.addAll(parseInlineList(trimmed.substring("keywords:".length())));
+                        } else if (trimmed.endsWith(":")) {
+                            subsection = trimmed.substring(0, trimmed.length() - 1);
+                        } else if (trimmed.startsWith("- ")
+                                && (subsection == null || "keywords".equals(subsection))) {
+                            triggers.add(unquote(trimmed.substring(2).trim()));
+                        }
                     }
                 }
             }
         }
 
-        // Fallback to extracting description from content
         if (description.isEmpty()) {
             description = extractDescription(content, skillName);
         }
+        if (!toolsDeclared) {
+            tools = new ArrayList<>(extractTools(content));
+        }
 
-        tools = extractTools(content);
+        return new SkillMetadata(description, version, List.of(), tools, triggers, enabled);
+    }
 
-        return new SkillMetadata(description, version, List.of(), tools, List.of(), enabled);
+    private static List<String> parseInlineList(String raw) {
+        String value = raw.trim();
+        if (value.startsWith("[") && value.endsWith("]")) {
+            value = value.substring(1, value.length() - 1);
+        }
+        if (value.isBlank()) {
+            return List.of();
+        }
+        List<String> items = new ArrayList<>();
+        for (String part : value.split(",")) {
+            String item = unquote(part.trim());
+            if (!item.isEmpty()) {
+                items.add(item);
+            }
+        }
+        return items;
+    }
+
+    private static String unquote(String value) {
+        if (value.length() >= 2
+                && ((value.startsWith("\"") && value.endsWith("\""))
+                    || (value.startsWith("'") && value.endsWith("'")))) {
+            return value.substring(1, value.length() - 1);
+        }
+        return value;
     }
 
     /**
