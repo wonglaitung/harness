@@ -431,6 +431,7 @@ public record Skill(
   模型可见工具 = 这些技能 `allowed` 的交集。
 - `restricted` 优先拒绝：任一选中技能显式限制的工具，即使在其他技能的 `allowed`
   中也会被隐藏。
+- 没有 `allowed` 时看 `default_permission`：仅 `allow` 放行，`deny` / `ask` 一律隐藏。
 - 没有注入技能时不过滤，维持全量。
 - 交集为空时兜底暴露全量并打 warning，避免 Agent 无工具可用。
 - 这是**暴露过滤**，不是授权；`AgentLoop` 仍会按名称找到全部工具。

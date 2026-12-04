@@ -88,14 +88,13 @@ class SkillRegistryTest {
     }
 
     @Test
-    void testFindMatchingSkillsBySkillName() {
+    void testFindMatchingSkillsDoesNotUseSkillName() {
         SkillMetadata meta = new SkillMetadata("Test description", "1.0", List.of());
         Skill skill = new Skill("my-custom-skill", meta, "Content", null);
         registry.registerSkill(skill);
 
-        // Skill name in input should match
-        List<Skill> matches = registry.findMatchingSkills("Use my-custom-skill for this");
-        assertTrue(matches.stream().anyMatch(s -> s.name().equals("my-custom-skill")));
+        // Python only matches declared triggers, not the skill name itself.
+        assertTrue(registry.findMatchingSkills("Use my-custom-skill for this").isEmpty());
     }
 
     @Test

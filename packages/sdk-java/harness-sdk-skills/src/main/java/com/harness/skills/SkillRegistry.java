@@ -231,11 +231,6 @@ public class SkillRegistry {
                 }
             }
 
-            // Skill name appears in input
-            if (!matched && lowerInput.contains(skill.name().toLowerCase())) {
-                matched = true;
-            }
-
             if (matched) {
                 matching.add(skill);
             }
@@ -318,6 +313,10 @@ public class SkillRegistry {
 
             List<String> tools = meta.tools();
             if (tools == null || tools.isEmpty()) {
+                String defaultPermission = meta.defaultPermission();
+                if (defaultPermission != null && !"allow".equalsIgnoreCase(defaultPermission)) {
+                    return false;
+                }
                 continue; // unrestricted
             }
             if (!tools.contains(toolName)) {

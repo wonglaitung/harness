@@ -116,6 +116,7 @@ public record Skill(
         List<String> restricted = new ArrayList<>();
         List<String> triggers = new ArrayList<>();
         List<String> patterns = new ArrayList<>();
+        String defaultPermission = "allow";
         boolean toolsDeclared = false;
         boolean triggersDeclared = false;
 
@@ -167,6 +168,9 @@ public record Skill(
                         } else if (trimmed.startsWith("restricted:")) {
                             subsection = "restricted";
                             restricted.addAll(parseInlineList(trimmed.substring("restricted:".length())));
+                        } else if (trimmed.startsWith("default_permission:")) {
+                            defaultPermission = unquote(
+                                trimmed.substring("default_permission:".length()).trim()).toLowerCase();
                         } else if (trimmed.endsWith(":")) {
                             subsection = trimmed.substring(0, trimmed.length() - 1);
                         } else if (trimmed.startsWith("- ")) {
@@ -206,7 +210,7 @@ public record Skill(
             tools = new ArrayList<>(extractTools(content));
         }
 
-        return new SkillMetadata(description, version, List.of(), tools, restricted, triggers, patterns, enabled);
+        return new SkillMetadata(description, version, List.of(), tools, restricted, triggers, patterns, defaultPermission, enabled);
     }
 
     private static List<String> parseInlineList(String raw) {

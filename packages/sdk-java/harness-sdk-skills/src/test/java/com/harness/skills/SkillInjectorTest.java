@@ -152,4 +152,43 @@ class SkillInjectorTest {
 
         assertEquals("frontmatter-name", skill.name());
     }
+
+    @Test
+    void testDefaultPermissionDenyWithoutAllowed() throws Exception {
+        Path file = tempDir.resolve("deny-all.md");
+        Files.writeString(file, """
+            ---
+            name: deny-all
+            description: Deny all tools by default
+            tools:
+              default_permission: deny
+            ---
+            body
+            """);
+
+        Skill skill = Skill.fromFile(file);
+
+        assertEquals("deny", skill.metadata().defaultPermission());
+        assertFalse(registry.isToolAllowedBy(List.of(skill), "read"));
+    }
+
+    @Test
+    void testAllowedOverridesDefaultPermission() throws Exception {
+        Path file = tempDir.resolve("guarded-tools.md");
+        Files.writeString(file, """
+            ---
+            name: guarded-tools
+            description: Explicit allow list
+            tools:
+              allowed: [read]
+              default_permission: deny
+            ---
+            body
+            """);
+
+        Skill skill = Skill.fromFile(file);
+
+        assertTrue(registry.isToolAllowedBy(List.of(skill), "read"));
+        assertFalse(registry.isToolAllowedBy(List.of(skill), "write"));
+    }
 }
