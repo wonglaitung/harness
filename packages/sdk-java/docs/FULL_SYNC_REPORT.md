@@ -7,6 +7,27 @@
 
 ---
 
+## 0. 2026-12-04 增量同步（超时 / 技能暴露）
+
+本次把 Python 侧以下改动同步到 Java：
+
+- **单工具超时**：`Tool.timeoutMs()` 优先于默认值；`ToolExecutor` 与 `AgentLoop` 使用同一优先级，超时错误含实际毫秒数；`LoopConfig.timeoutPerTool` 明确为毫秒。
+- **技能工具暴露**：`SkillInjector.selectSkills` / `getToolFilter(userInput)`、`SkillRegistry.isToolAllowedBy`（交集）、`AgentHarness` 每轮设置 filter 并注入技能正文；空交集兜底全量。
+- **frontmatter 解析**：`tools.allowed` / `restricted` / `default_permission`、`triggers.keywords` / `patterns`、`name` 优先于文件名。
+- **激活与加载语义**：`enabled` 仅元数据、显式激活、版本比较、`unregister`、`reload` 清 active、递归目录、稳定顺序。
+- **统一解析**：`SkillRegistry` / `SkillLoader` / `ProgressiveSkillLoader` 均复用 `Skill.fromFile`，不再各写一份。
+
+验证：`harness-sdk-core`、`harness-sdk-skills`、`harness-sdk-integration` 定向测试通过；`RealApiTest` 仍需真实 API。
+
+仍未同步：
+
+- HKMA 治理块（schema / gateway / approval / control / events）——Java 无对应实现。
+- snapshot / restore。
+- `triggers.tools`（Python 也未实现）。
+- 并发：`AgentLoop.toolFilter` / systemPrompt 为实例级，同一 harness 并发 run 会串。
+
+---
+
 ## 1. 规模对比（实测）
 
 | 指标 | Python SDK | Java SDK |

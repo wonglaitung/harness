@@ -4,7 +4,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,7 +16,6 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Skill registry - manages skill files.
@@ -37,8 +37,8 @@ public class SkillRegistry {
 
     public SkillRegistry(Path skillsDir) {
         this.skillsDir = skillsDir;
-        this.skills = new HashMap<>();
-        this.activeSkillNames = ConcurrentHashMap.newKeySet();
+        this.skills = new LinkedHashMap<>();
+        this.activeSkillNames = new LinkedHashSet<>();
         loadAllSkills();
     }
 

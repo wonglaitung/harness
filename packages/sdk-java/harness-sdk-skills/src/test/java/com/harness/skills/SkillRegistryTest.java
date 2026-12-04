@@ -221,4 +221,18 @@ class SkillRegistryTest {
         assertTrue(nestedRegistry.getSkill("audit").isPresent());
         assertEquals(List.of("read"), nestedRegistry.getSkill("audit").orElseThrow().metadata().tools());
     }
+
+    @Test
+    void testSkillAndActiveOrderIsStable() {
+        registry.registerSkill(new Skill("a", new SkillMetadata("a", "1.0", List.of()), "", null));
+        registry.registerSkill(new Skill("b", new SkillMetadata("b", "1.0", List.of()), "", null));
+        registry.registerSkill(new Skill("c", new SkillMetadata("c", "1.0", List.of()), "", null));
+
+        registry.activate("b");
+        registry.activate("a");
+
+        assertEquals(List.of("a", "b", "c"), registry.listSkills());
+        assertEquals(List.of("b", "a"),
+            registry.getActiveSkills().stream().map(Skill::name).toList());
+    }
 }
