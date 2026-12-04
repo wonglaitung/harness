@@ -71,7 +71,8 @@ class LoopConfig:
             - Medium tasks (code analysis, multi-step reasoning): 5-7
             - Complex tasks (code generation, research): 10-15
             Default is 10 (industry standard: OpenAI Agents SDK, LangChain).
-        timeout_per_tool: Timeout in seconds for each tool execution.
+        timeout_per_tool: Legacy default timeout. Per-call timeouts are
+            enforced by ToolExecutor (`Tool.timeout` over its config).
         enable_parallel_tools: Whether to execute tools in parallel when possible.
         retry_on_error: Number of retries on LLM API errors.
         enable_progress: Whether to emit progress events.
@@ -91,7 +92,7 @@ class LoopConfig:
     """
 
     max_iterations: int = 10  # Industry standard (OpenAI Agents SDK: 10, LangChain: 10-15)
-    timeout_per_tool: float = 30.0
+    timeout_per_tool: float = 30.0  # Legacy; ToolExecutor enforces timeouts
     enable_parallel_tools: bool = True
     retry_on_error: int = 3
     enable_progress: bool = True  # Enable progress events
@@ -1747,31 +1748,17 @@ class AgentLoop:
                         continue
 
             tool_start = time.time()
-            try:
-                # Enforce timeout for tool execution
-                result = await asyncio.wait_for(
-                    self.tools.execute(tool_call, context),
-                    timeout=self.config.timeout_per_tool,
-                )
-            except TimeoutError:
-                tool_duration = (time.time() - tool_start) * 1000
-                result = ToolResult(
-                    tool_call_id=tool_call.id,
-                    success=False,
-                    content="",
-                    error=f"Tool execution timed out after {self.config.timeout_per_tool}s",
-                    tool_name=tool_call.name,
-                )
+            # Timeout is enforced once, inside ToolExecutor, so per-tool
+            # `Tool.timeout` overrides work here too.
+            result = await self.tools.execute(tool_call, context)
+            tool_duration = (time.time() - tool_start) * 1000
+
+            if not result.success and "timed out" in (result.error or ""):
                 self._emit_progress(
                     ProgressEventType.ERROR,
                     f"Tool {tool_call.name} timed out",
-                    {
-                        "tool": tool_call.name,
-                        "timeout_seconds": self.config.timeout_per_tool,
-                        "duration_ms": tool_duration,
-                    },
+                    {"tool": tool_call.name, "duration_ms": tool_duration},
                 )
-            tool_duration = (time.time() - tool_start) * 1000
 
             # Record tool call for step budget (Phase 25)
             if self._step_budget:

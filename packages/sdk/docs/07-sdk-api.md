@@ -782,7 +782,7 @@ class HarnessConfig:
 
     # Agent Loop 配置
     max_iterations: int = 10         # 最大迭代次数（业界标准：OpenAI Agents SDK: 10, LangChain: 10-15）
-    tool_timeout: float = 30.0       # 单工具超时（秒）
+    tool_timeout: float = 30.0       # 默认单工具超时（秒）；Tool.timeout 可覆盖
 
     # 可选配置
     system_prompt: str = ""          # 为空则不发送系统提示

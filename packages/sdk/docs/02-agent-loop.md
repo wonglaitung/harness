@@ -1188,26 +1188,30 @@ if cb.is_open():
 
 ### 工具执行超时
 
-Agent Loop 使用 `asyncio.wait_for` 强制执行工具超时，防止病态工具阻塞整个执行：
+工具超时统一由 `ToolExecutor` 强制执行；`AgentLoop` 不再重复包一层
+`asyncio.wait_for`，否则会覆盖单工具设置：
 
 ```python
-# 工具执行超时保护
+timeout = tool.timeout if tool.timeout is not None else self.config.timeout
 try:
     result = await asyncio.wait_for(
-        self.tools.execute(tool_call, context),
-        timeout=self.config.timeout_per_tool,  # 默认 30s
+        tool.execute(arguments, context),
+        timeout=timeout,
     )
-except asyncio.TimeoutError:
-    # 超时后返回错误结果，而不是无限等待
+except (asyncio.TimeoutError, TimeoutError):  # py3.10 两者不是同一异常
     result = ToolResult(
         tool_call_id=tool_call.id,
         success=False,
-        error=f"Tool execution timed out after {self.config.timeout_per_tool}s",
+        error=f"Tool execution timed out after {timeout}s",
     )
 ```
 
-**配置**：
-- `LoopConfig.timeout_per_tool`: 单个工具的超时时间（默认 30.0 秒）
+**优先级**：
+
+1. `Tool.timeout`：单工具覆盖（如 `fetch_hkex` 600s）
+2. `ExecutorConfig.timeout`：由 `HarnessConfig.tool_timeout` 注入，默认 30s
+
+`LoopConfig.timeout_per_tool` 仅为历史字段，实际不再由 loop 执行。
 
 **注意**：超时后工具执行会被取消，Agent 会收到错误信息并可以决定下一步操作。
 

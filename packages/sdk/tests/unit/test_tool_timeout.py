@@ -87,3 +87,56 @@ async def test_per_tool_timeout_can_exceed_executor_default():
     result = await _run(executor)
 
     assert result.success is True
+
+
+def _loop(executor: ToolExecutor, timeout: float):
+    from unittest.mock import MagicMock
+
+    from harness.core.agent_loop import AgentLoop, LoopConfig
+
+    return AgentLoop(
+        llm_client=MagicMock(),
+        tool_executor=executor,
+        context_builder=MagicMock(),
+        session_manager=MagicMock(),
+        config=LoopConfig(
+            timeout_per_tool=timeout,
+            enable_parallel_tools=False,
+            enable_circuit_breaker=False,
+            enable_cost_control=False,
+            enable_offload=False,
+            enable_step_budget=False,
+            enable_progress=False,
+        ),
+    )
+
+
+@pytest.mark.asyncio
+async def test_loop_does_not_override_per_tool_timeout():
+    """Loop-level timeout must not cancel a longer per-tool timeout."""
+    from harness.types import Session
+
+    executor = _executor(0.5, config_timeout=0.01, delay=0.2)
+    loop = _loop(executor, timeout=0.01)
+
+    results = await loop._execute_tools(
+        [ToolCall(id="1", name="slow", arguments={})], Session(id="s")
+    )
+
+    assert len(results) == 1
+    assert results[0].success is True
+
+
+@pytest.mark.asyncio
+async def test_loop_still_reports_executor_timeout():
+    from harness.types import Session
+
+    executor = _executor(None, config_timeout=0.05)
+    loop = _loop(executor, timeout=30.0)
+
+    results = await loop._execute_tools(
+        [ToolCall(id="1", name="slow", arguments={})], Session(id="s")
+    )
+
+    assert results[0].success is False
+    assert "timed out after 0.05s" in (results[0].error or "")

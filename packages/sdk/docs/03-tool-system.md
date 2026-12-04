@@ -47,6 +47,11 @@
 from harness.tools.base import Tool, ToolResult, ToolContext
 
 class Tool(ABC):
+    # 治理/执行声明（可选；strict 下 capability/idempotent 缺失会被拒绝）
+    capability: str | None = None   # read / write / payment / destructive
+    idempotent: bool | None = None  # 重复调用是否无额外副作用
+    timeout: float | None = None    # 单工具超时覆盖（秒），None 用执行器默认值
+
     @property
     @abstractmethod
     def name(self) -> str:
@@ -586,38 +591,52 @@ BrowserManager.configure(browser_type="chrome")
 ToolExecutor 负责工具的调度和执行，支持串行和并行模式。
 
 ```python
-from harness.tools.executor import ToolExecutor
+from harness.tools.executor import ExecutorConfig, ToolExecutor
+from harness.tools.registry import ToolRegistry
 
 class ToolExecutor:
     def __init__(
         self,
-        tools: dict[str, Tool],   # 工具注册表
-        sandbox: Sandbox,          # 沙箱实例
-        permissions: PermissionSet,# 权限集合
+        registry: ToolRegistry,
+        config: ExecutorConfig | None = None,
     )
 
     async def execute(
         self,
-        tool_name: str,
-        args: dict,
-        ctx: ToolContext,
+        tool_call: ToolCall,
+        context: ToolContext,
     ) -> ToolResult:
-        """执行单个工具"""
+        """执行单个工具（治理判定 + 参数校验 + 超时）"""
 
     async def execute_batch(
         self,
-        calls: list[dict],   # [{"name": ..., "arguments": ...}]
-        ctx: ToolContext,
+        tool_calls: list[ToolCall],
+        context: ToolContext,
     ) -> list[ToolResult]:
         """并行执行多个独立工具调用"""
 
     async def execute_sequential(
         self,
-        calls: list[dict],
-        ctx: ToolContext,
+        tool_calls: list[ToolCall],
+        context: ToolContext,
     ) -> list[ToolResult]:
         """串行执行多个工具调用（有依赖时使用）"""
 ```
+
+### 超时
+
+```python
+timeout = tool.timeout if tool.timeout is not None else self.config.timeout
+result = await asyncio.wait_for(
+    tool.execute(arguments, context),
+    timeout=timeout,
+)
+```
+
+- 优先级：`Tool.timeout` > `ExecutorConfig.timeout`（由 `HarnessConfig.tool_timeout`
+  注入，默认 30s）。例如 `fetch_hkex` 声明 600s。
+- 超时返回 `ToolResult(success=False)`，错误信息包含实际超时值。
+- `AgentLoop` 不再重复包一层 `asyncio.wait_for`，否则会覆盖单工具设置。
 
 ### 执行流程
 
