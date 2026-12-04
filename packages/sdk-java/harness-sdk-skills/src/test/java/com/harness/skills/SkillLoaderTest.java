@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -198,5 +199,35 @@ class SkillLoaderTest {
         assertFalse(paths.isEmpty());
         // Should contain user home path
         assertTrue(paths.stream().anyMatch(p -> p.toString().contains(".harness")));
+    }
+
+    @Test
+    void testLoadedSkillParsesFrontmatterAndDoesNotAutoActivate() throws IOException {
+        String content = """
+            ---
+            name: guarded
+            description: Guarded
+            enabled: true
+            tools:
+              allowed: [read]
+              restricted: [bash]
+            triggers:
+              keywords: [audit]
+              patterns: ["deploy\\s+prod"]
+            ---
+            body
+            """;
+        Path file = tempDir.resolve("guarded.md");
+        Files.writeString(file, content);
+
+        assertTrue(loader.loadFromFile(file));
+
+        Skill skill = registry.getSkill("guarded").orElseThrow();
+        assertEquals(List.of("read"), skill.metadata().tools());
+        assertEquals(List.of("bash"), skill.metadata().restricted());
+        assertTrue(skill.metadata().triggers().contains("audit"));
+        assertTrue(skill.metadata().patterns().contains("deploy\\s+prod"));
+        assertFalse(registry.getActiveSkills().stream()
+            .anyMatch(s -> s.name().equals("guarded")));
     }
 }

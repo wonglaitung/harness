@@ -124,8 +124,6 @@ class SkillInjectorTest {
 
         Skill skill = Skill.fromFile(file);
         registry.registerSkill(skill);
-        // Java registers enabled skills as active; deactivate to test pattern matching.
-        registry.deactivate("deployer");
         SkillInjector injector = new SkillInjector(registry);
 
         assertTrue(skill.metadata().patterns().contains("deploy\\s+prod"));

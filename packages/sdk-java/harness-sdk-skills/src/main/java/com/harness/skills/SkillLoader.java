@@ -102,17 +102,10 @@ public class SkillLoader {
      */
     public boolean loadFromFile(Path path) {
         try {
-            String content = Files.readString(path);
-            String name = path.getFileName().toString().replace(".md", "");
-
-            // Parse skill metadata (frontmatter)
-            SkillMetadata metadata = parseMetadata(content);
-            String body = extractBody(content);
-
-            Skill skill = new Skill(name, metadata, body, path);
+            Skill skill = Skill.fromFile(path);
             registry.registerSkill(skill);
             loadedPaths.add(path);
-            logger.debug("Loaded skill: {} from {}", name, path);
+            logger.debug("Loaded skill: {} from {}", skill.name(), path);
             return true;
 
         } catch (IOException e) {
@@ -184,53 +177,6 @@ public class SkillLoader {
         return skillFiles;
     }
 
-    /**
-     * Parse skill metadata from frontmatter.
-     */
-    private SkillMetadata parseMetadata(String content) {
-        if (!content.startsWith("---")) {
-            return new SkillMetadata("", "1.0", List.of());
-        }
-
-        int endIdx = content.indexOf("---", 3);
-        if (endIdx == -1) {
-            return new SkillMetadata("", "1.0", List.of());
-        }
-
-        String frontmatter = content.substring(3, endIdx).trim();
-        String description = "";
-        String version = "1.0";
-        boolean enabled = true;  // Default to true
-
-        for (String line : frontmatter.split("\n")) {
-            if (line.startsWith("description:")) {
-                description = line.substring("description:".length()).trim();
-            } else if (line.startsWith("version:")) {
-                version = line.substring("version:".length()).trim();
-            } else if (line.startsWith("enabled:")) {
-                String value = line.substring("enabled:".length()).trim().toLowerCase();
-                enabled = !value.equals("false") && !value.equals("no") && !value.equals("0");
-            }
-        }
-
-        return new SkillMetadata(description, version, List.of(), List.of(), List.of(), enabled);
-    }
-
-    /**
-     * Extract body content after frontmatter.
-     */
-    private String extractBody(String content) {
-        if (!content.startsWith("---")) {
-            return content;
-        }
-
-        int endIdx = content.indexOf("---", 3);
-        if (endIdx == -1) {
-            return content;
-        }
-
-        return content.substring(endIdx + 3).trim();
-    }
 
     /**
      * Get list of loaded paths.

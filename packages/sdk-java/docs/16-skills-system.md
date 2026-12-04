@@ -438,8 +438,7 @@ public record Skill(
 使用注意：激活技能后，MCP 工具与 `update_core_memory` 也会被过滤；需要时写入
 该技能的 `allowed`。`triggers.patterns` 已支持（正则，忽略大小写）；`triggers.tools` 尚未实现。
 
-> ⚠️ Java 的 `registerSkill()` 会把 `enabled` 技能自动加入 active 集合（Python 只显式激活）。
-> 多个 enabled 技能共存时，工具可见集是它们的交集；不需要的技能请显式 `deactivate`。
+> `enabled` 仅为元数据，不会自动激活；技能需显式 `activate` 后才参与工具过滤（与 Python 一致）。
 
 
 ## 技能与工具的关系

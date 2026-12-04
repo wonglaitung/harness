@@ -117,6 +117,7 @@ class SkillRegistryTest {
 
         registry.registerSkill(activeSkill);
         registry.registerSkill(inactiveSkill);
+        registry.activate("active-skill");
 
         List<Skill> activeSkills = registry.getActiveSkills();
         assertEquals(1, activeSkills.size());

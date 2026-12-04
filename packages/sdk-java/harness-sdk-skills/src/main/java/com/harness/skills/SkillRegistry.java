@@ -73,70 +73,14 @@ public class SkillRegistry {
      */
     private void loadSkill(Path skillFile) {
         try {
-            String content = Files.readString(skillFile);
-            String name = skillFile.getFileName().toString().replace(".md", "");
-
-            // Parse skill metadata (frontmatter)
-            SkillMetadata metadata = parseMetadata(content);
-            String body = extractBody(content);
-
-            Skill skill = new Skill(name, metadata, body, skillFile);
-            skills.put(name, skill);
-            logger.debug("Loaded skill: {}", name);
-
+            Skill skill = Skill.fromFile(skillFile);
+            skills.put(skill.name(), skill);
+            logger.debug("Loaded skill: {}", skill.name());
         } catch (IOException e) {
             logger.warn("Failed to load skill {}: {}", skillFile, e.getMessage());
         }
     }
 
-    /**
-     * Parse skill metadata from frontmatter.
-     */
-    private SkillMetadata parseMetadata(String content) {
-        // Simple frontmatter parsing
-        if (!content.startsWith("---")) {
-            return new SkillMetadata("", "", List.of());
-        }
-
-        int endIdx = content.indexOf("---", 3);
-        if (endIdx == -1) {
-            return new SkillMetadata("", "", List.of());
-        }
-
-        String frontmatter = content.substring(3, endIdx).trim();
-        String description = "";
-        String version = "1.0";
-        boolean enabled = true;
-
-        for (String line : frontmatter.split("\n")) {
-            if (line.startsWith("description:")) {
-                description = line.substring("description:".length()).trim();
-            } else if (line.startsWith("version:")) {
-                version = line.substring("version:".length()).trim();
-            } else if (line.startsWith("enabled:")) {
-                String value = line.substring("enabled:".length()).trim().toLowerCase();
-                enabled = !value.equals("false") && !value.equals("no") && !value.equals("0");
-            }
-        }
-
-        return new SkillMetadata(description, version, List.of(), List.of(), List.of(), enabled);
-    }
-
-    /**
-     * Extract body content after frontmatter.
-     */
-    private String extractBody(String content) {
-        if (!content.startsWith("---")) {
-            return content;
-        }
-
-        int endIdx = content.indexOf("---", 3);
-        if (endIdx == -1) {
-            return content;
-        }
-
-        return content.substring(endIdx + 3).trim();
-    }
 
     /**
      * Get a skill by name.
@@ -194,16 +138,11 @@ public class SkillRegistry {
     /**
      * Register a skill programmatically.
      *
-     * If the skill's metadata has enabled=true, it will be automatically activated.
+     * Registration does not activate the skill; callers activate explicitly
+     * (matching the Python SDK).
      */
     public void registerSkill(Skill skill) {
         skills.put(skill.name(), skill);
-
-        // Auto-activate if skill metadata indicates it should be enabled
-        if (skill.metadata() != null && skill.metadata().enabled()) {
-            activeSkillNames.add(skill.name());
-            logger.debug("Auto-activated skill: {}", skill.name());
-        }
     }
 
     /**
