@@ -220,85 +220,36 @@ public class ProgressiveSkillLoader {
 
     /**
      * Load only frontmatter from a skill file.
+     *
+     * <p>Uses the same parser as {@link Skill#fromFile(Path)} so progressive
+     * matching and full loading can never disagree on tools/triggers.</p>
      */
     private SkillMetadata loadFrontmatterOnly(Path path) {
         try {
             String content = Files.readString(path);
-
             if (!content.startsWith("---")) {
                 return null;
             }
 
-            // Split by ---
-            String[] parts = content.split("---", 3);
-            if (parts.length < 3) {
-                return null;
+            Skill skill = Skill.fromFile(path);
+            Map<String, List<String>> triggers = new HashMap<>();
+            if (!skill.metadata().triggers().isEmpty()) {
+                triggers.put("keywords", skill.metadata().triggers());
+            }
+            if (!skill.metadata().patterns().isEmpty()) {
+                triggers.put("patterns", skill.metadata().patterns());
             }
 
-            // Parse YAML frontmatter
-            String frontmatter = parts[1].trim();
-            Map<String, Object> data = parseYamlFrontmatter(frontmatter);
-
-            if (!data.containsKey("name") && !data.containsKey("description")) {
-                return null;
-            }
-
-            String name = (String) data.getOrDefault("name", path.getFileName().toString().replace(".md", ""));
-            String description = (String) data.getOrDefault("description", "");
-            String version = (String) data.getOrDefault("version", "1.0.0");
-
-            @SuppressWarnings("unchecked")
-            Map<String, List<String>> triggers = (Map<String, List<String>>) data.getOrDefault("triggers", Map.of());
-
-            return new SkillMetadata(name, description, path, triggers, version);
-
+            return new SkillMetadata(
+                skill.name(),
+                skill.metadata().description(),
+                path,
+                triggers,
+                skill.metadata().version()
+            );
         } catch (IOException e) {
             return null;
         }
-    }
-
-    /**
-     * Simple YAML frontmatter parser.
-     */
-    private Map<String, Object> parseYamlFrontmatter(String yaml) {
-        Map<String, Object> result = new HashMap<>();
-
-        String[] lines = yaml.split("\n");
-        String currentKey = null;
-        List<String> currentList = null;
-
-        for (String line : lines) {
-            if (line.trim().isEmpty()) {
-                continue;
-            }
-
-            // Check for list item
-            if (line.trim().startsWith("- ") && currentKey != null && currentList != null) {
-                currentList.add(line.trim().substring(2));
-                continue;
-            }
-
-            // Check for key: value
-            int colonIndex = line.indexOf(':');
-            if (colonIndex > 0) {
-                String key = line.substring(0, colonIndex).trim();
-                String value = line.substring(colonIndex + 1).trim();
-
-                if (value.isEmpty()) {
-                    // Start of a nested structure or list
-                    currentKey = key;
-                    currentList = new ArrayList<>();
-                    result.put(key, currentList);
-                } else {
-                    // Simple key-value
-                    result.put(key, value);
-                    currentKey = null;
-                    currentList = null;
-                }
-            }
-        }
-
-        return result;
     }
 
     /**

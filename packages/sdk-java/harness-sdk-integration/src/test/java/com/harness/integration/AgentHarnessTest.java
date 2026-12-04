@@ -2,6 +2,8 @@ package com.harness.integration;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -234,6 +236,38 @@ class AgentHarnessTest {
 
         assertEquals("done", result.finalResponse());
         assertTrue(elapsed >= 150, "per-tool timeout should not be capped by loop default, elapsed=" + elapsed);
+    }
+
+
+    @Test
+    void testDiscoveredSkillMatchesAndNarrowsTools() throws Exception {
+        Path dir = Files.createTempDirectory("harness-skills");
+        Files.writeString(dir.resolve("guarded.md"), """
+            ---
+            name: guarded
+            description: Guarded skill
+            tools:
+              allowed: [read]
+            triggers:
+              keywords: [zz-audit-987]
+            ---
+            body
+            """);
+
+        AgentHarness agent = AgentHarness.builder()
+            .llmClient(mockLLM)
+            .build();
+        agent.loadSkillsFromDir(dir);
+        agent.registerTool(new MockTool("read", "read"));
+        agent.registerTool(new MockTool("write", "write"));
+
+        mockLLM.setResponse(LLMResponse.builder().content("ok").build());
+        agent.run("please zz-audit-987").join();
+
+        List<String> exposed = mockLLM.getLastTools().stream()
+            .map(LLMClient.ToolDefinition::name)
+            .toList();
+        assertEquals(List.of("read"), exposed);
     }
 
     // -------------------------------------------------------------------------
