@@ -216,6 +216,10 @@ class SkillRegistry:
         """Clear all active skills."""
         self._active_skills.clear()
 
+    def is_tool_allowed_by(self, skills: list[Skill], tool_name: str) -> bool:
+        """Check a tool against an explicit skill set (shared by exposure)."""
+        return all(skill.tools.is_allowed(tool_name) for skill in skills)
+
     def is_tool_allowed(self, tool_name: str) -> bool:
         """
         Check if a tool is allowed across all active skills.
@@ -230,7 +234,7 @@ class SkillRegistry:
         if not active:
             return True  # No active skills means all tools allowed
 
-        return all(skill.tools.is_allowed(tool_name) for skill in active)
+        return self.is_tool_allowed_by(active, tool_name)
 
     def reload(self) -> None:
         """

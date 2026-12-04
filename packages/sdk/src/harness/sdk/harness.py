@@ -576,6 +576,37 @@ class AgentHarness:
             return self.config.governance_enabled
         return self.config.strict
 
+    def _tool_definitions(self, prompt: str | None = None) -> list[ToolDefinition]:
+        """构建本轮模型可见的工具定义（按注入技能收窄）。
+
+        这是**暴露**过滤，不是授权：真正的放行/阻断仍由治理网关裁决。
+        没有技能被注入时维持全量；交集为空时兜底全量，避免 agent 无工具可用。
+        """
+        allowed = self._skill_injector.get_tool_filter(prompt)
+        all_tools = self._tool_registry.get_all()
+        exposed = [tool for tool in all_tools if allowed(tool.name)]
+        if not exposed and all_tools:
+            logger.warning(
+                "Skill tool filter excluded all %d tools; exposing all "
+                "(exposure only, authorization stays in the gateway)",
+                len(all_tools),
+            )
+            exposed = all_tools
+        logger.info(
+            "Tool registry has %d tools; exposing %d (skills: %s)",
+            len(all_tools),
+            len(exposed),
+            [s.name for s in self._skill_injector.select_skills(prompt)] or "-",
+        )
+        return [
+            ToolDefinition(
+                name=tool.name,
+                description=tool.description,
+                input_schema=tool.input_schema,
+            )
+            for tool in exposed
+        ]
+
     def _build_governance(self) -> Any:
         """装配 Agent 治理策略（设计稿 §4.3 / §6.4）。
 
@@ -1294,17 +1325,8 @@ class AgentHarness:
         # Get or create session
         session = self._session_manager.get_or_create(session_id)
 
-        # Get tool definitions
-        all_tools = self._tool_registry.get_all()
-        logger.info(f"Tool registry has {len(all_tools)} tools: {[t.name for t in all_tools]}")
-        tool_defs = [
-            ToolDefinition(
-                name=t.name,
-                description=t.description,
-                input_schema=t.input_schema,
-            )
-            for t in all_tools
-        ]
+        # Get tool definitions (narrowed by the skills injected this turn)
+        tool_defs = self._tool_definitions(prompt)
 
         # Run the loop
         result = await self._loop.run(
@@ -1390,15 +1412,7 @@ class AgentHarness:
 
         session = self._session_manager.get_or_create(session_id)
 
-        all_tools = self._tool_registry.get_all()
-        tool_defs = [
-            ToolDefinition(
-                name=t.name,
-                description=t.description,
-                input_schema=t.input_schema,
-            )
-            for t in all_tools
-        ]
+        tool_defs = self._tool_definitions(prompt)
 
         async for chunk in self._stream_with_governance(
             prompt=prompt,
@@ -1915,7 +1929,10 @@ class AgentHarness:
         session = self._session_manager.get_or_create(snapshot.session_id)
         session.messages = snapshot.messages.copy()
 
-        # Get tool definitions
+        # Recovery path has no user prompt, so the injected skill set cannot be
+        # reconstructed. Keep the full registry: extra exposure is harmless
+        # (authorization stays in the governance gateway) and avoids hiding a
+        # tool the resumed conversation already relies on.
         tool_defs = tools or [
             ToolDefinition(
                 name=t.name,

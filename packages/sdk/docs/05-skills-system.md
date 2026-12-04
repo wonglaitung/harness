@@ -75,7 +75,7 @@ class SkillMetadata:
 | `description` | string | 是 | 技能描述（LLM 可见） |
 | `enabled` | bool | 否 | 是否启用（默认 `true`） |
 | `tools` | dict | 否 | 工具配置字典，包含 `allowed`、`restricted`、`default_permission` |
-| `triggers` | dict | 否 | 触发条件字典，包含 `keywords`、`patterns`、`tools` |
+| `triggers` | dict | 否 | 触发条件字典，包含 `keywords`、`patterns`、`tools`（`tools` 目前仅解析，未参与匹配） |
 | `parameters` | dict | 否 | 参数字典，定义可配置参数 |
 | `version` | string | 否 | 版本号 |
 | `author` | string | 否 | 作者 |
@@ -126,6 +126,9 @@ class SkillRegistry:
 
     def is_tool_allowed(self, tool_name: str) -> bool:
         """检查工具是否被所有激活技能允许"""
+
+    def is_tool_allowed_by(self, skills: list[Skill], tool_name: str) -> bool:
+        """检查工具是否被指定技能集合允许（暴露过滤复用）"""
 
     def reload(self) -> None:
         """重新加载所有技能目录"""
@@ -403,8 +406,11 @@ class SkillInjector:
             注入技能后的系统提示
         """
 
-    def get_tool_filter(self) -> Callable[[str], bool]:
-        """获取工具过滤函数，返回 True 表示工具被允许"""
+    def select_skills(self, user_input: str | None = None) -> list[Skill]:
+        """选出本轮注入的技能（激活 + 匹配，去重并按 max_skills_per_prompt 截断）"""
+
+    def get_tool_filter(self, user_input: str | None = None) -> Callable[[str], bool]:
+        """获取模型可见工具过滤函数（按本轮注入技能收窄；暴露过滤，非授权）"""
 
     def get_injection_preview(
         self,
@@ -488,6 +494,30 @@ tools:
 
 You are a developer. You can read, write, and execute code.
 ```
+
+### `tools.allowed` 的暴露语义
+
+`tools.allowed` 不只写在提示词里，还决定**本轮模型可见的工具**：
+
+- 每轮按「显式激活 + 触发匹配」选出要注入的技能（去重并按 `max_skills_per_prompt` 截断），
+  模型可见工具 = 这些技能 `allowed` 的交集。
+- 没有注入任何技能时，不过滤，维持全量工具。
+- 多技能交集为空时，兜底暴露全量并打 warning，避免 Agent 无工具可用。
+- 恢复快照（resume）没有用户输入，无法还原本轮技能集，因此**不做过滤**。
+
+**这是暴露过滤，不是授权。** 放行/阻断仍由治理网关裁决（strict 下的工具白名单、
+capability、路径/主机、审批、步骤链）。过滤只减少模型“看到并尝试”不该用的工具。
+
+两个使用注意：
+
+- 激活技能后，**MCP 工具与内置 `update_core_memory` 也会被过滤**；需要它们时
+  要把工具名写进该技能的 `allowed`。
+- `triggers.tools`（按工具调用触发技能）目前**未实现**，写了不会生效。
+
+> 相关：[03-tool-system.md](./03-tool-system.md)（ToolExecutor 与超时）、
+> [08-security.md](./08-security.md)（权限边界）、
+> [21-hkma-agentic-governance.md](./21-hkma-agentic-governance.md)（授权闸门）。
+
 
 ## 技能目录结构
 

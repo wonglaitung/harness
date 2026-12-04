@@ -58,6 +58,26 @@ class SkillInjector:
         self.registry = registry
         self.config = config or InjectionConfig()
 
+    def select_skills(self, user_input: str | None = None) -> list[Skill]:
+        """Select the skills injected for this turn (active + matched, capped).
+
+        This is the single source of truth shared by prompt injection and
+        model-visible tool filtering, so both always agree on the skill set.
+        """
+        matching_skills = self.registry.find_matching_skills(user_input or "")
+        active_skills = self.registry.get_active_skills()
+        merged = list(
+            {s.name: s for s in matching_skills + active_skills}.values()
+        )
+        selected = merged[: self.config.max_skills_per_prompt]
+        logger.debug(
+            "[SkillInjector] matched=%s active=%s selected=%s",
+            [s.name for s in matching_skills],
+            [s.name for s in active_skills],
+            [s.name for s in selected],
+        )
+        return selected
+
     def inject_skills(
         self,
         system_prompt: str,
@@ -75,19 +95,7 @@ class SkillInjector:
         Returns:
             System prompt with skills injected
         """
-        # Find matching skills
-        matching_skills = self.registry.find_matching_skills(user_input)
-        logger.debug(f"[SkillInjector] Matching skills: {[s.name for s in matching_skills]}")
-
-        # Get active skills
-        active_skills = self.registry.get_active_skills()
-        logger.info(f"[SkillInjector] Active skills: {[s.name for s in active_skills]}")
-
-        # Merge and deduplicate
-        all_skills = list({s.name: s for s in matching_skills + active_skills}.values())
-
-        # Limit number of skills
-        all_skills = all_skills[: self.config.max_skills_per_prompt]
+        all_skills = self.select_skills(user_input)
 
         if not all_skills:
             logger.debug(f"No skills matched for input: {user_input[:50]}...")
@@ -159,14 +167,23 @@ class SkillInjector:
 
 {skill.content}"""
 
-    def get_tool_filter(self) -> Callable[[str], bool]:
-        """
-        Get a tool filter function.
+    def get_tool_filter(
+        self,
+        user_input: str | None = None,
+    ) -> Callable[[str], bool]:
+        """Return a filter for model-visible tools.
 
-        Returns:
-            Function that returns True if a tool is allowed
+        The filter mirrors the skills actually injected this turn: a tool must
+        be allowed by every selected skill. No selected skills means no
+        narrowing. This is an **exposure** filter, not authorization — the
+        governance gateway remains the hard gate.
         """
-        return lambda tool_name: self.registry.is_tool_allowed(tool_name)
+        skills = self.select_skills(user_input)
+        if not skills:
+            return lambda _tool_name: True
+        return lambda tool_name: self.registry.is_tool_allowed_by(
+            skills, tool_name
+        )
 
     def get_injection_preview(
         self,
@@ -185,13 +202,13 @@ class SkillInjector:
         """
         matching = self.registry.find_matching_skills(user_input)
         active = self.registry.get_active_skills()
-        all_skills = list({s.name: s for s in matching + active}.values())
+        selected = self.select_skills(user_input)
 
         return {
             "matching_skills": [s.name for s in matching],
             "active_skills": [s.name for s in active],
-            "total_to_inject": len(all_skills[: self.config.max_skills_per_prompt]),
-            "skill_names": [s.name for s in all_skills[: self.config.max_skills_per_prompt]],
+            "total_to_inject": len(selected),
+            "skill_names": [s.name for s in selected],
             "original_prompt_length": len(system_prompt),
             "estimated_injected_length": len(self.inject_skills(system_prompt, user_input)),
         }
