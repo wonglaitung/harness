@@ -231,6 +231,12 @@ public class AgentHarness implements HookAwareHarness {
         return filter;
     }
 
+    private GovernanceEventLog createGovernanceEventLog(java.nio.file.Path directory) {
+        GovernanceEventLog log = new GovernanceEventLog(directory);
+        log.cleanup(30);
+        return log;
+    }
+
     private GovernanceGateway buildGovernanceGateway(PolicySnapshot policy) {
         String base = System.getProperty("harness.governance.dir",
             java.nio.file.Path.of(System.getProperty("user.home"), ".harness").toString());
@@ -240,7 +246,7 @@ public class AgentHarness implements HookAwareHarness {
             policy.agentId(),
             new ControlPlane(root.resolve("control")),
             new ApprovalManager(root.resolve("approvals")),
-            new GovernanceEventLog(root.resolve("audit").resolve("governance"))
+            createGovernanceEventLog(root.resolve("audit").resolve("governance"))
         );
     }
 

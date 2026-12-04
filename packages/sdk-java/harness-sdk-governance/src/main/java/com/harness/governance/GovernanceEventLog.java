@@ -8,9 +8,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Append-only JSONL event log under {@code <dir>/<yyyyMMdd>/<pid>.jsonl}.
@@ -18,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public final class GovernanceEventLog {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.BASIC_ISO_DATE;
+    private static final Logger logger = LoggerFactory.getLogger(GovernanceEventLog.class);
 
     private final Path directory;
     private final ObjectMapper mapper = new ObjectMapper();
@@ -25,6 +30,46 @@ public final class GovernanceEventLog {
 
     public GovernanceEventLog(Path directory) {
         this.directory = directory;
+    }
+
+    /**
+     * Delete day directories older than {@code retentionDays}.
+     */
+    public void cleanup(int retentionDays) {
+        if (retentionDays <= 0 || !Files.isDirectory(directory)) {
+            return;
+        }
+        LocalDate cutoff = LocalDate.now().minusDays(retentionDays);
+        try (var days = Files.list(directory)) {
+            List<Path> dirs = days.filter(Files::isDirectory).toList();
+            for (Path day : dirs) {
+                LocalDate date;
+                try {
+                    date = LocalDate.parse(day.getFileName().toString(), DAY);
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                if (date.isBefore(cutoff)) {
+                    deleteRecursively(day);
+                }
+            }
+        } catch (IOException e) {
+            logger.warn("Failed to clean governance event log: {}", e.getMessage());
+        }
+    }
+
+    private void deleteRecursively(Path root) {
+        try (var paths = Files.walk(root)) {
+            paths.sorted((a, b) -> b.compareTo(a)).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    logger.warn("Failed to delete {}: {}", path, e.getMessage());
+                }
+            });
+        } catch (IOException e) {
+            logger.warn("Failed to delete {}: {}", root, e.getMessage());
+        }
     }
 
     public void log(String event, Map<String, Object> fields) {
