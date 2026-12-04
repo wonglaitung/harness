@@ -131,11 +131,14 @@ class SkillRegistryTest {
         registry.registerSkill(skill);
         assertEquals(1, registry.listSkills().size());
 
+        registry.activate("test");
+
         // Reload clears and reloads from disk
         registry.reload();
 
         // Should be empty since temp dir is empty
         assertTrue(registry.listSkills().isEmpty());
+        assertTrue(registry.getActiveSkills().isEmpty());
     }
 
     @Test
@@ -171,5 +174,32 @@ class SkillRegistryTest {
         assertEquals(1, registry.findMatchingSkills("deployer deploy   prod").size());
         assertEquals(1, registry.findMatchingSkills("please deploy prod now").size());
         assertTrue(registry.findMatchingSkills("deploy now").isEmpty());
+    }
+
+    @Test
+    void testRegisterKeepsNewerVersion() {
+        Skill v1 = new Skill("same", new SkillMetadata(
+            "v1", "1.0", List.of(), List.of("read"), List.of(), true), "", null);
+        Skill v2 = new Skill("same", new SkillMetadata(
+            "v2", "2.0", List.of(), List.of("write"), List.of(), true), "", null);
+
+        registry.registerSkill(v2);
+        registry.registerSkill(v1);
+
+        Skill kept = registry.getSkill("same").orElseThrow();
+        assertEquals("2.0", kept.version());
+        assertEquals(List.of("write"), kept.metadata().tools());
+    }
+
+    @Test
+    void testUnregisterRemovesActiveEntry() {
+        Skill skill = new Skill("gone", new SkillMetadata("g", "1.0", List.of()), "", null);
+        registry.registerSkill(skill);
+        registry.activate("gone");
+
+        assertTrue(registry.unregister("gone"));
+        assertFalse(registry.getSkill("gone").isPresent());
+        assertTrue(registry.getActiveSkills().isEmpty());
+        assertFalse(registry.unregister("gone"));
     }
 }

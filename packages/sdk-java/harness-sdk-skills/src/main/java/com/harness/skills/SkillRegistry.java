@@ -132,6 +132,7 @@ public class SkillRegistry {
      */
     public void reload() {
         skills.clear();
+        activeSkillNames.clear();
         loadAllSkills();
     }
 
@@ -142,7 +143,41 @@ public class SkillRegistry {
      * (matching the Python SDK).
      */
     public void registerSkill(Skill skill) {
-        skills.put(skill.name(), skill);
+        Skill existing = skills.get(skill.name());
+        if (existing == null || compareVersions(skill.version(), existing.version()) > 0) {
+            skills.put(skill.name(), skill);
+        }
+    }
+
+    /**
+     * Unregister a skill.
+     *
+     * @param skillName Skill name to remove
+     * @return True if removed, false if not found
+     */
+    public boolean unregister(String skillName) {
+        if (skills.remove(skillName) == null) {
+            return false;
+        }
+        activeSkillNames.remove(skillName);
+        return true;
+    }
+
+    private int compareVersions(String v1, String v2) {
+        try {
+            String[] a = v1.split("\\.");
+            String[] b = v2.split("\\.");
+            int n = Math.min(a.length, b.length);
+            for (int i = 0; i < n; i++) {
+                int cmp = Integer.compare(Integer.parseInt(a[i]), Integer.parseInt(b[i]));
+                if (cmp != 0) {
+                    return cmp;
+                }
+            }
+            return Integer.compare(a.length, b.length);
+        } catch (NumberFormatException e) {
+            return v1.compareTo(v2);
+        }
     }
 
     /**

@@ -70,16 +70,39 @@ public record Skill(
         String content = Files.readString(path);
         String fileName = path.getFileName().toString();
 
-        // Extract skill name from filename (remove .md extension)
-        String name = fileName.endsWith(".md")
-            ? fileName.substring(0, fileName.length() - 3)
-            : fileName;
+        // Frontmatter name wins; fall back to filename (matching Python).
+        String name = parseName(content);
+        if (name.isEmpty()) {
+            name = fileName.endsWith(".md")
+                ? fileName.substring(0, fileName.length() - 3)
+                : fileName;
+        }
 
         // Parse metadata from frontmatter
         SkillMetadata metadata = parseMetadata(content, name);
         String body = extractBody(content);
 
         return new Skill(name, metadata, body, path);
+    }
+
+    private static String parseName(String content) {
+        if (!content.startsWith("---")) {
+            return "";
+        }
+        int endIdx = content.indexOf("\n---", 3);
+        if (endIdx < 0) {
+            endIdx = content.indexOf("---", 3);
+        }
+        if (endIdx < 0) {
+            return "";
+        }
+        for (String rawLine : content.substring(3, endIdx).split("\n")) {
+            String line = rawLine.trim();
+            if (line.startsWith("name:")) {
+                return unquote(line.substring("name:".length()).trim());
+            }
+        }
+        return "";
     }
 
     /**

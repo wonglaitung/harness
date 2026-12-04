@@ -134,4 +134,22 @@ class SkillInjectorTest {
 
         assertTrue(injector.getToolFilter("nothing to see").test("write"));
     }
+
+    @Test
+    void testFrontmatterNameWinsOverFilename() throws Exception {
+        Path file = tempDir.resolve("file-name.md");
+        Files.writeString(file, """
+            ---
+            name: frontmatter-name
+            description: Named skill
+            tools:
+              allowed: [read]
+            ---
+            body
+            """);
+
+        Skill skill = Skill.fromFile(file);
+
+        assertEquals("frontmatter-name", skill.name());
+    }
 }
