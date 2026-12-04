@@ -22,6 +22,9 @@ public final class RunContext {
     private final Map<String, Integer> toolCounts = new LinkedHashMap<>();
     private final Map<String, Integer> signals = new LinkedHashMap<>();
     private final Set<String> escalated = new LinkedHashSet<>();
+    private final Map<String, Map<String, String>> stepOutputs = new LinkedHashMap<>();
+    private final Map<String, String> stepOutcomes = new LinkedHashMap<>();
+    private final Map<String, Object> env = new LinkedHashMap<>();
 
     private int cursor;
     private int totalCalls;
@@ -35,6 +38,8 @@ public final class RunContext {
         this.sharedTools = new HashSet<>(policy.workflow().sharedTools());
         for (StepSpec step : steps) {
             succeededTools.put(step.id(), new LinkedHashSet<>());
+            stepOutputs.put(step.id(), new LinkedHashMap<>());
+            stepOutcomes.put(step.id(), "unknown");
         }
     }
 
@@ -146,6 +151,44 @@ public final class RunContext {
         signals.put("consecutive_failures", 0);
     }
 
+    public synchronized void recordOutputs(String stepId, Map<String, String> outputs) {
+        if (stepId != null && outputs != null) {
+            stepOutputs.getOrDefault(stepId, new LinkedHashMap<>()).putAll(outputs);
+        }
+    }
+
+    public synchronized String outcome(String stepId) {
+        return stepOutcomes.getOrDefault(stepId, "unknown");
+    }
+
+    public synchronized void markSkipped(StepSpec step) {
+        stepOutcomes.put(step.id(), "skipped");
+        cursor++;
+    }
+
+    public synchronized Map<String, Object> env() {
+        return env;
+    }
+
+    public synchronized void setEnv(Map<String, Object> values) {
+        env.clear();
+        if (values != null) {
+            env.putAll(values);
+        }
+    }
+
+    public synchronized ExpressionEvaluator.EvalContext evalContext() {
+        Map<String, ExpressionEvaluator.StepView> views = new LinkedHashMap<>();
+        for (StepSpec step : steps) {
+            views.put(step.id(), new ExpressionEvaluator.StepView(
+                stepOutputs.getOrDefault(step.id(), Map.of()),
+                stepOutcomes.getOrDefault(step.id(), "unknown"),
+                stepOutcomes.getOrDefault(step.id(), "unknown")
+            ));
+        }
+        return new ExpressionEvaluator.EvalContext(env, views);
+    }
+
     /** Record a successful tool call and advance the cursor over completed steps. */
     public synchronized void recordSuccess(String toolName) {
         int index = stepIndexForTool(toolName);
@@ -153,6 +196,7 @@ public final class RunContext {
             succeededTools.get(steps.get(index).id()).add(toolName);
         }
         while (cursor < steps.size() && isComplete(steps.get(cursor))) {
+            stepOutcomes.put(steps.get(cursor).id(), "success");
             cursor++;
         }
     }

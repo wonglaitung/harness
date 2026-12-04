@@ -681,7 +681,8 @@ public class AgentLoop {
         GovernanceGateway gateway = this.governanceGateway;
         RunContext context = this.governanceContext;
         if (gateway != null && context != null) {
-            gateway.recordResult(context, toolName, result.success());
+            gateway.recordResult(context, toolName, result.success(),
+                result.metadata(), result.content());
         }
         return result;
     }

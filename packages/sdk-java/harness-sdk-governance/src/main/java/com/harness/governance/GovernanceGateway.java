@@ -5,6 +5,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 /**
  * Deterministic runtime gate for governed tool calls.
  *
@@ -18,6 +21,7 @@ public final class GovernanceGateway {
     private final ControlPlane control;
     private final ApprovalManager approvals;
     private final GovernanceEventLog events;
+    private final ObjectMapper mapper = new ObjectMapper();
 
     public GovernanceGateway(PolicySnapshot policy) {
         this(policy, policy.agentId(), null, null, null);
@@ -125,6 +129,8 @@ public final class GovernanceGateway {
             }
         }
 
+        skipFalseConditionSteps(context);
+
         ToolSpec spec = policy.toolByName(toolName);
         if (spec == null) {
             return Decision.deny("whitelist",
@@ -177,6 +183,10 @@ public final class GovernanceGateway {
         }
         if (index < cursor) {
             StepSpec step = policy.workflow().steps().get(index);
+            if ("skipped".equals(context.outcome(step.id()))) {
+                return Decision.deny("step",
+                    "step `" + step.id() + "` was skipped by its condition");
+            }
             if (context.reentryAllowed(step)) {
                 return Decision.allow("step reentry");
             }
@@ -189,8 +199,14 @@ public final class GovernanceGateway {
 
     /** Record the execution result so step completion/cursor can advance. */
     public void recordResult(RunContext context, String toolName, boolean success) {
+        recordResult(context, toolName, success, null, null);
+    }
+
+    public void recordResult(RunContext context, String toolName, boolean success,
+                             Map<String, Object> metadata, String content) {
         if (context != null) {
             if (success) {
+                recordOutputs(context, toolName, metadata, content);
                 context.recordSuccess(toolName);
                 context.recordSuccess();
             } else {
@@ -205,6 +221,97 @@ public final class GovernanceGateway {
             fields.put("success", success);
             events.log("tool_call_result", fields);
         }
+    }
+
+    private void skipFalseConditionSteps(RunContext context) {
+        while (true) {
+            StepSpec step = context.currentStep();
+            if (step == null || step.condition() == null || step.condition().isBlank()) {
+                return;
+            }
+            boolean condition;
+            try {
+                condition = ExpressionEvaluator.evaluateBoolean(
+                    step.condition(), context.evalContext());
+            } catch (ExpressionEvaluator.ExpressionError e) {
+                int count = context.bumpSignal("guard_unresolved");
+                logSignal(context, "guard_unresolved", count);
+                escalate(context, "guard_unresolved");
+                condition = false; // fail-closed: treat unresolved as false
+            }
+            if (condition) {
+                return;
+            }
+            context.markSkipped(step);
+            if (events != null) {
+                Map<String, Object> fields = new LinkedHashMap<>();
+                fields.put("run_id", context.runId());
+                fields.put("agent_id", agentId);
+                fields.put("step", step.id());
+                events.log("step_skipped", fields);
+            }
+        }
+    }
+
+    private void recordOutputs(RunContext context, String toolName,
+                               Map<String, Object> metadata, String content) {
+        ToolSpec spec = policy.toolByName(toolName);
+        if (spec == null || spec.outputs().isEmpty()) {
+            return;
+        }
+        int index = context.stepIndexForTool(toolName);
+        if (index < 0) {
+            return;
+        }
+        String stepId = policy.workflow().steps().get(index).id();
+        Map<String, String> outputs = new LinkedHashMap<>();
+        for (ToolOutput output : spec.outputs()) {
+            Object value = outputValue(output, metadata, content);
+            if (value != null) {
+                outputs.put(output.name(), String.valueOf(value));
+            }
+        }
+        context.recordOutputs(stepId, outputs);
+    }
+
+    private Object outputValue(ToolOutput output, Map<String, Object> metadata,
+                               String content) {
+        if ("metadata".equals(output.source())) {
+            return navigate(metadata, output.path());
+        }
+        if ("content_json".equals(output.source())) {
+            if (content == null || content.isBlank()) {
+                return null;
+            }
+            try {
+                JsonNode node = mapper.readTree(content);
+                for (String part : output.path().split("\\.")) {
+                    if (node == null || !node.has(part)) {
+                        return null;
+                    }
+                    node = node.get(part);
+                }
+                return node == null ? null : node.asText();
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Object navigate(Map<String, Object> data, String path) {
+        if (data == null || path == null || path.isBlank()) {
+            return null;
+        }
+        Object current = data;
+        for (String part : path.split("\\.")) {
+            if (!(current instanceof Map<?, ?> map)) {
+                return null;
+            }
+            current = map.get(part);
+        }
+        return current;
     }
 
     private void logDecision(RunContext context, String toolName,

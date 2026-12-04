@@ -283,4 +283,82 @@ class GovernanceOperationsTest {
         context.recordSuccess();
         assertEquals(0, context.signalCount("consecutive_failures"));
     }
+
+    private PolicySnapshot conditionalPolicy() {
+        String yaml = """
+            agent_id: a
+            version: 1.0.0
+            approved_by: owner
+            business_intent: intent
+            owners:
+              accountable: a
+              technical: b
+            tools:
+              - name: read_api
+                capability: read
+                idempotent: true
+                outputs:
+                  - name: hit
+                    from: metadata
+                    path: hit
+              - name: aml
+                capability: write
+                idempotent: true
+            workflow:
+              steps:
+                - id: collect
+                  tools: [read_api]
+                - id: check
+                  if: ${{ steps.collect.outputs.hit == 'true' }}
+                  tools: [aml]
+            limits: {}
+            """;
+        return policy(yaml);
+    }
+
+    @Test
+    void testConditionTrueAllowsNextStep() {
+        PolicySnapshot policy = conditionalPolicy();
+        GovernanceGateway gateway = new GovernanceGateway(policy);
+        RunContext context = new RunContext("run-1", policy);
+
+        assertTrue(gateway.check(context, "read_api", Map.of()).allowed());
+        gateway.recordResult(context, "read_api", true, Map.of("hit", "true"), null);
+
+        assertTrue(gateway.check(context, "aml", Map.of()).allowed());
+    }
+
+    @Test
+    void testConditionFalseSkipsStep() {
+        PolicySnapshot policy = conditionalPolicy();
+        GovernanceGateway gateway = new GovernanceGateway(policy);
+        RunContext context = new RunContext("run-1", policy);
+
+        assertTrue(gateway.check(context, "read_api", Map.of()).allowed());
+        gateway.recordResult(context, "read_api", true, Map.of("hit", "false"), null);
+
+        Decision denied = gateway.check(context, "aml", Map.of());
+
+        assertFalse(denied.allowed());
+        assertEquals("step", denied.rule());
+        assertEquals("skipped", context.outcome("check"));
+        assertEquals(2, context.cursor());
+    }
+
+    @Test
+    void testUnresolvedConditionSkipsAndSignals() {
+        PolicySnapshot policy = conditionalPolicy();
+        GovernanceGateway gateway = new GovernanceGateway(policy);
+        RunContext context = new RunContext("run-1", policy);
+
+        assertTrue(gateway.check(context, "read_api", Map.of()).allowed());
+        // No outputs recorded -> the condition cannot be resolved.
+        gateway.recordResult(context, "read_api", true, Map.of(), null);
+
+        Decision denied = gateway.check(context, "aml", Map.of());
+
+        assertFalse(denied.allowed());
+        assertEquals(1, context.signalCount("guard_unresolved"));
+        assertEquals("skipped", context.outcome("check"));
+    }
 }
