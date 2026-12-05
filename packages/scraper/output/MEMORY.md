@@ -238,7 +238,78 @@
 
 ## 2026-12-04 提取
 
+## 2026-12-05 提取
+
 ## 注意事项
+
+### 新范式/工具
+- **Stream-Based Experience Runtime — 从「回合制对话」到「连续流式世界模型」的 Agent 架构分界** - https://openai.com/business/customer-stories/netomi-2026
+
+### 新范式/工具
+- **Disclosure-Verification Gap（披露-验证缺口：安全公告的「resolved」只是厂商声明，不是可验证状态）** - https://spectrum.ieee.org/anthropic-ipo-security
+
+### 新范式/工具
+- **Vibe-Level Ladder（氛围分级：把「AI 参与度」从二选一变成可逐部件拨动的工程旋钮）** - https://dmitryfrank.com/articles/ai_for_coding_in_2026
+
+### 新范式/工具
+- **Embarrassment Premium Compression（尴尬溢价压缩：AI 抹平的不是智力溢价，而是「靠智力免于求人」的那份溢价）** - https://tornikeo.com/avoiding-embarrassment/
+
+### 新范式/工具
+- **Registry-Mediated Skill Distribution（注册表中介化：技能分发脱离厂商市场，且竞争厂商自家技能发布在对手的 Harness 里）** - https://github.com/google-gemini/gemini-skills
+
+### 新范式/工具
+- **Agent-Immutable Authorization Artifact（授权即只读制品：RoE 成为 Agent 不能改写的运行前置）** - https://github.com/BitterSecurity/Decepticon
+
+### 新范式/工具
+- **Provenance-of-Initiative（主动性溯源：常驻 Agent 的「无人请求的成果」如何被审计）** - https://echo.ls/dots-cwc/
+
+### 新范式/工具
+- **Immutable Plugin Slug ABI（插件名即不可变 ABI）** - https://github.com/trending/python?since=weekly
+
+### 新范式/工具
+- **LifeOS — Install-by-Agent Harness（安装即提示词）** - https://github.com/trending/typescript?since=weekly
+
+### 新范式/工具
+- **QM (YC) — Scoped Multiplayer Agent Harness（作用域即协作边界）** - https://github.com/yc-software/qm
+
+### 新范式/工具
+- **Loss-Limited Pacing Regime — 把预训练 loss 立为跨实验室的「速度限制条约」** - https://www.anthropic.com/research/measuring-capabilities-pacing-frontier
+
+### 新范式/工具
+- **OhMyGame — Playtest-Gated Game Construction（自玩即验证）** - https://github.com/WhiteTowerAI/ohmygame
+
+### 新范式/工具
+- **botmux — Adopt-not-Takeover Session Bridge（会话收养）** - https://github.com/deepcoldy/botmux
+
+### 新范式/工具
+- **Alert-Latency Blast Radius（告警延迟即资金敞口：AI 突发负载下把预算告警延迟当作一等财务控制指标）**
+
+### 新范式/工具
+- **Standing-Interest Discovery（兴趣即常驻任务：常驻 Agent 把"用户的兴趣"转成未经请求的研究任务并产出可验证成果）**
+
+### 新范式/工具
+- **Editkin — Skill-Bound Plan Contract（技能版本绑定到计划产物：动手前再校验一次漂移）** - https://github.com/Hao0321/Editkin
+
+### 新范式/工具
+- **Sellbird — Capability-Scoped Agent Key + Approval-Reserved Action Class（应用长在 Agent 里：能力受限的 Agent 密钥 + 人类独占动作类）** - https://github.com/ethanplusai/sellbird
+
+### 新范式/工具
+- **Checklist-Carrying Generation（交付物自带验收清单：技能把"预交付门禁"和产物一起生成）** - https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+
+### 新范式/工具
+- **Secrecy Half-Life Collapse（保密半衰期坍缩：LLM 让"数学秘密"不再可保守）** - https://an.dywa.ng/ecc.html
+
+### 新范式/工具
+- **Antumi — Quota-as-Fault-Domain（额度即故障域：订阅额度耗尽不再是会话终点）** - https://github.com/flyhero/antumi
+
+### 新范式/工具
+- **Orca — Surface-Portable Session（会话跨面可携 + 订阅席位 Bot 编队）** - https://github.com/stablyai/orca
+
+### 新范式/工具
+- **Weavon — Parity-Budget Port（兼容率预算移植）** - https://github.com/weavon/weavon
+
+### 新范式/工具
+- **Ash (Multiverse Computing) — Freed-Capacity Rebudgeting（压缩即数据预算）** - https://huggingface.co/blog/MultiverseComputingCAI/ash-a-compact-robot-model
 
 ### 港股分析
 - **2026-12-04 港股Alpha收尾终裁 v4 — 左侧候选三件套显式清单（全部待验证·0仓位）+ 目标达成度如实说明**
