@@ -379,6 +379,16 @@ agent.registerTool(new BashTool());
 LoopResult result = agent.run("Read file src/Main.java").join();
 ```
 
+### 失败熔断
+
+对外部慢/不稳定数据源（分页抓取、第三方 API），建议在工具内按 session 统计连续失败：
+
+- 连续失败达到阈值后直接快速失败，不再发起网络请求；
+- 错误信息明确“停止重试、改用降级源、报告标注未验证”；
+- 成功一次重置计数；同一 run 内熔断后不自动恢复。
+
+熔断必须由确定性代码执行，不能只依赖提示词约束模型。
+
 ### 执行流程
 
 ```
