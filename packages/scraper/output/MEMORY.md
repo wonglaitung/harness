@@ -240,7 +240,30 @@
 
 ## 2026-12-05 提取
 
+## 2026-12-06 提取
+
 ## 注意事项
+
+### 新范式/工具
+- **Human-Recourse Mandate（人工兜底义务）** - https://news.ycombinator.com/item?id=50771319
+
+### 新范式/工具
+- **autoresearch — program.md as the Research Org (人类编辑协议，Agent 编辑代码)** - https://github.com/karpathy/autoresearch
+
+### 新范式/工具
+- **Freehand — Harness Minimalism (Bitter Lesson Comes to Agent Harnesses)** - https://microsoft.github.io/FreeHand/
+
+### 新范式/工具
+- **Recipe-Card Skill Substrate（镜头配方卡作为视频 Agent 的可数、可预览、可评审技能基底）** - https://github.com/trending/typescript?since=daily
+
+### 新范式/工具
+- **Learnings-as-Committed-Context（决策作为可提交上下文对象 + 变更前决策冲突检查）** - https://github.com/trending/typescript?since=daily
+
+### 新范式/工具
+- **Organic-Signal Insolvency（有机信号破产）— 注意力可采购 $200k**
+
+### 新范式/工具
+- **AI 发现密码学弱点 — Post-AI Cryptography Regime**
 
 ### 新范式/工具
 - **Stream-Based Experience Runtime — 从「回合制对话」到「连续流式世界模型」的 Agent 架构分界** - https://openai.com/business/customer-stories/netomi-2026
