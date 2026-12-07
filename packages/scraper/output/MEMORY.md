@@ -242,7 +242,54 @@
 
 ## 2026-12-06 提取
 
+## 2026-12-07 提取
+
 ## 注意事项
+
+### 港股分析
+- **Alpha3-MINIMAX成交额40.55亿港元-首次取得A级量能证据但属末端接力**
+
+### 港股分析
+- **Alpha2-南向持股19.49%击穿19.50%撤离阈值-存量未撤但增量离场**
+
+### 港股分析
+- **Alpha#1 美债10Y 5.08%→5.02% 但利差87→80bp趋平 — 「降息预期」误读纠正：这是衰退分支不是宽松交易**
+
+### 港股分析
+- **2026-12-07 港股Alpha全日终裁 — 宏观否决层降级一字（10Y 5.02%/利差80bp趋平）+ 南向19.49%击穿撤离阈值 + 合格左侧机会=0（不凑数说明）**
+
+### 新范式/工具
+- **Draft-Standard-at-Root-of-Trust — 后量子迁移时钟抵达 MCU 引导器** - https://news.ycombinator.com/show (Show HN, 91 points)
+
+### 新范式/工具
+- **Local-Sufficiency Threshold（本地够用阈值：24GB / 200K / 视觉 三元规格 + 订阅断供对冲）**
+
+### 新范式/工具
+- **AI-Discovered Cryptanalysis → Coordinated Migration Clock（AI 发现数学弱点 → 政府协调披露 + 迁移倒计时）**
+
+### 新范式/工具
+- **ecDLP.live — Live ECDLP Hardness Ladder（公开可复算的椭圆曲线难度阶梯 / 密码学强度即排行榜）** - https://ecdlp.live/
+
+### 新范式/工具
+- **OpenClaw — 常驻同居式 Agent Harness（Agent Co-Residency）** - https://openclaw.ai/
+
+### 新范式/工具
+- **OmniRoute — Audited Quota Ledger（双口径额度账本）+ Stacked Token Compression**
+
+### 新范式/工具
+- **oMLX — Cross-Device Prefill Relay + Tiered KV Durable Cache（消费级设备上的「前置计算异地化」）**
+
+### 新范式/工具
+- **LLM UI Smells — The Motivated Move + Slop Root-Cause Taxonomy** - https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb
+
+### 新范式/工具
+- **Event-Log-as-Memory — 把压缩推迟到查询时刻（Compression-Deferred Epistemic Memory）** - https://hatchery.build/blog/the-bitter-lesson-for-agent-memory
+
+### 新范式/工具
+- **HyMath — Contamination-Proof Open-Problem Eval + Honest-Abstention Axis + Full CoT Disclosure** - https://hy.tencent.ai/research/hymath?langVersion=en
+
+### 新范式/工具
+- **icm-architect — Folder-Structure-as-Agent-Architecture (ICM)**
 
 ### 新范式/工具
 - **Human-Recourse Mandate（人工兜底义务）** - https://news.ycombinator.com/item?id=50771319
