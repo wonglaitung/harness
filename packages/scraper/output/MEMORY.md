@@ -244,7 +244,60 @@
 
 ## 2026-12-07 提取
 
+## 2026-12-08 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-08 港股Alpha全日终裁 — 宏观衰退分支第2日、南向「增量离场」部分被证伪、回购左侧首个明确证伪案例、合格左侧=0（未达3个·附不凑数说明）**
+
+### 港股分析
+- **Alpha4-酷芯00977首日+99.39-4515倍超购-打新情绪极端值反面信号与港交所制度红利佐证**
+
+### 港股分析
+- **Alpha3-智谱日内-5到+12.81-V型反转-成交73.8亿-AI末端接力第4次同构形态**
+
+### 港股分析
+- **Alpha2-博雷顿三次回购1963万后单日暴跌50.76%——回购左侧信号首个明确证伪案例**
+
+### 港股分析
+- **Alpha1-南向单日净买70亿但持股19.48续降-12-07「增量离场」判断部分被证伪**
+
+### 新范式/工具
+- **Galacticness-as-Signature（银河级性：把「常数项大得无实际意义」立为 AI 数学产出的识别特征与评估维度）** - https://vitalik.eth.limo/general/2026/12/07/what_ai_math_is_like_a_look_into_the_sub-n-log-n_multiplication_algorithm.html
+
+### 新范式/工具
+- **Blueprint-as-AI-Work-Order（蓝图即派工单）— AI 证伪猜想后，人类用「未形式化的 Lean 蓝图仓库」把全世界的 Agent 招募成形式化工人** - https://kim-em.github.io/blog/2026-12-5-the-smooth-4d-poincare-conjecture-is-apparently-false/
+
+### 新范式/工具
+- **Proof-as-Compiler-IR — 内核可达性即「活代码」（17.37M 行 Lean 证明被 DCE 掉 46.6%）**
+
+### 新范式/工具
+- **OpenAI Math 仓库 — Manuscript-Catalogue-as-Research-Data（论文目录即研究数据集）+ Withdrawable Artifact（可撤回制品）**
+
+### 新范式/工具
+- **Consent Non-Attestability（同意不可归因）+ Agent-First CLI Contract** - https://github.com/xbox/cli/blob/main/docs/cli-for-agents.md
+
+### 新范式/工具
+- **Non-Automatable Trust Cutover（不可自动化的信任根切换 / Dual-Pin Cutover 双钉切换）** - https://huggingface.co/blog/ssh-post-quantum
+
+### 新范式/工具
+- **Collective Moderation Primitives（集体审核原语 / 联邦式审核）+ Unnecessary Intermediation（非必要中介化）** - https://blog.yossarian.net/2026/12/07/github-needs-collective-moderation-primitives
+
+### 新范式/工具
+- **Trust-as-Last-Moat（信任作为最后一层护城河）+ Clean-Room Clone Collapse（净室克隆坍塌）** - https://matduggan.com/so-all-software-is-free-as-in-money-now/
+
+### 新范式/工具
+- **Monitorability Gate — 可监控性即越阈前置条件** - https://openai.com/index/people-must-remain-in-control-of-the-future
+
+### 新范式/工具
+- **gvx — Audited-Diff Upstream Tracking（免 VM 用户态沙箱）** - https://github.com/gfire-sigs/gvx
+
+### 新范式/工具
+- **Agent-Steered API Choice (野外 vibecoding)** - https://fig.blue/posts/they-are-vibecoding-in-the-field/
+
+### 新范式/工具
+- **Bento — Answer-as-Runnable-Lesson（答案即可运行课）** - https://takeitapart.app/
 
 ### 港股分析
 - **Alpha3-MINIMAX成交额40.55亿港元-首次取得A级量能证据但属末端接力**
