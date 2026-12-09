@@ -246,7 +246,21 @@
 
 ## 2026-12-08 提取
 
+## 2026-12-09 提取
+
 ## 注意事项
+
+### 新范式/工具
+- **Vega (Niantic Spatial) — Neural Map as Shared Spatial Memory（神经地图即共享空间记忆：把"某地"本身变成可复用的模型工件）** - https://www.nianticspatial.com/blog/vega
+
+### 新范式/工具
+- **Copilot Fusion — Turn-Level Plan Routing（回合级「方案」路由：路由的不是模型，是工作流形态）** - https://blog.github.com/ai-and-ml/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/
+
+### 新范式/工具
+- **Jeveration — Generation-as-One-Decision（生成即单次决策）** - https://carol-lyh.github.io/Jeveration/
+
+### 新范式/工具
+- **Anneal (Google) — Receipt-of-Proof：把「验证收据」立为交付产物，并把编译期承诺延伸到 unsafe Rust**
 
 ### 港股分析
 - **2026-12-08 港股Alpha全日终裁 — 宏观衰退分支第2日、南向「增量离场」部分被证伪、回购左侧首个明确证伪案例、合格左侧=0（未达3个·附不凑数说明）**
