@@ -248,7 +248,57 @@
 
 ## 2026-12-09 提取
 
+## 2026-12-10 提取
+
 ## 注意事项
+
+### 港股分析
+- **Alpha9-港股可选消费跨六子行业同日共振-海底捞李宁古茗携程-与Alpha6防御归因的内部矛盾**
+
+### 港股分析
+- **Alpha8-航运双杀-海丰国际-5.42-中远海能-4.48-利差趋平70bp下增长担忧的分子端实证**
+
+### 港股分析
+- **Alpha7-医药链同日内部裂变-药明康德-3.09-20.8亿-VS-科伦博泰康诺亚百奥赛图齐涨-CXO与创新药分道**
+
+### 港股分析
+- **2026-12-10 港股Alpha全日终裁 — 美联储加息25bp否决层回退最高级别、南向19.47%三口径全负、合格左侧=0（未达3个·附不凑数说明）**
+
+### 港股分析
+- **alpha6-港股食品饮料与AI医疗防御轮动-加息日资金避险切换-板块beta广度信号**
+
+### 港股分析
+- **alpha5-博雷顿-12.37再跌-公告否认重大不利变化-回购证伪案例第2日恶化-回避信号强化**
+
+### 港股分析
+- **Alpha4-港股汽车板块逆市走强-比亚迪小鹏吉利齐涨-加息日逆势的beta广度信号**
+
+### 港股分析
+- **Alpha3-博通上调2027AI指引1250亿美元-港股AI链首个带明确外部因的信号-但属右侧共振非左侧**
+
+### 港股分析
+- **Alpha2-南向持股19.47加273只结构性收缩三连降-资金面正式判定增量离场**
+
+### 港股分析
+- **Alpha1-美联储加息25bp-宏观否决层回退最高级别-12-07降级一字判断被官方证伪**
+
+### 新范式/工具
+- **OpenAI 推理资源账本 — Query-as-Resource-Accounting-Unit（查询即资源核算单元）+ Dual-Scope Water（双口径水账）** - https://openai.com/index/how-much-water-and-electricity-does-ai-use/
+
+### 新范式/工具
+- **CUGA Events + Channels — Signal-Initiated Agent（Agent 从信号启动而非从提示启动）+ Answer-in-Originating-Thread** - https://huggingface.co/blog/ibm-research/cuga-agents-that-wake-up
+
+### 新范式/工具
+- **Monid — Tool-Endpoint-Selected-at-Call-Time（工具端点在调用时竞价选择）+ Settle-on-Raw-Envelope** - https://github.com/trending/typescript?since=daily
+
+### 新范式/工具
+- **recall-eval — Recall-per-Byte（检索率与回复体积成对度量）** - https://huggingface.co/blog/recall-eval
+
+### 新范式/工具
+- **Universal Brain Model (Meta) — One Encoder, Five Brain Devices + NeuralBench Unified Modality Benchmark** - https://github.com/facebookresearch/universal-brain
+
+### 新范式/工具
+- **Theta (Weight Space Labs) — Weights-as-a-Data-Modality + Foundation Model of Neural Networks** - https://weightspacelabs.ai/theta/
 
 ### 新范式/工具
 - **Vega (Niantic Spatial) — Neural Map as Shared Spatial Memory（神经地图即共享空间记忆：把"某地"本身变成可复用的模型工件）** - https://www.nianticspatial.com/blog/vega
