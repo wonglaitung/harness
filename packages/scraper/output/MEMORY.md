@@ -250,7 +250,21 @@
 
 ## 2026-12-10 提取
 
+## 2026-12-11 提取
+
 ## 注意事项
+
+### 新范式/工具
+- **Moss Inference — Retrieval-Co-Located Inference（检索与推理同机部署）** - https://github.com/trending/python?since=daily
+
+### 新范式/工具
+- **gstack — Evidence-Carrying PR + Self-Pruning Skill Stack（自带证据的 PR + 自删技能栈）** - https://github.com/trending/typescript?since=daily
+
+### 新范式/工具
+- **MiniMax Code — 不劣化门禁下的全系统效率** - https://github.com/trending/typescript?since=daily (413 stars today, 2026-12-11)
+
+### 新范式/工具
+- **Qwen-SVG — 代码即跨模态共享表征** - https://news.ycombinator.com/ (HN 726 points, 2026-12-10)
 
 ### 港股分析
 - **Alpha9-港股可选消费跨六子行业同日共振-海底捞李宁古茗携程-与Alpha6防御归因的内部矛盾**
