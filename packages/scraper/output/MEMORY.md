@@ -252,7 +252,57 @@
 
 ## 2026-12-11 提取
 
+## 2026-12-12 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-12 港股Alpha全日终裁v2 — 恒生科技100调整名单与GEM咨询原文到手，直接改写前次两个判断；合格左侧=0（附不凑数说明）**
+
+### 港股分析
+- **Alpha9-GEM并入主板咨询文件-制度性政策松绑-但缺生效日属待验证**
+
+### 港股分析
+- **Alpha8-恒生科技100半年度调整6入7出-曦智科技+10.09%实证被动买入-但生效窗口已关闭**
+
+### 港股分析
+- **2026-12-12 港股Alpha全日终裁 — 宏观双约束（10Y 4.88%/利差64bp连续第5次趋平）+ 南向19.47%结构性收缩第4日 + 合格左侧候选3个（全部待验证·0仓位）**
+
+### 港股分析
+- **Alpha#7 联想集团 -8.17% 至 16.87 港元 — 指数调仓窗口下的"剔除猜想"，但名单未取得，属待验证**
+
+### 港股分析
+- **Alpha#6 MINIMAX-W +22.10% 成交 114.47 亿 — AI 概念末端接力第 5 次同构形态，量能创捕获史新高**
+
+### 港股分析
+- **Alpha5-汽车出口前11月首破千万辆-12-10无因判断被补上因-连续第2日上涨-但已入追高区**
+
+### 港股分析
+- **Alpha4-港交所GEM并入主板咨询文件-制度性政策松绑-主板扩容与RTM新机制-待验证缺A级原文与生效日**
+
+### 港股分析
+- **Alpha3-回购潮100家4.50亿-从3.64亿回升23.6%-珞石机器人海致首次回购-但创科实业回购2597万当日仍-6.49%**
+
+### 港股分析
+- **Alpha2-南向19.47-273只连续第4日下移-结构性收缩正式确认增量离场**
+
+### 港股分析
+- **Alpha1-宏观否决层-10Y4.88-2Y4.24-利差64bp连续第5次趋平-加息与衰退双约束**
+
+### 新范式/工具
+- **GenOffice — Selective Context Withholding（选择性上下文扣留：隐藏的原文留在文件里，模型只看见具名占位符）** - https://github.com/trending/typescript?since=daily
+
+### 新范式/工具
+- **Equal-Budget Ladder — Margin over pass@n（等预算阶梯：以"对 pass@n 的余量"作为多 Agent 通信的唯一判据）** - https://huggingface.co/blog/training-swarms-part-2
+
+### 新范式/工具
+- **OpenFace — Canonical Torrent Attestation（规范种子即归档凭证 / 零磁盘流式哈希存证）** - https://openface.co/
+
+### 新范式/工具
+- **Search Smuggling（搜索走私）— Check-the-Query-Not-the-Citation** - https://www.danshapiro.com/blog/2026/12/search-smuggling/
+
+### 新范式/工具
+- **Portable Markdown (PMD) — Layout-Recorded Document Format（布局可记录、可逐字节复算的文档格式）** - https://portablemarkdown.com/
 
 ### 新范式/工具
 - **Moss Inference — Retrieval-Co-Located Inference（检索与推理同机部署）** - https://github.com/trending/python?since=daily
