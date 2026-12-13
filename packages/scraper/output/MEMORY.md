@@ -254,7 +254,30 @@
 
 ## 2026-12-12 提取
 
+## 2026-12-13 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-12-港股Alpha全日终裁v3-宏观衰退分支第5次趋平-芯片涨价利好不涨-GEM港股通资格明确排除-合格左侧0**
+
+### 港股分析
+- **Alpha10-芯片元器件新一轮涨价-港股半导体PCB链5标的4跌1涨-分子端利好与价格端背离**
+
+### 新范式/工具
+- **hf-s3ream — Machine-Free Cloud-to-Cloud Bulk Transfer（无中间机的云到云搬迁：把"复制机"这个角色本身删掉）** - https://huggingface.co/blog/hf-s3ream
+
+### 新范式/工具
+- **Cloudroom Teleport — Harness-Agnostic Session Migration（会话即可迁移对象：把"Agent 跑在哪台机器上"从身份变成位置）** - https://github.com/trending/typescript?since=daily
+
+### 新范式/工具
+- **Every Eval Ever (EEE) schema + Evaluation Cards — Eval-Run Provenance as the Reported Unit（评测溯源单元：被报告的不是"分数"，而是"一次可复算的评测运行"）** - https://huggingface.co/blog/evaleval-eu-ai-office
+
+### 新范式/工具
+- **CK-EQ — Tone-Only Emotion Decomposition（情绪通道分解：把"听懂情绪"拆成"字面"与"语调"两条不可互相外推的轴）** - https://news.ycombinator.com/item?id=50840628
+
+### 新范式/工具
+- **TokenEconomizer — Experience-Driven Black-Box Cost Control for Coding Agents（经验驱动的黑盒成本控制：成本成为跨会话可积累的仓库级资产）** - https://github.com/trending/python?since=daily
 
 ### 港股分析
 - **2026-12-12 港股Alpha全日终裁v2 — 恒生科技100调整名单与GEM咨询原文到手，直接改写前次两个判断；合格左侧=0（附不凑数说明）**
