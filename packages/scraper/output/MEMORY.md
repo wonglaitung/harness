@@ -256,7 +256,69 @@
 
 ## 2026-12-13 提取
 
+## 2026-12-14 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-14-港股Alpha全日终裁-合格左侧0个未达3个目标-附不凑数说明-5个待验证候选全清单**
+
+### 港股分析
+- **Alpha6-物理AI与AI应用链同日爆发-图达通14-61-云知声14-59-心动17-18-外部因仅GPT-6-3-Astra-普遍已入追高区**
+
+### 港股分析
+- **Alpha5-曦智科技01879生效首日-18-91-直接验证12-12利好出尽不追涨判断-指数调整事件型模板二次实证**
+
+### 港股分析
+- **Alpha4-内房股集体走强-房企发债融资新规-第4次政策循环-但缺A级原文与生效日-待验证0仓位**
+
+### 港股分析
+- **Alpha3-汽车链8只共振-长城14-56-带41-74亿海外税收补贴这一可量化因-但一次性收益加追高区-不计合格左侧**
+
+### 港股分析
+- **Alpha2-南向持股19.48-274只首次双回升-结构性收缩暂停但仅存量高位-不升级为右侧**
+
+### 港股分析
+- **Alpha1-宏观否决层-12-14读数与12-12全等-10Y4.88-2Y4.24-利差64bp-衰减归零-双约束维持-仓位上限20**
+
+### 新范式/工具
+- **World Monitor — Live Index as Interface（实时复合指数即界面：把「国家风险」做成可复算的开放数据产品与 MCP 端点）** - https://github.com/trending/typescript?since=daily
+
+### 新范式/工具
+- **CodexHost — Cross-Machine Harness Mesh（跨机器 Harness 网格：把「Agent 跑在哪台机器」变成可寻址的路由维度）** - https://github.com/trending/typescript?since=weekly
+
+### 新范式/工具
+- **Prose-Rule Non-Compliance（书面规则不可执行性 / 用退出码替代自然语言约束）** - https://ajaychavda.com/blog/turn-off-superpowers-frontier-models
+
+### 新范式/工具
+- **Exploit-Bearing Report（无利用则无报告 / 证明携带型漏洞报告）** - https://github.com/KeygraphHQ/shannon
+
+### 新范式/工具
+- **Tool-Abstention as Capability Evidence（弃用专业软件即能力证据 / Agent 自撰方法链）** - https://openai.com/index/reconstructing-molecular-structures-with-ai
+
+### 新范式/工具
+- **Data-Mix-as-Reproducible-Artifact（数据配方即制品 + 数据集-模型双向溯源）** - https://huggingface.co/blog/nvidia/open-data-behind-nemotron-models
+
+### 新范式/工具
+- **Acoustic Endpointing / Turn-Taking-as-Acoustic-Decision（声学收尾判定）** - https://huggingface.co/blog/color-speech
+
+### 新范式/工具
+- **Corpus-Equivalent Output Rate（语料当量产出率 / WEOR）** - https://www.sid.ai/research/llm-output-vs-human-text
+
+### 新范式/工具
+- **Negative Design Spec / Slop Denylist-as-Skill** - https://no-slop-ui.dev/
+
+### 新范式/工具
+- **无人值守玩测即验收 + 语音即操控通道 — $100 与一个旧 Echo Dot，从零造出 144 km² 开放世界**
+
+### 新范式/工具
+- **Revocation-Impossible Disclosure — Agent 把公开固件挖成凭证语料库，303 型号共享密钥致「技术上可吊销、制度上不可吊销」** - https://mlq.ai/news/ai-agent-cracks-hdcp-2x-hdmi-encryption-using-private-keys-from-303-monitor-models/
+
+### 新范式/工具
+- **Instruction Debt / Negative-Transfer Skills — 技能包随模型变强而由正转负** - https://www.randalolson.com/2026/12/12/superpowers-plugin-coding-agent/
+
+### 新范式/工具
+- **Pirate Face — Repo-ID-Derived DHT Pointer（模型可用性从平台恩准变为协议承诺）** - https://github.com/pirateface/pirateface_cli/blob/main/docs/PACKING_SPEC.md
 
 ### 港股分析
 - **2026-12-12-港股Alpha全日终裁v3-宏观衰退分支第5次趋平-芯片涨价利好不涨-GEM港股通资格明确排除-合格左侧0**
