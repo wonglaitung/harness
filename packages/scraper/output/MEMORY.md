@@ -258,7 +258,38 @@
 
 ## 2026-12-14 提取
 
+## 2026-12-15 提取
+
+## 2026-12-16 提取
+
 ## 注意事项
+
+### 港股分析
+- **Alpha4-137只港股创52周新低-从184到105回落到137-地产医疗软件居首-广度恶化未收敛**
+
+### 港股分析
+- **Alpha3-博雷顿-18-67-至4-51-创低率16-82-回购证伪案例第4次恶化-累计自12-08腰斩后再跌超三成-回避信号强化**
+
+### 港股分析
+- **Alpha2-MINIMAX-11-95-至193-成交7899亿-12-12「末段加速」判断2个交易日内被价格验证-累计回吐15-20-智谱同构-5-08**
+
+### 港股分析
+- **Alpha1-宏观否决层-12-15-10Y4.86-2Y4.28-利差58bp-短端上行长端下行属熊平非牛陡-仓位上限20维持**
+
+### 新范式/工具
+- **Peach — Framework-Layer Simulation instead of OS Emulation（框架层模拟取代操作系统仿真）** - https://peachsim.com/why
+
+### 新范式/工具
+- **Grad — Trace-to-Specialist-Model（生产轨迹直接训练专用小模型）** - https://github.com/Gradiated/grad
+
+### 新范式/工具
+- **Principles of Loop Engineering — 代码库即 Harness + 循环的九条纪律** - https://jonathannen.com/principles-of-loop-engineering/
+
+### 新范式/工具
+- **keytremor — Motion-Sensor-as-Keyboard（振动即键盘：无权限、无麦克风、无 keylogger 的按键侧信道）**
+
+### 新范式/工具
+- **Skydive — Stream-Native Computer Use（流式计算机使用：把「截图-请求」轮询换成持续视频流）**
 
 ### 港股分析
 - **2026-12-14-港股Alpha全日终裁-合格左侧0个未达3个目标-附不凑数说明-5个待验证候选全清单**
