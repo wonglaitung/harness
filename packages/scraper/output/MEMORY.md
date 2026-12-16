@@ -265,6 +265,30 @@
 ## 注意事项
 
 ### 港股分析
+- **2026-12-16 港股Alpha全日终裁 — 164只创52周新低且地产包揽创低率前三（广度第5次记录·方向反转）、医药链CXO与创新药首次同日上涨、合格左侧=0（未达3个·附不凑数说明）**
+
+### 港股分析
+- **Alpha6-医药链CXO与创新药同日首涨-修正12-10内部裂变判断-但缺A级因与个股数值属待验证**
+
+### 港股分析
+- **Alpha5-164只港股创52周新低-地产股包揽创低率前三-宝龙33-73-花样年26-32-中国三迪21-88-广度第5次记录且方向反转**
+
+### 新范式/工具
+- **Dynamic Weird Machine Programming — Exploit-without-a-Final-Version（无「最终版」的漏洞利用）** - https://openai.com/index/dynamic-weird-machine-programming
+
+### 新范式/工具
+- **Diffusers.js — Unconverted-Checkpoint-in-Browser（浏览器直跑作者原格式权重，取消转换步骤）** - https://huggingface.co/blog/diffusersjs
+
+### 新范式/工具
+- **Kumo-Labs TLP — Table-as-a-Modality（表格即模态 + 行数无关的固定 token 投影）** - https://huggingface.co/blog/nvidia/nvidia-kumo-labs-tabular-language-prediction-model
+
+### 新范式/工具
+- **Dedalus Machines — Disk-as-the-Computer（算力层与存储层解耦的可休眠 VM）** - https://news.ycombinator.com/item?id=50905886
+
+### 新范式/工具
+- **AMDA — Zero-ROCm ABI-Shim Runtime（用 10 MB 纯 Rust 把 CUDA 二进制直接跑在 AMD GPU 上）** - https://github.com/cleett/amda
+
+### 港股分析
 - **Alpha4-137只港股创52周新低-从184到105回落到137-地产医疗软件居首-广度恶化未收敛**
 
 ### 港股分析
