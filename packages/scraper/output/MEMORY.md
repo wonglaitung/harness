@@ -262,7 +262,30 @@
 
 ## 2026-12-16 提取
 
+## 2026-12-17 提取
+
 ## 注意事项
+
+### 新范式/工具
+- **Problem Finding vs Problem Solving — The Bitterest Lesson（最苦涩的一课：AI 被优化在「不含答案」的子空间里）** - https://www.fast.ai/posts/2026-12-09-problem-finding/
+
+### 新范式/工具
+- **AiSOC — Replayable Decision Ledger（可回放决策账本：Agent 每一步都可重算取证）** - https://github.com/beenuar/AiSOC
+
+### 新范式/工具
+- **Gemini Titanium + Fairwind Beacon — Capability-Proportional Access Tier（能力匹配的分级准入）+ Trusted-Disclosure Zero-Day Yield** - https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/
+
+### 新范式/工具
+- **Full-Duplex Audio-Visual Conversation — 共享话语权 + LiveAV-Bench** - https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1/
+
+### 新范式/工具
+- **Opensky — Local-First Perception Escalation Ladder + Subscription-as-Credential** - https://github.com/saadkamal/opensky
+
+### 新范式/工具
+- **Insurer-Selection Underwriting + Binary-Loss Insurance（保险即治理机制）**
+
+### 新范式/工具
+- **Judgement Bubble（判断气泡）**
 
 ### 港股分析
 - **2026-12-16 港股Alpha全日终裁 — 164只创52周新低且地产包揽创低率前三（广度第5次记录·方向反转）、医药链CXO与创新药首次同日上涨、合格左侧=0（未达3个·附不凑数说明）**
