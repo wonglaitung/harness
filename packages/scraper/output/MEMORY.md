@@ -264,7 +264,51 @@
 
 ## 2026-12-17 提取
 
+## 2026-12-18 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-18 港股 Alpha 全日终裁 v3（终版）— 整合 Alpha8 晶存首日 +28.35%（打新情绪首次降温）| 9 候选全裁决 | 合格左侧 0**
+
+### 港股分析
+- **Alpha8 晶存科技首日开盘+28.35%（279.80港元）— 与12-08酷芯+99.39%对照：打新情绪首个「降温读数」— 待验证缺A级招股/配售原文**
+
+### 港股分析
+- **2026-12-18 港股Alpha全日终裁 v2 — 整合Alpha7阿里MaaS ARR 300亿（当日唯一双可量化因）+ 8候选全裁决 + 合格左侧0**
+
+### 港股分析
+- **Alpha7-阿里巴巴MaaS-ARR破300亿提前3个月达标-HappyWan视频模型日收入一周+250%-本港AI应用链首个双可量化因**
+
+### 港股分析
+- **Alpha4-23只港股创52周新高首次记录-业聚医疗51-38-科拓股份20-87连续创新高-AI应用末端接力第6次同构**
+
+### 港股分析
+- **Alpha3-上海市人工智能+消费行动方案2026-2028-港股AI链8股共振-AI政策松绑待验证缺A级原文与生效日**
+
+### 港股分析
+- **Alpha2-89只港股创52周新低首次跌破120阈值-164到89降45-7-地产医疗软件仍居首-广度见底条件仅达成1/4**
+
+### 港股分析
+- **Alpha1-宏观否决层-12-18-10Y4.97反弹13bp至4.97-2Y4.28-利差69bp走阔属熊陡非牛陡-仓位上限20**
+
+### 港股分析
+- **2026-12-18 港股Alpha全日终裁 — 宏观熊陡反弹13bp（10Y 4.97%）、89只创52周新低首次跌破120阈值（164→89·−45.7%）、23只创52周新高首次记录、合格左侧=0（附不凑数说明）**
+
+### 新范式/工具
+- **Mistral 5 (NemoChonks) — Held-Out Monorepo-PR Eval + Growth-Gated Open-Weight License** - https://mistral.ai/news/mistral-5/
+
+### 新范式/工具
+- **Grad — Trace-to-Specialist-Model（生产轨迹直接训练专用小模型）** - https://news.ycombinator.com/item?id=50906026
+
+### 新范式/工具
+- **AMDA — Zero-ROCm ABI-Shim Runtime（用 7-14 MB 纯 Rust 把未修改的 CUDA 二进制直接跑在 AMD GPU 上）** - https://news.ycombinator.com/item?id=50906217
+
+### 新范式/工具
+- **Magnolia — 证书链即默克尔证明（Merkle Tree Certificates CA）** - https://blog.magnolia-ca.eu/hello/
+
+### 新范式/工具
+- **Claude Conjectures — 猜想即目录制品（Conjecture-as-Catalog-Artifact）** - https://www.anthropic.com/conjectures
 
 ### 新范式/工具
 - **Problem Finding vs Problem Solving — The Bitterest Lesson（最苦涩的一课：AI 被优化在「不含答案」的子空间里）** - https://www.fast.ai/posts/2026-12-09-problem-finding/
