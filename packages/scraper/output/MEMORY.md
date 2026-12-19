@@ -266,7 +266,66 @@
 
 ## 2026-12-18 提取
 
+## 2026-12-19 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-19 港股Alpha全日终裁 — 宏观双端同步上行第8次非牛陡、恒科盘中回吐0.90pct、IPO制度红利第4记录、合格左侧=0（附不凑数说明）**
+
+### 港股分析
+- **Alpha6 翼华科技港股IPO获证监会备案-发行不超534-3万股-IPO供给扩容第2条同构-待验证缺港交所原文**
+
+### 港股分析
+- **Alpha5 港股汽车板块走强 + 汽车ETF标的指数 +1.98% 估值处低位 — 板块beta广度信号（不据此选个股）**
+
+### 港股分析
+- **Alpha4 物理AI概念延续强势-图达通+18%禾赛+9%速腾+3%-末端接力第7次同构-追高危险区反面信号**
+
+### 港股分析
+- **Alpha3 港股IPO 93家内地企业募资2467亿占64% — 制度红利延续（第4次记录）但缺A级原文明细**
+
+### 港股分析
+- **Alpha2-恒指反弹083但恒科仅002-成长风格盘中回吐090pct-广度收敛第2日未获续验-合格左侧0**
+
+### 港股分析
+- **Alpha1-宏观否决层-12-19-10Y4-98-2Y4-29-利差69bp双端同步上行-第8次非牛陡-10Y距5-00仅2bp-仓位上限20**
+
+### 新范式/工具
+- **TabRetake — Story-as-Replayable-Demo-Artifact（把一次走查存成 story.json，UI 改版后重跑即可** - https://github.com/gnawbit/tabretake
+
+### 新范式/工具
+- **Whiteboard (YC W26) — Evidence-Anchored PR Walkthrough（图表必须锚定到代码、每条主张必须链接到来源）** - https://whiteboard.build/
+
+### 新范式/工具
+- **Trace-Reading Benchmark Audit（基准审计必须读轨迹：hype 数字不可信的 12 类具体失效）** - https://hamel.dev/blog/posts/benchmarks/
+
+### 新范式/工具
+- **Undertone — Near-Ultrasonic Offline Mesh + Audible-Band Jamming-Cost Inversion** - https://sparkyniner.github.io/undertone/
+
+### 新范式/工具
+- **Decision-Level Oversight Taxonomy（L1–L5 研究设计决策分级 + 理解度审计）** - https://openai.com/index/human-oversight-of-ai-research
+
+### 新范式/工具
+- **Kernel Authoring for Silicon Outside the Training Distribution** - https://openai.com/index/faster-inference-with-etched
+
+### 新范式/工具
+- **SmolSwarm — Collaboration-Trained Swarms via Self-Distillation** - https://huggingface.co/blog/smolswarm
+
+### 新范式/工具
+- **OpenAI Intelligent UI — 响应格式即 UI 编译器目标** - https://openai.com/index/how-we-built-intelligent-ui
+
+### 新范式/工具
+- **SmolSwarm — Collaboration-Trained Swarms via Self-Distillation（协作轨迹自蒸馏）**
+
+### 新范式/工具
+- **Decision-Level Oversight Taxonomy（L1–L5 研究设计决策分级 + 理解度审计）**
+
+### 新范式/工具
+- **OpenAI Intelligent UI — 响应格式即 UI 编译器目标（Response-Format-as-UI-Compiler-Target）**
+
+### 新范式/工具
+- **Rattle + AnTT（Anthropic）— 端到端验证到可执行字节** - https://modulovalue.com/blog/bugs-in-a-verified-parser/
 
 ### 港股分析
 - **2026-12-18 港股 Alpha 全日终裁 v3（终版）— 整合 Alpha8 晶存首日 +28.35%（打新情绪首次降温）| 9 候选全裁决 | 合格左侧 0**
