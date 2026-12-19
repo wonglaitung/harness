@@ -29,10 +29,10 @@
 | P2 | `f934a432` | 缺口池、别名自动提案、独立审查、晋升门禁、整体版本目录原子切换与回退 |
 | LLM 接线 | `042eb1e0` | `propose` / `review` 用冻结模型调用 OpenAI 兼容端点；审查者身份由配置强制注入；兼容 Python 3.10 |
 | 闭环 | `a5fceba3`、`1dd97759` | `capture-gaps` 自动沉淀缺口、`flywheel` 一键串联、跨模型结构化一致率 `S` 自动计算 |
-| 历史报告导入 | 本轮 | `import-legacy`：先验自动合并进本体；严格样本（可执行+A级+单一代码+日期+完整价格）用真实价格重算标签，写入独立 legacy 账本 |
+| 历史报告导入 | 本轮 | `import-legacy`：先验自动合并进本体；严格样本（A级来源+单一代码+日期+完整价格，不看报告自称可执行性）用真实价格重算标签，写入独立 legacy 账本 |
 | 每日闭环 | 本轮 | `extract`（新闻→事件 JSON→gate，拒绝自动入缺口池）与 `label-pending`（T+10 价格→账本→经验统计→晋升任务草稿→自动 `flywheel --apply`），cron 两条命令即可运行 |
 
-**验证基线**：`pytest packages/scraper/tests -q` 40/40 通过；ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
+**验证基线**：`pytest packages/scraper/tests -q` 53/53 通过；ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 
 **残余风险与边界**：
 - 实时流式看板未做；已提供只读静态看板 `dashboard`，从账本/一致性/gate 日志/缺口池汇总 Markdown，重复运行输出一致，但不参与裁决。
@@ -40,6 +40,112 @@
 - `S` 仍需三个模型先产出事件 JSON 才能计算，CLI 只消费产物，不自动跑三模型。
 - 审计集切分与阈值由配置冻结；审计集退化会写 `frozen.json` 冻结晋升，但尚未用真实长周期数据验证统计功效。
 - 低频信号样本不足 30 时只标观察，不自动晋升；golden 仍由 LLM 起草，靠双锚与独立审查约束标签偏差。
+
+## 0.2 信息流与数据流
+
+### 决策信息流
+
+```mermaid
+flowchart TD
+    A[每日 CI / HKT 06:00] --> B["extract"]
+    B --> C["抓取快讯和公告<br/>fetch_financial_news / fetch_hkex"]
+    C --> D["原文快照<br/>sha256 + char_count"]
+    D --> E["LLM 提案<br/>HARNESS_LLM_MODEL"]
+    E --> F["确定性归一化<br/>signal / 金额 / 来源 / 证据定位"]
+    F --> G{"三维 gate<br/>格式 / 事实 / 逻辑"}
+    G -- 通过 --> H["结构化事件 JSON<br/>output/日期/stocks"]
+    G -- 拒绝 --> I["rejected/ + capture_gaps<br/>experience/gaps.jsonl"]
+    H --> J["label-pending<br/>T+1 开盘 / T+10 复权收盘"]
+    J --> K["标签账本<br/>experience/ledger.jsonl<br/>source=gate"]
+    K --> L["经验统计<br/>experience/stats.json"]
+    K --> M["晋升任务草稿<br/>promotions/日期/event/job.json"]
+    M --> N["flywheel --apply<br/>提案 → 独立审查 → 代码 gate"]
+    N -- 通过 --> O["版本目录 vN<br/>current 原子切换"]
+    N -- 拒绝 --> P["留缺口池 / 记录原因"]
+    I --> M
+    L --> Q["dashboard<br/>DASHBOARD.md"]
+    O --> Q
+    A -.-> R["旧 run_goal.py<br/>仍生成 Markdown 报告"]
+```
+
+### 落盘数据流：入库资产 vs 运行时产物
+
+```mermaid
+flowchart LR
+    subgraph C[入库资产与语料]
+        ONT["ontology/experience.yaml<br/>11 信号 + 别名"]
+        RULE["rules/experience_rules.yaml<br/>闸门 + 正负例"]
+        CFG["eval/gate.yaml<br/>口径 / 权重 / 双模型"]
+        MD["output/**/stocks/*.md<br/>431 份历史报告"]
+    end
+    subgraph R[运行时产物，不入库]
+        SNAP["experience/snapshots"]
+        EVT["output/日期/stocks/*.json"]
+        REJ["rejected/*.json"]
+        GAP["experience/gaps.jsonl"]
+        LED["ledger.jsonl<br/>source=gate"]
+        LLEG["legacy_ledger.jsonl<br/>source=legacy_report"]
+        STAT["stats.json<br/>signal × source"]
+        PRIORS["legacy_priors.json"]
+        JOB["promotions/**/job.json"]
+        BUNDLE["assets/ontology/vN<br/>current 指针"]
+        DASH["DASHBOARD.md"]
+    end
+    MD --> PRIORS
+    PRIORS --> ONT
+    MD --> LLEG
+    LLEG --> STAT
+    SNAP --> EVT
+    EVT --> REJ
+    REJ --> GAP
+    EVT --> LED
+    LED --> STAT
+    LED --> JOB
+    GAP --> JOB
+    JOB --> BUNDLE
+    ONT --> BUNDLE
+    RULE --> BUNDLE
+    CFG --> JOB
+    STAT --> DASH
+    BUNDLE --> DASH
+```
+
+`gate` 与 `legacy_report` 两个账本物理隔离：legacy 只进 `stats.json` 与看板，不参与晋升回归或 golden。
+
+### 一次每日循环时序（T+10 标签滞后）
+
+```mermaid
+sequenceDiagram
+    participant CI as GitHub Actions
+    participant EX as extract
+    participant PM as 提案模型 hy4-flash
+    participant G as gate
+    participant LB as label-pending
+    participant YF as yfinance
+    participant FL as flywheel
+    participant RM as 审查模型 deepseek-v4.1-flash
+    participant VER as 版本目录
+
+    CI->>EX: extract --date HKT
+    EX->>PM: 原文快照 + 抽取提示词
+    PM-->>EX: 事件 JSON 提案
+    EX->>G: 格式/事实/逻辑校验
+    G-->>EX: 通过或拒绝
+    EX->>EX: 落事件 JSON 或缺口记录
+
+    CI->>LB: label-pending（仅处理满 10 交易日的事件）
+    LB->>YF: T+1 开盘 / T+10 复权收盘 + 基准
+    YF-->>LB: 价格
+    LB->>LB: 写 ledger、刷新 stats、生成 job.json
+    LB->>FL: 自动 flywheel --apply
+    FL->>PM: 生成 YAML 补丁
+    FL->>RM: 独立审查
+    RM-->>FL: approve / reject
+    FL->>FL: 代码 gate（别名冲突 / 负例 / ΔQ 下界 / 硬门槛）
+    FL->>VER: 通过则写入 vN 并切换 current
+```
+
+实线均为自动步骤；只有 legacy 先验候选清单与人工抽查是可选人工环节。
 
 ## 1. 背景与问题
 
