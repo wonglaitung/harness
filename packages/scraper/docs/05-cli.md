@@ -216,6 +216,15 @@ harness-scraper compute-labels cases.json --config eval/gate.yaml
 
 输入为单个价格样例 JSON 或其数组；`decision_validity` 与 `forecast_hit` / `adverse_move` 分开输出，无效样本按配置保守归零计分。
 
+### ledger-apply / experience-report 命令（P1 试点）
+
+```bash
+harness-scraper ledger-apply cases.json --ledger experience/ledger.jsonl
+harness-scraper experience-report --ledger experience/ledger.jsonl --consistency 0.9
+```
+
+`ledger-apply` 以 `event_id` 幂等写入标签账本；`experience-report` 输出 `valid/abstain/invalid`、`C/E`、`|D|` 与 `A/F/R` 分子分母，最终审计集只出现在 `audit.event_ids` / `audit.metrics`，不参与指标计算。`--baseline` 与 `--consistency` 同时给出时，附带配对 bootstrap 的 `delta_ci`；跨模型一致率 `S` 目前由外部评测提供，P2 才接入自动跑模型。
+
 ## 输出说明
 
 ### 运行输出

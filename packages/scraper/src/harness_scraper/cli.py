@@ -9,6 +9,8 @@ Usage:
     harness-scraper agent "prompt"            # One-shot agent execution
     harness-scraper gate-event event.json     # Validate a structured event
     harness-scraper compute-labels cases.json # Compute frozen labels
+    harness-scraper ledger-apply cases.json   # Upsert labels into ledger
+    harness-scraper experience-report          # Report metrics (audit set excluded)
     harness-scraper config                    # Create default config
     harness-scraper config --show             # Show current config
     harness-scraper skills                    # List available skills
@@ -19,6 +21,7 @@ import asyncio
 import json
 import logging
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 from harness import GoalStatus
@@ -27,7 +30,10 @@ from harness_scraper.agent import IntelAgent
 from harness_scraper.config import create_default_config_file, load_config
 from harness_scraper.experience import emit_gate_event, validate_event
 from harness_scraper.experience.config import load_gate_config
+from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.labels import PriceCase, compute_labels
+from harness_scraper.experience.ledger import load_ledger, to_record, upsert_labels
+from harness_scraper.experience.metrics import bootstrap_delta, compute_metrics
 from harness_scraper.goal_agent import REPO_SKILL_DIR, GoalAgent
 
 SCRAPER_ROOT = Path(__file__).parents[2]
@@ -39,6 +45,7 @@ DEFAULT_ONTOLOGY = SCRAPER_ROOT / "ontology" / "experience.yaml"
 DEFAULT_RULES = SCRAPER_ROOT / "rules" / "experience_rules.yaml"
 DEFAULT_EVENT_LOG = SCRAPER_ROOT / "experience" / "events.jsonl"
 DEFAULT_GATE_CONFIG = SCRAPER_ROOT / "eval" / "gate.yaml"
+DEFAULT_LEDGER = SCRAPER_ROOT / "experience" / "ledger.jsonl"
 
 
 def setup_logging(verbose: bool = False):
@@ -196,6 +203,67 @@ def cmd_compute_labels(args):
     return 0
 
 
+def cmd_ledger_apply(args):
+    """Compute labels and upsert them into the experience ledger."""
+    data = json.loads(Path(args.cases).read_text(encoding="utf-8"))
+    raw_cases = data if isinstance(data, list) else [data]
+    cases = [PriceCase.model_validate(item) for item in raw_cases]
+    config = load_gate_config(Path(args.config))
+    labels = compute_labels(cases, config)
+    records = upsert_labels(
+        Path(args.ledger),
+        [to_record(case, label) for case, label in zip(cases, labels, strict=True)],
+    )
+    print(json.dumps({"ledger_records": len(records)}, sort_keys=True, ensure_ascii=False))
+    return 0
+
+
+def cmd_experience_report(args):
+    """Report metrics from the ledger; the final audit set is report-only."""
+    config = load_gate_config(Path(args.config))
+    records = load_ledger(Path(args.ledger))
+    candidates = None
+    if args.candidates:
+        candidates = len(json.loads(Path(args.candidates).read_text(encoding="utf-8")))
+
+    samples = [
+        EvalSample(item.event_id, item.as_of, item.signal, item.source_grade) for item in records
+    ]
+    split = split_eval_sets(samples, config)
+    audit_ids = set(split.audit_ids)
+    audit_records = [item for item in records if item.event_id in audit_ids]
+    reported = [item for item in records if item.event_id not in audit_ids]
+
+    baseline = load_ledger(Path(args.baseline)) if args.baseline else None
+    report = asdict(
+        compute_metrics(
+            reported,
+            config,
+            candidates=candidates,
+            consistency=args.consistency,
+            baseline_records=baseline,
+        )
+    )
+    report["audit"] = {
+        "event_ids": sorted(split.audit_ids),
+        "metrics": asdict(compute_metrics(audit_records, config, candidates=len(audit_records))),
+    }
+    if args.consistency is not None and baseline:
+        baseline_consistency = args.baseline_consistency
+        if baseline_consistency is None:
+            baseline_consistency = args.consistency
+        ci = bootstrap_delta(
+            reported,
+            baseline,
+            config,
+            args.consistency,
+            baseline_consistency,
+        )
+        report["delta_ci"] = asdict(ci)
+    print(json.dumps(report, sort_keys=True, ensure_ascii=False))
+    return 0
+
+
 def cmd_config(args):
     """Manage config"""
     if args.show:
@@ -285,6 +353,29 @@ def main():
         "--config", default=str(DEFAULT_GATE_CONFIG), help="Frozen gate config"
     )
     labels_parser.set_defaults(func=cmd_compute_labels)
+
+    # ledger-apply command
+    ledger_parser = subparsers.add_parser("ledger-apply", help="Upsert labels into ledger")
+    ledger_parser.add_argument("cases", help="Path to a price case JSON or list")
+    ledger_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER), help="Ledger JSONL path")
+    ledger_parser.add_argument(
+        "--config", default=str(DEFAULT_GATE_CONFIG), help="Frozen gate config"
+    )
+    ledger_parser.set_defaults(func=cmd_ledger_apply)
+
+    # experience-report command
+    report_parser = subparsers.add_parser("experience-report", help="Report experience metrics")
+    report_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER), help="Ledger JSONL path")
+    report_parser.add_argument("--candidates", default=None, help="Candidate event ID list JSON")
+    report_parser.add_argument("--baseline", default=None, help="Baseline ledger JSONL path")
+    report_parser.add_argument(
+        "--consistency", type=float, default=None, help="Cross-model S value"
+    )
+    report_parser.add_argument("--baseline-consistency", type=float, default=None)
+    report_parser.add_argument(
+        "--config", default=str(DEFAULT_GATE_CONFIG), help="Frozen gate config"
+    )
+    report_parser.set_defaults(func=cmd_experience_report)
 
     # config command
     config_parser = subparsers.add_parser("config", help="Manage configuration")

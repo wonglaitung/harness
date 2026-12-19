@@ -23,6 +23,7 @@ class PriceCase(BaseModel):
     decision_valid: bool
     adjusted: bool
     as_of: date
+    source_grade: str = "A"
     entry_price: float | None = None
     exit_price: float | None = None
     bench_entry: float | None = None
