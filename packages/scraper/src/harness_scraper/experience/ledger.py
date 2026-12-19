@@ -25,6 +25,7 @@ class LabelRecord(BaseModel):
     hit: bool
     adverse: bool
     excess: float
+    source: str = "gate"
 
 
 def to_record(case: PriceCase, result: LabelResult) -> LabelRecord:

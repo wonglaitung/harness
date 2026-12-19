@@ -16,6 +16,7 @@ from harness_scraper.experience.gaps import GapRecord, alias_gap_id, load_gaps, 
 from harness_scraper.experience.gate import validate_event
 from harness_scraper.experience.labels import LabelResult, PriceCase, compute_label, compute_labels
 from harness_scraper.experience.ledger import LabelRecord, load_ledger, upsert_labels
+from harness_scraper.experience.legacy import ImportReport, import_legacy
 from harness_scraper.experience.logging import emit_gate_event
 from harness_scraper.experience.metrics import BootstrapCI, MetricReport, compute_metrics
 from harness_scraper.experience.models import EventDocument, GateReport, SnapshotMeta
@@ -49,6 +50,7 @@ __all__ = [
     "GateConfig",
     "GateReport",
     "GapRecord",
+    "ImportReport",
     "LabelRecord",
     "LabelReport",
     "LabelResult",
@@ -71,6 +73,7 @@ __all__ = [
     "compute_metrics",
     "emit_gate_event",
     "extract_events",
+    "import_legacy",
     "label_pending",
     "load_assets",
     "load_experience_stats",

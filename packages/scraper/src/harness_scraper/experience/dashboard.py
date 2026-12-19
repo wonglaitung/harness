@@ -141,9 +141,12 @@ def render_dashboard(
     stats = load_experience_stats(stats_path) if stats_path else None
     lines += ["## 经验统计（可观测，不裁决）", ""]
     if stats:
-        for item in sorted(stats.get("signals", []), key=lambda row: row.get("signal", "")):
+        for item in sorted(
+            stats.get("signals", []),
+            key=lambda row: (row.get("signal", ""), row.get("source", "")),
+        ):
             lines.append(
-                f"- {item.get('signal')}：{item.get('status')} / "
+                f"- {item.get('signal')} [{item.get('source')}]：{item.get('status')} / "
                 f"样本 {item.get('sample_count')}（有效 {item.get('valid_count')}）/ "
                 f"A {item.get('A', 0):.4f} / F {item.get('F', 0):.4f} / "
                 f"R {item.get('R', 0):.4f} / 权重 {item.get('weight', 0):.4f}"

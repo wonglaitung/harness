@@ -13,6 +13,7 @@ from harness_scraper.experience.ledger import LabelRecord
 @dataclass(frozen=True)
 class SignalExperience:
     signal: str
+    source: str
     sample_window: list[str]
     sample_count: int
     valid_count: int
@@ -35,8 +36,10 @@ def _ratio(numerator: float, denominator: int) -> float:
 def compute_experience(records: list[LabelRecord], config: GateConfig) -> ExperienceReport:
     """按信号汇总；低于最小有效样本数只标 observation，权重为 0。"""
     result: list[SignalExperience] = []
-    for signal in sorted({item.signal for item in records}):
-        subset = [item for item in records if item.signal == signal]
+    for signal, source in sorted({(item.signal, item.source) for item in records}):
+        subset = [
+            item for item in records if item.signal == signal and item.source == source
+        ]
         directional = [item for item in subset if item.sample_class in {"valid", "invalid"}]
         valid = [item for item in directional if item.sample_class == "valid"]
         verified = len(valid) >= config.metrics.min_valid_samples
@@ -46,6 +49,7 @@ def compute_experience(records: list[LabelRecord], config: GateConfig) -> Experi
         result.append(
             SignalExperience(
                 signal=signal,
+                source=source,
                 sample_window=[
                     min(item.as_of for item in subset).isoformat(),
                     max(item.as_of for item in subset).isoformat(),

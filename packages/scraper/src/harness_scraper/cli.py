@@ -5,6 +5,7 @@ Harness Scraper CLI.
 Usage:
     harness-scraper                           # Run with ai-intelligence skill (goal-driven)
     harness-scraper --skill hk-stocks-alpha   # Run with HK stocks skill
+    harness-scraper import-legacy                 # Mine priors + rebuild legacy labels
     harness-scraper extract                       # News → structured events
     harness-scraper label-pending                 # Backfill T+10 price labels
     harness-scraper goal "extract 3 AI paradigms"  # Goal-driven execution
@@ -53,6 +54,7 @@ from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import load_gaps
 from harness_scraper.experience.labels import PriceCase, compute_labels
 from harness_scraper.experience.ledger import load_ledger, to_record, upsert_labels
+from harness_scraper.experience.legacy import ImportReport, import_legacy
 from harness_scraper.experience.metrics import bootstrap_delta, compute_metrics
 from harness_scraper.experience.prices import label_pending
 from harness_scraper.experience.promotion import PromotionJob, run_promotion
@@ -77,6 +79,8 @@ DEFAULT_GAPS = SCRAPER_ROOT / "experience" / "gaps.jsonl"
 DEFAULT_DASHBOARD = SCRAPER_ROOT / "experience" / "DASHBOARD.md"
 DEFAULT_PROMOTIONS = SCRAPER_ROOT / "experience" / "promotions"
 DEFAULT_STATS = SCRAPER_ROOT / "experience" / "stats.json"
+DEFAULT_LEGACY_LEDGER = SCRAPER_ROOT / "experience" / "legacy_ledger.jsonl"
+DEFAULT_PRIORS = SCRAPER_ROOT / "experience" / "legacy_priors.json"
 
 
 def _resolved_assets(args) -> tuple[str, str, str]:
@@ -403,11 +407,33 @@ def cmd_extract(args):
     return 0
 
 
+def cmd_import_legacy(args):
+    """Mine priors from historical reports and rebuild labels from real prices."""
+    ontology, rules, config_path = _resolved_assets(args)
+    today = date.fromisoformat(args.today) if args.today else date.today()
+    report: ImportReport = import_legacy(
+        reports_dir=Path(args.reports_dir),
+        config_path=Path(config_path),
+        ontology_path=Path(ontology),
+        rules_path=Path(rules),
+        ledger_path=Path(args.legacy_ledger),
+        priors_path=Path(args.priors),
+        today=today,
+        merge=not args.no_merge,
+    )
+    config = load_gate_config(Path(config_path))
+    records = load_ledger(Path(args.ledger)) + load_ledger(Path(args.legacy_ledger))
+    write_experience_stats(Path(args.stats), compute_experience(records, config))
+    print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
+    return 0
+
+
 def cmd_refresh_experience(args):
     """Recompute experience statistics from the ledger without labeling."""
     _, _, config_path = _resolved_assets(args)
     config = load_gate_config(Path(config_path))
-    report = compute_experience(load_ledger(Path(args.ledger)), config)
+    records = load_ledger(Path(args.ledger)) + load_ledger(Path(args.legacy_ledger))
+    report = compute_experience(records, config)
     write_experience_stats(Path(args.stats), report)
     print(json.dumps({"signals": len(report.signals)}, sort_keys=True))
     return 0
@@ -427,7 +453,8 @@ def cmd_label_pending(args):
     )
     after = load_ledger(ledger)
     config = load_gate_config(Path(config_path))
-    write_experience_stats(Path(args.stats), compute_experience(after, config))
+    legacy = load_ledger(Path(args.legacy_ledger))
+    write_experience_stats(Path(args.stats), compute_experience(after + legacy, config))
     drafts = build_promotion_jobs(
         before=before,
         after=after,
@@ -696,6 +723,7 @@ def main():
     label_parser = subparsers.add_parser("label-pending", help="Backfill closed-window labels")
     label_parser.add_argument("--events-dir", default=str(DEFAULT_OUTPUT_DIR))
     label_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
+    label_parser.add_argument("--legacy-ledger", default=str(DEFAULT_LEGACY_LEDGER))
     label_parser.add_argument("--today", default=None, help="ISO date (default: today)")
     label_parser.add_argument("--bundle-root", default=None)
     label_parser.add_argument("--gaps", default=str(DEFAULT_GAPS))
@@ -708,9 +736,25 @@ def main():
     label_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     label_parser.set_defaults(func=cmd_label_pending)
 
+    # import-legacy command
+    legacy_parser = subparsers.add_parser("import-legacy", help="Import priors and legacy labels")
+    legacy_parser.add_argument("--reports-dir", default=str(DEFAULT_OUTPUT_DIR))
+    legacy_parser.add_argument("--priors", default=str(DEFAULT_PRIORS))
+    legacy_parser.add_argument("--legacy-ledger", default=str(DEFAULT_LEGACY_LEDGER))
+    legacy_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
+    legacy_parser.add_argument("--stats", default=str(DEFAULT_STATS))
+    legacy_parser.add_argument("--today", default=None, help="ISO date (default: today)")
+    legacy_parser.add_argument(
+        "--no-merge", action="store_true", help="Do not merge priors into assets"
+    )
+    legacy_parser.add_argument("--bundle-root", default=None)
+    legacy_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    legacy_parser.set_defaults(func=cmd_import_legacy)
+
     # refresh-experience command
     experience_parser = subparsers.add_parser("refresh-experience", help="Refresh experience stats")
     experience_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
+    experience_parser.add_argument("--legacy-ledger", default=str(DEFAULT_LEGACY_LEDGER))
     experience_parser.add_argument("--stats", default=str(DEFAULT_STATS))
     experience_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     experience_parser.add_argument("--bundle-root", default=None)

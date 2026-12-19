@@ -242,6 +242,15 @@ harness-scraper review <patch-id> <gap-id> --patch-dir candidate/ --out review.j
 
 模型标识优先取运行环境：`HARNESS_LLM_MODEL` 指定提案模型、`HARNESS_LLM_REVIEWER_MODEL` 指定审查模型，未设置时才回退 `eval/gate.yaml` 的 `review.proposer_model` / `review.reviewer_model`。默认走 OpenAI 兼容端点（`HARNESS_LLM_BASE_URL` / `HARNESS_LLM_API_KEY` 与既有会话头）；`HARNESS_LLM_PROVIDER=anthropic` 走 Anthropic 兼容端点。provider 前缀会被剥离，实际发往网关的是模型名本身。GitHub Actions 的新步要求 URL 与 Key 来自 Secrets：`LLM_GO_BASE_URL`、`LLM_GO_API_KEY`，模型名来自 `LLM_MODEL` 与新增的 `LLM_REVIEWER_MODEL`；审查者身份由环境强制注入，模型自称不予采信。
 
+### import-legacy 命令（一次性初始经验）
+
+```bash
+harness-scraper import-legacy --no-merge        # 先看先验候选与严格样本数
+harness-scraper import-legacy                   # 自动合并达标别名/信号，并写入 legacy 账本
+```
+
+从 `output/*/stocks/*.md` 的历史报告挖先验（信号/别名/来源等级/误报模式）写入 `experience/legacy_priors.json`，并自动把达到 5 份报告支撑的别名/信号合并进本体（别名冲突跳过）。严格样本要求「来源等级 A + 单一港股代码 + 事件日期 + 完整价格」，报告自己写的可执行性不作为筛选条件（结论仍由真实价格重算），标签写入**独立**的 `experience/legacy_ledger.jsonl`，`source=legacy_report`，不参与晋升回归或 golden。`--no-merge` 只生成候选不改资产。
+
 ### extract / label-pending 命令（每日闭环）
 
 ```bash

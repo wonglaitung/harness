@@ -29,6 +29,7 @@
 | P2 | `f934a432` | 缺口池、别名自动提案、独立审查、晋升门禁、整体版本目录原子切换与回退 |
 | LLM 接线 | `042eb1e0` | `propose` / `review` 用冻结模型调用 OpenAI 兼容端点；审查者身份由配置强制注入；兼容 Python 3.10 |
 | 闭环 | `a5fceba3`、`1dd97759` | `capture-gaps` 自动沉淀缺口、`flywheel` 一键串联、跨模型结构化一致率 `S` 自动计算 |
+| 历史报告导入 | 本轮 | `import-legacy`：先验自动合并进本体；严格样本（可执行+A级+单一代码+日期+完整价格）用真实价格重算标签，写入独立 legacy 账本 |
 | 每日闭环 | 本轮 | `extract`（新闻→事件 JSON→gate，拒绝自动入缺口池）与 `label-pending`（T+10 价格→账本→经验统计→晋升任务草稿→自动 `flywheel --apply`），cron 两条命令即可运行 |
 
 **验证基线**：`pytest packages/scraper/tests -q` 40/40 通过；ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
