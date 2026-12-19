@@ -3,12 +3,20 @@
 from __future__ import annotations
 
 import json
+from argparse import Namespace
 from dataclasses import asdict
 from datetime import date
 
-from harness_scraper.cli import DEFAULT_GATE_CONFIG, DEFAULT_ONTOLOGY, DEFAULT_RULES
+from harness_scraper import cli as cli_module
+from harness_scraper.cli import (
+    DEFAULT_GATE_CONFIG,
+    DEFAULT_ONTOLOGY,
+    DEFAULT_RULES,
+    cmd_label_pending,
+)
 from harness_scraper.experience import (
     LabelRecord,
+    PromotionReport,
     build_promotion_jobs,
     compute_experience,
     load_experience_stats,
@@ -98,3 +106,57 @@ def test_promotion_job_is_drafted_only_for_open_gap_with_new_label(tmp_path):
     assert job.event == str(target / "event.json")
     assert drafts.baselines[0].exists()
     assert serialize_ledger(before) in drafts.baselines[0].read_text(encoding="utf-8")
+
+
+def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
+    from harness_scraper.experience import prices as prices_module
+    from test_experience_gate import _event_fixture
+
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    events_dir = tmp_path / "output"
+    target = events_dir / "2026-06-13" / "stocks"
+    target.mkdir(parents=True)
+    (target / "event.json").write_text(event_path.read_text(encoding="utf-8"), encoding="utf-8")
+
+    gaps = tmp_path / "gaps.jsonl"
+    upsert_gaps(
+        gaps,
+        [
+            GapRecord(
+                gap_id=alias_gap_id("hk_stock_connect_inflow", "南向净流入放大"),
+                gap_type="alias_unmapped",
+                event_id=EVENT_ID,
+                target_signal="hk_stock_connect_inflow",
+                observed_alias="南向净流入放大",
+                detail="x",
+            )
+        ],
+    )
+    monkeypatch.setattr(prices_module, "fetch_prices", lambda *args: (100.0, 112.0, 1000.0, 1050.0))
+    calls = []
+
+    def fake_flywheel(job, apply):
+        calls.append((job, apply))
+        return PromotionReport(ok=True, version=2, checks=[], errors=[], audit_health="ok")
+
+    monkeypatch.setattr(cli_module, "run_flywheel", fake_flywheel)
+    stats_path = tmp_path / "stats.json"
+    args = Namespace(
+        events_dir=str(events_dir),
+        ledger=str(tmp_path / "ledger.jsonl"),
+        today="2026-07-15",
+        bundle_root=None,
+        gaps=str(gaps),
+        snapshots=str(snapshot_dir),
+        promotions=str(tmp_path / "promotions"),
+        stats=str(stats_path),
+        no_auto_promote=False,
+        config=str(DEFAULT_GATE_CONFIG),
+    )
+    assert cmd_label_pending(args) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["labeled"] == 1
+    assert payload["promotion_drafts"] == 1
+    assert len(calls) == 1 and calls[0][1] is True
+    assert payload["promotions"][0]["ok"] is True
+    assert stats_path.exists()

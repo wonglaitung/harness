@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from harness_scraper.cli import DEFAULT_GATE_CONFIG, DEFAULT_ONTOLOGY, DEFAULT_RULES
-from harness_scraper.experience import GapRecord, agents, alias_gap_id
+from harness_scraper.experience import GapRecord, agents, alias_gap_id, validate_review
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.proposals import PatchArtifact
 
@@ -80,6 +80,32 @@ async def test_reviewer_identity_cannot_be_spoofed(monkeypatch):
     assert captured == ["deepseek-v4.1-flash"]
     assert verdict.reviewer_model == config.review.reviewer_model
     assert verdict.decision == "approve"
+
+
+async def test_workflow_env_selects_proposer_and_reviewer(monkeypatch):
+    config = load_gate_config(DEFAULT_GATE_CONFIG)
+    captured: list[str] = []
+    propose_payload = json.dumps(
+        {
+            "patch_id": "patch-env",
+            "gap_id": GAP.gap_id,
+            "ontology_yaml": "version: 1\n",
+            "rules_yaml": "version: 1\n",
+            "gate_yaml": "version: 1\n",
+        }
+    )
+    review_payload = json.dumps({"decision": "approve", "reasons": ["ok"]})
+    _install_fake_client(monkeypatch, [propose_payload, review_payload], captured)
+    monkeypatch.setenv("HARNESS_LLM_MODEL", "opencode-go/env-proposer")
+    monkeypatch.setenv("HARNESS_LLM_REVIEWER_MODEL", "opencode-go/env-reviewer")
+
+    patch = await agents.propose_patch_with_llm(
+        GAP, DEFAULT_ONTOLOGY, DEFAULT_RULES, DEFAULT_GATE_CONFIG, config
+    )
+    verdict = await agents.review_patch_with_llm(patch, config)
+    assert captured == ["env-proposer", "env-reviewer"]
+    assert verdict.reviewer_model == "opencode-go/env-reviewer"
+    assert validate_review(verdict, config) == []
 
 
 async def test_anthropic_provider_is_selected(monkeypatch):

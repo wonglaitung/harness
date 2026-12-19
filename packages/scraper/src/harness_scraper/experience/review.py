@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -18,12 +19,20 @@ class ReviewVerdict(BaseModel):
     reasons: list[str]
 
 
+def effective_proposer(config: GateConfig) -> str:
+    return os.environ.get("HARNESS_LLM_MODEL") or config.review.proposer_model
+
+
+def effective_reviewer(config: GateConfig) -> str:
+    return os.environ.get("HARNESS_LLM_REVIEWER_MODEL") or config.review.reviewer_model
+
+
 def validate_review(verdict: ReviewVerdict, config: GateConfig) -> list[str]:
-    """返回错误信息；空列表表示审查通过。"""
+    """返回错误信息；空列表表示审查通过。模型标识以运行环境优先。"""
     errors: list[str] = []
-    if verdict.reviewer_model != config.review.reviewer_model:
+    if verdict.reviewer_model != effective_reviewer(config):
         errors.append("reviewer_model_mismatch")
-    if config.review.require_distinct and verdict.reviewer_model == config.review.proposer_model:
+    if config.review.require_distinct and verdict.reviewer_model == effective_proposer(config):
         errors.append("review_not_independent")
     if verdict.decision != "approve":
         errors.append("review_rejected")

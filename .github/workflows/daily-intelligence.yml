@@ -150,6 +150,21 @@ jobs:
         exit $rc
       continue-on-error: true
 
+    - name: Run HK stocks experience flywheel
+      if: ${{ github.event.inputs.skill == 'all' || github.event.inputs.skill == 'hk-stocks-alpha' || github.event.inputs.skill == '' }}
+      continue-on-error: true
+      env:
+        HARNESS_LLM_BASE_URL: ${{ secrets.LLM_GO_BASE_URL }}
+        HARNESS_LLM_API_KEY: ${{ secrets.LLM_GO_API_KEY }}
+        HARNESS_LLM_MODEL: ${{ secrets.LLM_MODEL }}
+        HARNESS_LLM_REVIEWER_MODEL: ${{ secrets.LLM_REVIEWER_MODEL }}
+      run: |
+        echo "=== Running HK stocks experience flywheel ==="
+        TODAY=$(TZ=Asia/Hong_Kong date +%F)
+        uv run python -m harness_scraper.cli extract --date "$TODAY" --max-events 5
+        uv run python -m harness_scraper.cli label-pending --today "$TODAY"
+        uv run python -m harness_scraper.cli dashboard --out packages/scraper/experience/DASHBOARD.md
+
     - name: Verify generated output
       run: |
         date_str=$(date +%Y-%m-%d)

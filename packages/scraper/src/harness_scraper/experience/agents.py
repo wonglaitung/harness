@@ -15,7 +15,11 @@ from harness.sdk.config import extra_headers_from_env
 from harness_scraper.experience.config import GateConfig
 from harness_scraper.experience.gaps import GapRecord
 from harness_scraper.experience.proposals import PatchArtifact
-from harness_scraper.experience.review import ReviewVerdict
+from harness_scraper.experience.review import (
+    ReviewVerdict,
+    effective_proposer,
+    effective_reviewer,
+)
 
 PROPOSER_SYSTEM = (
     "你是本体维护助手。只输出 JSON，不要 Markdown 或解释。"
@@ -81,7 +85,7 @@ async def propose_patch_with_llm(
         sort_keys=True,
         ensure_ascii=False,
     )
-    response = await _client(config.review.proposer_model).call(
+    response = await _client(effective_proposer(config)).call(
         messages=[{"role": "user", "content": prompt}],
         system=PROPOSER_SYSTEM,
         temperature=0.1,
@@ -100,8 +104,8 @@ async def propose_patch_with_llm(
 
 
 async def review_patch_with_llm(patch: PatchArtifact, config: GateConfig) -> ReviewVerdict:
-    """让审查模型裁决；审查者身份由配置强制注入，不采信模型自称。"""
-    response = await _client(config.review.reviewer_model).call(
+    """让审查模型裁决；审查者身份由运行环境强制注入，不采信模型自称。"""
+    response = await _client(effective_reviewer(config)).call(
         messages=[{"role": "user", "content": patch.ontology_text}],
         system=REVIEWER_SYSTEM,
         temperature=0.1,
@@ -116,7 +120,7 @@ async def review_patch_with_llm(patch: PatchArtifact, config: GateConfig) -> Rev
         raise ValueError("invalid_review_decision")
     return ReviewVerdict(
         patch_id=patch.patch_id,
-        reviewer_model=config.review.reviewer_model,
+        reviewer_model=effective_reviewer(config),
         decision=decision,
         reasons=[str(item) for item in data["reasons"]],
     )

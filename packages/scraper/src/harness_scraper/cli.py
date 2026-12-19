@@ -29,6 +29,7 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import sys
 from dataclasses import asdict
 from datetime import date
@@ -391,7 +392,9 @@ def cmd_extract(args):
             rules_path=Path(args.rules),
             snapshot_dir=Path(args.snapshots),
             output_dir=Path(args.output_dir),
-            model_identifier=args.model,
+            model_identifier=(
+                args.model or os.environ.get("HARNESS_LLM_MODEL") or "opencode-go/hy4-flash"
+            ),
             max_events=args.max_events,
             gaps_path=Path(args.gaps),
         )
@@ -441,6 +444,25 @@ def cmd_label_pending(args):
     )
     payload = asdict(report)
     payload["promotion_drafts"] = len(drafts.jobs)
+    promotions: list[dict] = []
+    if not args.no_auto_promote:
+        for job_path in drafts.jobs:
+            try:
+                job = FlywheelJob.model_validate(json.loads(job_path.read_text(encoding="utf-8")))
+                outcome = run_flywheel(job, apply=True)
+                promotions.append(
+                    {
+                        "job": str(job_path),
+                        "ok": outcome.ok,
+                        "version": outcome.version,
+                        "errors": outcome.errors,
+                    }
+                )
+            except Exception as exc:
+                promotions.append(
+                    {"job": str(job_path), "ok": False, "error": type(exc).__name__}
+                )
+    payload["promotions"] = promotions
     print(json.dumps(payload, sort_keys=True, ensure_ascii=False))
     return 0
 
@@ -663,7 +685,9 @@ def main():
     extract_parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
     extract_parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY))
     extract_parser.add_argument("--rules", default=str(DEFAULT_RULES))
-    extract_parser.add_argument("--model", default="opencode-go/hy4-flash")
+    extract_parser.add_argument(
+        "--model", default=None, help="Proposer model (default: HARNESS_LLM_MODEL)"
+    )
     extract_parser.add_argument("--max-events", type=int, default=5)
     extract_parser.add_argument("--gaps", default=str(DEFAULT_GAPS), help="Gap pool JSONL path")
     extract_parser.set_defaults(func=cmd_extract)
@@ -678,6 +702,9 @@ def main():
     label_parser.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOT_DIR))
     label_parser.add_argument("--promotions", default=str(DEFAULT_PROMOTIONS))
     label_parser.add_argument("--stats", default=str(DEFAULT_STATS))
+    label_parser.add_argument(
+        "--no-auto-promote", action="store_true", help="Only draft promotion jobs"
+    )
     label_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     label_parser.set_defaults(func=cmd_label_pending)
 
