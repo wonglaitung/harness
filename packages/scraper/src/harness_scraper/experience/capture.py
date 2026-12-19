@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -41,6 +42,19 @@ def capture_gaps(event_path: Path, report: GateReport, gaps_path: Path) -> list[
                 event_id=event.event_id,
                 target_signal=target,
                 detail=f"field not mapped: {field}",
+            )
+        )
+    for code in report.errors:
+        if code.startswith("format_") or code == "unknown_signal":
+            continue
+        digest = hashlib.sha256(f"gate|{event.event_id}|{code}".encode()).hexdigest()[:12]
+        records.append(
+            GapRecord(
+                gap_id=f"gate-{digest}",
+                gap_type="gate_rejection",
+                event_id=event.event_id,
+                target_signal=target,
+                detail=code,
             )
         )
     return upsert_gaps(gaps_path, records)

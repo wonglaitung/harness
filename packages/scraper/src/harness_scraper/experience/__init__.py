@@ -26,8 +26,15 @@ from harness_scraper.experience.promotion import (
     rollback,
     run_promotion,
 )
+from harness_scraper.experience.promotions import PromotionDrafts, build_promotion_jobs
 from harness_scraper.experience.proposals import PatchArtifact, propose_alias_patch
 from harness_scraper.experience.review import ReviewVerdict, validate_review
+from harness_scraper.experience.stats import (
+    ExperienceReport,
+    compute_experience,
+    load_experience_stats,
+    write_experience_stats,
+)
 
 __all__ = [
     "AssetError",
@@ -36,6 +43,7 @@ __all__ = [
     "EvalSample",
     "EvalSplit",
     "EventDocument",
+    "ExperienceReport",
     "ExtractionReport",
     "FlywheelJob",
     "GateConfig",
@@ -48,12 +56,15 @@ __all__ = [
     "ModelOutput",
     "PatchArtifact",
     "PriceCase",
+    "PromotionDrafts",
     "PromotionJob",
     "PromotionReport",
     "ReviewVerdict",
     "SnapshotMeta",
     "alias_gap_id",
     "capture_gaps",
+    "build_promotion_jobs",
+    "compute_experience",
     "compute_label",
     "compute_labels",
     "compute_consistency",
@@ -62,6 +73,7 @@ __all__ = [
     "extract_events",
     "label_pending",
     "load_assets",
+    "load_experience_stats",
     "load_gaps",
     "load_gate_config",
     "load_ledger",
@@ -74,5 +86,6 @@ __all__ = [
     "upsert_gaps",
     "upsert_labels",
     "validate_event",
+    "write_experience_stats",
     "validate_review",
 ]

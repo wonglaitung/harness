@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from harness_scraper.experience.agents import _client
 from harness_scraper.experience.assets import load_assets
+from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.gate import _parse_amount, _parse_date, validate_event
 from harness_scraper.experience.models import EventDocument
 
@@ -273,6 +274,7 @@ async def extract_events(
     output_dir: Path,
     model_identifier: str,
     max_events: int = 5,
+    gaps_path: Path | None = None,
 ) -> ExtractionReport:
     """从原文抽取最多 max_events 条事件；只有过 gate 的事件才落盘。"""
     assets = load_assets(ontology_path, rules_path)
@@ -317,6 +319,12 @@ async def extract_events(
             rejected += 1
             errors.extend(report.errors)
             temp_path.unlink(missing_ok=True)
+            rejected_dir = target / "rejected"
+            rejected_dir.mkdir(parents=True, exist_ok=True)
+            rejected_path = rejected_dir / event_path.name
+            rejected_path.write_text(event.model_dump_json(), encoding="utf-8")
+            if gaps_path is not None:
+                capture_gaps(rejected_path, report, gaps_path)
             continue
         os.replace(temp_path, event_path)
         written.append(str(event_path))

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from harness_scraper.cli import DEFAULT_GATE_CONFIG, DEFAULT_ONTOLOGY, DEFAULT_RULES
 from harness_scraper.experience import extract as extract_module
-from harness_scraper.experience import extract_events, label_pending, load_ledger
+from harness_scraper.experience import extract_events, label_pending, load_gaps, load_ledger
 from harness_scraper.experience import prices as prices_module
 from harness_scraper.experience.assets import load_assets
 from harness_scraper.experience.models import EventDocument
@@ -119,6 +119,29 @@ async def test_extract_rejects_quote_not_in_snapshot(tmp_path, monkeypatch):
     assert report.accepted == 0
     assert report.rejected == 1
     assert "event_schema_invalid" in report.errors
+
+
+async def test_extract_rejection_goes_to_gap_pool(tmp_path, monkeypatch):
+    payload = _payload()
+    payload["facts"]["source_grade"] = "B"
+    payload["judgment"]["direction"] = "看多"
+    _install_fake_llm(monkeypatch, payload)
+    gaps_path = tmp_path / "gaps.jsonl"
+    report = await extract_events(
+        raw_text=RAW,
+        source_url="https://www.cls.cn/detail/1",
+        day=date(2026, 4, 5),
+        ontology_path=DEFAULT_ONTOLOGY,
+        rules_path=DEFAULT_RULES,
+        snapshot_dir=tmp_path / "snapshots",
+        output_dir=tmp_path / "output",
+        model_identifier="opencode-go/hy4-flash",
+        gaps_path=gaps_path,
+    )
+    assert report.rejected == 1
+    gaps = load_gaps(gaps_path)
+    assert any(item.gap_type == "gate_rejection" for item in gaps)
+    assert any(item.detail == "source_grade_downgrade" for item in gaps)
 
 
 def test_mined_signals_resolve_and_are_gated(tmp_path):

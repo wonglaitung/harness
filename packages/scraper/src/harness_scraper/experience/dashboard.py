@@ -13,6 +13,7 @@ from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.gaps import GapRecord
 from harness_scraper.experience.ledger import LabelRecord
 from harness_scraper.experience.metrics import compute_metrics
+from harness_scraper.experience.stats import load_experience_stats
 
 
 def _jsonl(path: Path) -> list[dict]:
@@ -35,6 +36,7 @@ def render_dashboard(
     gate_log_path: Path | None = None,
     gaps_path: Path | None = None,
     bundle_root: Path | None = None,
+    stats_path: Path | None = None,
 ) -> str:
     """生成可重复运行的 Markdown 看板；所有数据只读取、不修改。"""
     config = load_gate_config(config_path)
@@ -135,6 +137,20 @@ def render_dashboard(
         f"- 分类：{gap_summary}",
         "",
     ]
+
+    stats = load_experience_stats(stats_path) if stats_path else None
+    lines += ["## 经验统计（可观测，不裁决）", ""]
+    if stats:
+        for item in sorted(stats.get("signals", []), key=lambda row: row.get("signal", "")):
+            lines.append(
+                f"- {item.get('signal')}：{item.get('status')} / "
+                f"样本 {item.get('sample_count')}（有效 {item.get('valid_count')}）/ "
+                f"A {item.get('A', 0):.4f} / F {item.get('F', 0):.4f} / "
+                f"R {item.get('R', 0):.4f} / 权重 {item.get('weight', 0):.4f}"
+            )
+    else:
+        lines.append("- 未提供经验统计")
+    lines.append("")
 
     current = "未发布"
     frozen = False

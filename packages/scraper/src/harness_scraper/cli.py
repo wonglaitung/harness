@@ -55,7 +55,9 @@ from harness_scraper.experience.ledger import load_ledger, to_record, upsert_lab
 from harness_scraper.experience.metrics import bootstrap_delta, compute_metrics
 from harness_scraper.experience.prices import label_pending
 from harness_scraper.experience.promotion import PromotionJob, run_promotion
+from harness_scraper.experience.promotions import build_promotion_jobs
 from harness_scraper.experience.proposals import PatchArtifact
+from harness_scraper.experience.stats import compute_experience, write_experience_stats
 from harness_scraper.goal_agent import REPO_SKILL_DIR, GoalAgent
 from harness_scraper.tools.fetch_financial_news import FetchFinancialNewsTool
 
@@ -72,6 +74,8 @@ DEFAULT_LEDGER = SCRAPER_ROOT / "experience" / "ledger.jsonl"
 DEFAULT_BUNDLE_ROOT = SCRAPER_ROOT / "assets" / "ontology"
 DEFAULT_GAPS = SCRAPER_ROOT / "experience" / "gaps.jsonl"
 DEFAULT_DASHBOARD = SCRAPER_ROOT / "experience" / "DASHBOARD.md"
+DEFAULT_PROMOTIONS = SCRAPER_ROOT / "experience" / "promotions"
+DEFAULT_STATS = SCRAPER_ROOT / "experience" / "stats.json"
 
 
 def _resolved_assets(args) -> tuple[str, str, str]:
@@ -389,23 +393,55 @@ def cmd_extract(args):
             output_dir=Path(args.output_dir),
             model_identifier=args.model,
             max_events=args.max_events,
+            gaps_path=Path(args.gaps),
         )
     )
     print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
     return 0
 
 
-def cmd_label_pending(args):
-    """Backfill T+10 labels for events whose result window has closed."""
+def cmd_refresh_experience(args):
+    """Recompute experience statistics from the ledger without labeling."""
     _, _, config_path = _resolved_assets(args)
+    config = load_gate_config(Path(config_path))
+    report = compute_experience(load_ledger(Path(args.ledger)), config)
+    write_experience_stats(Path(args.stats), report)
+    print(json.dumps({"signals": len(report.signals)}, sort_keys=True))
+    return 0
+
+
+def cmd_label_pending(args):
+    """Backfill T+10 labels, refresh experience stats and draft promotion jobs."""
+    ontology, rules, config_path = _resolved_assets(args)
     today = date.fromisoformat(args.today) if args.today else date.today()
+    ledger = Path(args.ledger)
+    before = load_ledger(ledger)
     report = label_pending(
         events_dir=Path(args.events_dir),
-        ledger_path=Path(args.ledger),
+        ledger_path=ledger,
         config_path=Path(config_path),
         today=today,
     )
-    print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
+    after = load_ledger(ledger)
+    config = load_gate_config(Path(config_path))
+    write_experience_stats(Path(args.stats), compute_experience(after, config))
+    drafts = build_promotion_jobs(
+        before=before,
+        after=after,
+        new_ids=report.written,
+        gaps_path=Path(args.gaps),
+        events_dir=Path(args.events_dir),
+        promotions_dir=Path(args.promotions),
+        config_path=Path(config_path),
+        ontology_path=Path(ontology),
+        rules_path=Path(rules),
+        bundle_root=Path(args.bundle_root) if args.bundle_root else DEFAULT_BUNDLE_ROOT,
+        snapshots_dir=Path(args.snapshots),
+        today=today,
+    )
+    payload = asdict(report)
+    payload["promotion_drafts"] = len(drafts.jobs)
+    print(json.dumps(payload, sort_keys=True, ensure_ascii=False))
     return 0
 
 
@@ -419,6 +455,7 @@ def cmd_dashboard(args):
         gate_log_path=Path(args.gate_log) if args.gate_log else None,
         gaps_path=Path(args.gaps) if args.gaps else None,
         bundle_root=Path(args.bundle_root) if args.bundle_root else None,
+        stats_path=Path(args.stats) if args.stats else None,
     )
     output = Path(args.out)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -628,6 +665,7 @@ def main():
     extract_parser.add_argument("--rules", default=str(DEFAULT_RULES))
     extract_parser.add_argument("--model", default="opencode-go/hy4-flash")
     extract_parser.add_argument("--max-events", type=int, default=5)
+    extract_parser.add_argument("--gaps", default=str(DEFAULT_GAPS), help="Gap pool JSONL path")
     extract_parser.set_defaults(func=cmd_extract)
 
     # label-pending command
@@ -636,8 +674,20 @@ def main():
     label_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
     label_parser.add_argument("--today", default=None, help="ISO date (default: today)")
     label_parser.add_argument("--bundle-root", default=None)
+    label_parser.add_argument("--gaps", default=str(DEFAULT_GAPS))
+    label_parser.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOT_DIR))
+    label_parser.add_argument("--promotions", default=str(DEFAULT_PROMOTIONS))
+    label_parser.add_argument("--stats", default=str(DEFAULT_STATS))
     label_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     label_parser.set_defaults(func=cmd_label_pending)
+
+    # refresh-experience command
+    experience_parser = subparsers.add_parser("refresh-experience", help="Refresh experience stats")
+    experience_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
+    experience_parser.add_argument("--stats", default=str(DEFAULT_STATS))
+    experience_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    experience_parser.add_argument("--bundle-root", default=None)
+    experience_parser.set_defaults(func=cmd_refresh_experience)
 
     # dashboard command
     dashboard_parser = subparsers.add_parser("dashboard", help="Render Markdown dashboard")
@@ -647,6 +697,7 @@ def main():
     dashboard_parser.add_argument("--gaps", default=str(DEFAULT_GAPS))
     dashboard_parser.add_argument("--out", default=str(DEFAULT_DASHBOARD))
     dashboard_parser.add_argument("--bundle-root", default=None)
+    dashboard_parser.add_argument("--stats", default=str(DEFAULT_STATS))
     dashboard_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     dashboard_parser.set_defaults(func=cmd_dashboard)
 
