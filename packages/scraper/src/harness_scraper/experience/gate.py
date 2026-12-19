@@ -152,7 +152,8 @@ def _check_evidence(event: EventDocument, snapshot: str, snapshot_id: str) -> li
 def _check_logic(event: EventDocument, assets: Assets) -> GateCheck:
     errors: list[str] = []
     rules = assets.rules
-    spec = assets.ontology.signals.get(event.signal.value)
+    canonical = assets.ontology.alias_index.get(event.signal, event.signal)
+    spec = assets.ontology.signals.get(canonical)
     if spec is None:
         errors.append("unknown_signal")
     elif spec.requires_effective_date and event.facts.effective_date is None:

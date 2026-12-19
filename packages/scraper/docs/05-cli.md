@@ -225,6 +225,14 @@ harness-scraper experience-report --ledger experience/ledger.jsonl --consistency
 
 `ledger-apply` 以 `event_id` 幂等写入标签账本；`experience-report` 输出 `valid/abstain/invalid`、`C/E`、`|D|` 与 `A/F/R` 分子分母，最终审计集只出现在 `audit.event_ids` / `audit.metrics`，不参与指标计算。`--baseline` 与 `--consistency` 同时给出时，附带配对 bootstrap 的 `delta_ci`；跨模型一致率 `S` 目前由外部评测提供，P2 才接入自动跑模型。
 
+### promote 命令（P2 试点）
+
+```bash
+harness-scraper promote job.json --apply
+```
+
+`job.json` 给出候选资产目录、审查结论、缺口事件、负例、快照目录、基线与恢复样本。命令校验别名冲突、独立审查、缺口是否闭合、负例是否仍被拒、`ΔQ` bootstrap 下界与硬门槛；通过才以 `assets/ontology/v/<版本>/` 整体写入并原子切换 `current` 符号链接。审计集退化会写 `frozen.json` 冻结后续晋升；`rollback(root, version)` 可切回旧版本。当前别名提案由确定性代码生成，LLM 提案走同一 `PatchArtifact` 接口，尚未在 CLI 内自动调用模型。
+
 ## 输出说明
 
 ### 运行输出

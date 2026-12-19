@@ -11,6 +11,7 @@ Usage:
     harness-scraper compute-labels cases.json # Compute frozen labels
     harness-scraper ledger-apply cases.json   # Upsert labels into ledger
     harness-scraper experience-report          # Report metrics (audit set excluded)
+    harness-scraper promote job.json --apply   # Promote a validated asset patch
     harness-scraper config                    # Create default config
     harness-scraper config --show             # Show current config
     harness-scraper skills                    # List available skills
@@ -34,6 +35,7 @@ from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.labels import PriceCase, compute_labels
 from harness_scraper.experience.ledger import load_ledger, to_record, upsert_labels
 from harness_scraper.experience.metrics import bootstrap_delta, compute_metrics
+from harness_scraper.experience.promotion import PromotionJob, run_promotion
 from harness_scraper.goal_agent import REPO_SKILL_DIR, GoalAgent
 
 SCRAPER_ROOT = Path(__file__).parents[2]
@@ -46,6 +48,23 @@ DEFAULT_RULES = SCRAPER_ROOT / "rules" / "experience_rules.yaml"
 DEFAULT_EVENT_LOG = SCRAPER_ROOT / "experience" / "events.jsonl"
 DEFAULT_GATE_CONFIG = SCRAPER_ROOT / "eval" / "gate.yaml"
 DEFAULT_LEDGER = SCRAPER_ROOT / "experience" / "ledger.jsonl"
+DEFAULT_BUNDLE_ROOT = SCRAPER_ROOT / "assets" / "ontology"
+
+
+def _resolved_assets(args) -> tuple[str, str, str]:
+    root = getattr(args, "bundle_root", None)
+    if root:
+        current = Path(root) / "current"
+        return (
+            str(current / "ontology.yaml"),
+            str(current / "rules.yaml"),
+            str(current / "gate.yaml"),
+        )
+    return (
+        getattr(args, "ontology", None) or str(DEFAULT_ONTOLOGY),
+        getattr(args, "rules", None) or str(DEFAULT_RULES),
+        getattr(args, "config", None) or str(DEFAULT_GATE_CONFIG),
+    )
 
 
 def setup_logging(verbose: bool = False):
@@ -163,11 +182,12 @@ def cmd_agent(args):
 def cmd_gate_event(args):
     """Validate a structured event against frozen snapshots and rules."""
     event_path = Path(args.event)
+    ontology, rules, _ = _resolved_assets(args)
     report = validate_event(
         event_path=event_path,
         snapshot_dir=Path(args.snapshots),
-        ontology_path=Path(args.ontology),
-        rules_path=Path(args.rules),
+        ontology_path=Path(ontology),
+        rules_path=Path(rules),
     )
 
     event_id = ""
@@ -196,7 +216,8 @@ def cmd_compute_labels(args):
     data = json.loads(Path(args.cases).read_text(encoding="utf-8"))
     raw_cases = data if isinstance(data, list) else [data]
     cases = [PriceCase.model_validate(item) for item in raw_cases]
-    config = load_gate_config(Path(args.config))
+    _, _, config_path = _resolved_assets(args)
+    config = load_gate_config(Path(config_path))
     results = compute_labels(cases, config)
     payload = [item.model_dump(mode="json") for item in results]
     print(json.dumps(payload, sort_keys=True, ensure_ascii=False))
@@ -208,7 +229,8 @@ def cmd_ledger_apply(args):
     data = json.loads(Path(args.cases).read_text(encoding="utf-8"))
     raw_cases = data if isinstance(data, list) else [data]
     cases = [PriceCase.model_validate(item) for item in raw_cases]
-    config = load_gate_config(Path(args.config))
+    _, _, config_path = _resolved_assets(args)
+    config = load_gate_config(Path(config_path))
     labels = compute_labels(cases, config)
     records = upsert_labels(
         Path(args.ledger),
@@ -220,7 +242,8 @@ def cmd_ledger_apply(args):
 
 def cmd_experience_report(args):
     """Report metrics from the ledger; the final audit set is report-only."""
-    config = load_gate_config(Path(args.config))
+    _, _, config_path = _resolved_assets(args)
+    config = load_gate_config(Path(config_path))
     records = load_ledger(Path(args.ledger))
     candidates = None
     if args.candidates:
@@ -262,6 +285,14 @@ def cmd_experience_report(args):
         report["delta_ci"] = asdict(ci)
     print(json.dumps(report, sort_keys=True, ensure_ascii=False))
     return 0
+
+
+def cmd_promote(args):
+    """Adjudicate a promotion job and optionally switch the version bundle."""
+    job = PromotionJob.model_validate(json.loads(Path(args.job).read_text(encoding="utf-8")))
+    report = run_promotion(job, apply=args.apply)
+    print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
+    return 0 if report.ok else 1
 
 
 def cmd_config(args):
@@ -344,6 +375,7 @@ def main():
     )
     gate_parser.add_argument("--no-log", action="store_true", help="Do not append to the event log")
     gate_parser.add_argument("--json", action="store_true", help="Print machine-readable report")
+    gate_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
     gate_parser.set_defaults(func=cmd_gate_event)
 
     # compute-labels command
@@ -352,6 +384,7 @@ def main():
     labels_parser.add_argument(
         "--config", default=str(DEFAULT_GATE_CONFIG), help="Frozen gate config"
     )
+    labels_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
     labels_parser.set_defaults(func=cmd_compute_labels)
 
     # ledger-apply command
@@ -361,6 +394,7 @@ def main():
     ledger_parser.add_argument(
         "--config", default=str(DEFAULT_GATE_CONFIG), help="Frozen gate config"
     )
+    ledger_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
     ledger_parser.set_defaults(func=cmd_ledger_apply)
 
     # experience-report command
@@ -375,7 +409,14 @@ def main():
     report_parser.add_argument(
         "--config", default=str(DEFAULT_GATE_CONFIG), help="Frozen gate config"
     )
+    report_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
     report_parser.set_defaults(func=cmd_experience_report)
+
+    # promote command
+    promote_parser = subparsers.add_parser("promote", help="Adjudicate an asset promotion")
+    promote_parser.add_argument("job", help="Path to a promotion job JSON")
+    promote_parser.add_argument("--apply", action="store_true", help="Switch the version bundle")
+    promote_parser.set_defaults(func=cmd_promote)
 
     # config command
     config_parser = subparsers.add_parser("config", help="Manage configuration")

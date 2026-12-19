@@ -112,7 +112,7 @@ class EventDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     event_id: str = Field(min_length=1)
-    signal: SignalType
+    signal: str
     subject: Subject
     facts: Facts
     evidence: list[Evidence]

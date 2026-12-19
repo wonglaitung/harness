@@ -23,6 +23,7 @@ class SignalSpec:
 class Ontology:
     version: int
     signals: dict[str, SignalSpec]
+    alias_index: dict[str, str]
     macro_caps: dict[str, float]
 
 
@@ -90,7 +91,12 @@ def _load_ontology(path: Path) -> Ontology:
     if not caps:
         raise AssetError("ontology_missing_macro_caps")
 
-    return Ontology(version=int(data.get("version", 0)), signals=signals, macro_caps=caps)
+    return Ontology(
+        version=int(data.get("version", 0)),
+        signals=signals,
+        alias_index=alias_owner,
+        macro_caps=caps,
+    )
 
 
 def _require_block(data: dict[str, Any], key: str) -> dict[str, Any]:

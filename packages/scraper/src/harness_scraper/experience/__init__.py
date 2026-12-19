@@ -1,36 +1,57 @@
-"""股票分析经验资产的 P0/P1 契约、闸门与指标。"""
+"""股票分析经验资产的 P0–P2 契约、闸门、指标与飞轮。"""
 
 from harness_scraper.experience.assets import AssetError, load_assets
 from harness_scraper.experience.config import GateConfig, load_gate_config
 from harness_scraper.experience.evalsets import EvalSample, EvalSplit, split_eval_sets
+from harness_scraper.experience.gaps import GapRecord, alias_gap_id, load_gaps, upsert_gaps
 from harness_scraper.experience.gate import validate_event
 from harness_scraper.experience.labels import LabelResult, PriceCase, compute_label, compute_labels
 from harness_scraper.experience.ledger import LabelRecord, load_ledger, upsert_labels
 from harness_scraper.experience.logging import emit_gate_event
 from harness_scraper.experience.metrics import BootstrapCI, MetricReport, compute_metrics
 from harness_scraper.experience.models import EventDocument, GateReport, SnapshotMeta
+from harness_scraper.experience.promotion import (
+    PromotionJob,
+    PromotionReport,
+    rollback,
+    run_promotion,
+)
+from harness_scraper.experience.proposals import PatchArtifact, propose_alias_patch
+from harness_scraper.experience.review import ReviewVerdict, validate_review
 
 __all__ = [
     "AssetError",
     "BootstrapCI",
-    "EventDocument",
     "EvalSample",
     "EvalSplit",
+    "EventDocument",
     "GateConfig",
     "GateReport",
+    "GapRecord",
     "LabelRecord",
     "LabelResult",
     "MetricReport",
+    "PatchArtifact",
     "PriceCase",
+    "PromotionJob",
+    "PromotionReport",
+    "ReviewVerdict",
     "SnapshotMeta",
+    "alias_gap_id",
     "compute_label",
     "compute_labels",
     "compute_metrics",
     "emit_gate_event",
     "load_assets",
+    "load_gaps",
     "load_gate_config",
     "load_ledger",
+    "propose_alias_patch",
+    "rollback",
+    "run_promotion",
     "split_eval_sets",
+    "upsert_gaps",
     "upsert_labels",
     "validate_event",
+    "validate_review",
 ]
