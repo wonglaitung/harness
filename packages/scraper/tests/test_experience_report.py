@@ -1,0 +1,145 @@
+"""run_goal 报告资产化测试：提示词注入、工具快照、报告摄取。"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import date
+from types import SimpleNamespace
+
+from harness_scraper.cli import DEFAULT_GATE_CONFIG, DEFAULT_ONTOLOGY, DEFAULT_RULES
+from harness_scraper.config import ScraperConfig
+from harness_scraper.experience import (
+    build_asset_prompt,
+    ingest_reports,
+    load_ledger,
+)
+from harness_scraper.experience import report as report_module
+from harness_scraper.experience.tool_snapshots import save_tool_snapshot
+
+SNAPSHOT_TEXT = "港交所公告 2026-04-05：腾讯控股大额回购 1.5亿港元，回购计划已生效。"
+
+
+def test_asset_prompt_is_compact_and_versioned():
+    prompt, digest = build_asset_prompt(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    assert "hk_stock_connect_inflow" in prompt
+    assert "宏观仓位上限" in prompt
+    assert len(digest["projection"]) == 64
+    assert digest["ontology"] != digest["rules"]
+
+
+def test_tool_snapshot_requires_env(monkeypatch, tmp_path):
+    monkeypatch.delenv("HARNESS_SNAPSHOT_DIR", raising=False)
+    assert save_tool_snapshot("text", "fetch_hkex", "url", "s1") is None
+    monkeypatch.setenv("HARNESS_SNAPSHOT_DIR", str(tmp_path / "snapshots"))
+    snapshot_id = save_tool_snapshot(SNAPSHOT_TEXT, "fetch_hkex", "url", "s1")
+    assert snapshot_id
+    meta = json.loads((tmp_path / "snapshots" / snapshot_id / "snapshot.meta.json").read_text())
+    assert meta["char_count"] == len(SNAPSHOT_TEXT)
+
+
+async def test_goald_agent_accepts_asset_prompt(monkeypatch):
+    captured: list[str] = []
+
+    class FakeHarness:
+        def __init__(self, **kwargs):
+            captured.append(kwargs["system_prompt"])
+
+    monkeypatch.setattr("harness_scraper.goal_agent.AgentHarness", FakeHarness)
+    from harness_scraper.goal_agent import GoalAgent
+
+    GoalAgent(config=ScraperConfig(), asset_prompt="ASSET-PROMPT")
+    assert "ASSET-PROMPT" in captured[0]
+
+
+async def test_report_ingest_writes_isolated_ledger(tmp_path, monkeypatch):
+    reports_dir = tmp_path / "output" / "2026-04-05" / "stocks"
+    reports_dir.mkdir(parents=True)
+    (reports_dir / "alpha1-buyback.md").write_text(SNAPSHOT_TEXT, encoding="utf-8")
+    snapshots_dir = tmp_path / "snapshots" / "snap-1"
+    snapshots_dir.mkdir(parents=True)
+    (snapshots_dir / "snapshot.txt").write_text(SNAPSHOT_TEXT, encoding="utf-8")
+    (snapshots_dir / "snapshot.meta.json").write_text(
+        json.dumps(
+            {
+                "url": "https://www.hkexnews.hk/example",
+                "fetched_at": "2026-04-05T16:00:00+08:00",
+                "sha256": hashlib.sha256(SNAPSHOT_TEXT.encode("utf-8")).hexdigest(),
+                "encoding": "utf-8",
+                "char_count": len(SNAPSHOT_TEXT),
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    payload = {
+        "signal": "buyback_wave",
+        "suggested_signal": "buyback_wave",
+        "subject": {"type": "stock", "code": "00700"},
+        "facts": {
+            "event_date": "2026-04-05",
+            "effective_date": None,
+            "amount": 150000000,
+            "unit": "HKD",
+            "source_grade": "A",
+            "source_url": "https://www.hkexnews.hk/example",
+            "as_of": "2026-04-05T16:00:00+08:00",
+        },
+        "judgment": {
+            "direction": "看多",
+            "macro_direction": "pause",
+            "position_cap": 0.3,
+            "horizon": 10,
+            "abstain_reason": None,
+            "rationale": "港交所公告披露大额回购且计划已生效，属于可核验的公司行动信号。",
+        },
+        "evidence": [
+            {
+                "field": "amount",
+                "quote": "1.5亿港元",
+                "parsed_value": 150000000,
+                "parser": "amount_regex_v1",
+            },
+            {
+                "field": "event_date",
+                "quote": "2026-04-05",
+                "parsed_value": "2026-04-05",
+                "parser": "date_iso_v1",
+            },
+        ],
+        "unmapped": [],
+        "findings": [],
+        "conflicts": [],
+    }
+
+    class FakeClient:
+        def __init__(self, model):
+            self.model = model
+
+        async def call(self, messages, system=None, **kwargs):
+            return SimpleNamespace(content=json.dumps([payload], ensure_ascii=False))
+
+    monkeypatch.setattr(report_module, "_client", lambda model: FakeClient(model))
+    monkeypatch.setattr(
+        report_module, "fetch_prices", lambda *args: (100.0, 112.0, 1000.0, 1050.0)
+    )
+    ledger = tmp_path / "run_goal_ledger.jsonl"
+    result = await ingest_reports(
+        reports_dir=tmp_path / "output",
+        snapshots_dir=tmp_path / "snapshots",
+        config_path=DEFAULT_GATE_CONFIG,
+        ontology_path=DEFAULT_ONTOLOGY,
+        rules_path=DEFAULT_RULES,
+        events_dir=tmp_path / "events",
+        ledger_path=ledger,
+        gaps_path=tmp_path / "gaps.jsonl",
+        model_identifier="opencode-go/hy4-flash",
+        today=date(2026, 7, 15),
+    )
+    assert result.reports == 1
+    assert result.accepted == 1
+    assert result.labeled == 1
+    records = load_ledger(ledger)
+    assert len(records) == 1
+    assert records[0].source == "run_goal_report"
+    assert list((tmp_path / "events" / "2026-04-05" / "reports").glob("*.json"))

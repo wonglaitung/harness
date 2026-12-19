@@ -14,9 +14,10 @@ from datetime import datetime
 from typing import Any
 
 import pandas as pd
-
 from harness.tools.base import Tool, ToolContext
 from harness.types import ToolResult
+
+from harness_scraper.experience.tool_snapshots import save_tool_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,11 @@ class FetchFinancialNewsTool(Tool):
 
     @property
     def description(self) -> str:
-        return "Fetch real-time financial news: Cailian telegraph (财联社快讯), macro data (US Treasury yields). Stable APIs via AkShare and yfinance. Use for HK stocks alpha event capture."
+        return (
+            "Fetch real-time financial news: Cailian telegraph (财联社快讯), "
+            "macro data (US Treasury yields). Stable APIs via AkShare and yfinance. "
+            "Use for HK stocks alpha event capture."
+        )
 
     @property
     def input_schema(self) -> dict[str, Any]:
@@ -48,7 +53,9 @@ class FetchFinancialNewsTool(Tool):
                 "source": {
                     "type": "string",
                     "enum": ["cailian", "macro", "all"],
-                    "description": "News source: cailian (财联社快讯), macro (US macro rates), or all",
+                    "description": (
+                        "News source: cailian (财联社快讯), macro (US macro rates), or all"
+                    ),
                 },
                 "keywords": {
                     "type": "array",
@@ -85,6 +92,12 @@ class FetchFinancialNewsTool(Tool):
 
             # Format output
             content = self._format_news(all_news, source)
+            save_tool_snapshot(
+                content,
+                "fetch_financial_news",
+                "akshare:stock_news_em",
+                str(getattr(context, "session_id", "") or ""),
+            )
 
             return ToolResult(
                 tool_call_id="",
@@ -172,7 +185,8 @@ class FetchFinancialNewsTool(Tool):
                 "content": (
                     f"10年期国债收益率 (^TNX): {rates.get('tnx', 'N/A'):.2f}%\n"
                     f"2年期国债收益率 (^IRX): {rates.get('irx', 'N/A'):.2f}%\n"
-                    f"收益率曲线: {'倒挂' if rates.get('tnx', 0) < rates.get('irx', 0) else '正常'}\n"
+                    "收益率曲线: "
+                    f"{'倒挂' if rates.get('tnx', 0) < rates.get('irx', 0) else '正常'}\n"
                     f"更新时间: {rates.get('time', '')}"
                 ),
                 "time": rates.get('time', ''),

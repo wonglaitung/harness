@@ -154,6 +154,8 @@ sequenceDiagram
 
 实线均为自动步骤；只有 legacy 先验候选清单与人工抽查是可选人工环节。
 
+**报告优先**：`run_goal.py` 生成 Markdown 报告时同步把工具原文落到 `HARNESS_SNAPSHOT_DIR`；`report-ingest` 只处理 `alphaN` 事件报告，用 LLM 按本体 schema 抽事件，代码 gate 用工具快照逐字定位字段，通过后才写入 `source=run_goal_report` 的隔离账本。`extract` 退化为缺口补充通道。
+
 ## 5. 资产与数据契约
 
 ### 5.1 本体节点与关系
@@ -325,6 +327,9 @@ experience:
 
 | 步骤 | 命令 / 模块 | 输入 | 输出 |
 |---|---|---|---|
+| 生成约束 | `run_goal.py` / `build_asset_prompt` | 本体/规则 YAML | 注入 system prompt + 资产 digest |
+| 原文冻结 | 工具层 `save_tool_snapshot` | `fetch_hkex` / `fetch_financial_news` 输出 | `experience/snapshots/tool/` |
+| 报告摄取 | `report-ingest` | `alphaN` 报告 + 工具快照 | `report_events/`、`run_goal_ledger.jsonl` |
 | 缺口捕获 | `extract` / `capture_gaps` | 新闻原文、gate 拒绝 | 事件 JSON 或 `gaps.jsonl` |
 | 价格标签 | `label-pending` | 满 10 交易日的事件、yfinance | `ledger.jsonl`、`stats.json` |
 | 任务生成 | `build_promotion_jobs` | 新标签 + 开放缺口 | `promotions/**/job.json` + 冻结基线 |
@@ -359,9 +364,10 @@ packages/scraper/experience/gaps.jsonl
 
 ## 9. 与现有系统对接
 
-- `agent.py` / `goal_agent.py`：保留 `AgentHarness`，`temperature` 已透传；结构化事件写入受 gate 保护。
+- `agent.py` / `goal_agent.py`：保留 `AgentHarness`，`temperature` 已透传；`GoalAgent` 新增 `asset_prompt`，`run_goal.py` 在港股技能启动时从 YAML 投影紧凑提示词并记录 digest。
+- 抓取工具：`fetch_hkex` / `fetch_financial_news` 在 `HARNESS_SNAPSHOT_DIR` 配置时同步落原文快照，供报告字段回指。
 - 数据源：`fetch_hkex` / `fetch_financial_news` / `fetch_url` 提供事实来源；价格标签用 yfinance（§11.3 仍有超时缺口）。
-- 技能：`hk-stocks-alpha.md` 保留为人读 SOP，规则抽到 YAML 后以 YAML 为准。
+- 技能：`hk-stocks-alpha.md` 已重写为精简人读 SOP，保留治理 frontmatter、工作流步骤与报告骨架；重复的信号矩阵/宏观否决/来源等级/可执行性阈值改为引用 YAML，冲突时以 YAML 为准。
 - SDK：`strict` 默认关；本设计的 gate 是 scraper 层自建确定性闸门，不依赖 SDK 治理层全开。
 - CI：`.github/workflows/daily-intelligence.yml` 保留旧 `run_goal.py`，并在其后新增一步跑 `extract` → `label-pending` → `dashboard`；新步失败不阻断邮件，Secrets 见 §7。
 
@@ -382,6 +388,8 @@ packages/scraper/experience/gaps.jsonl
 | CI / 双模型 | `c5fe3a71` | workflow 新增飞轮步骤，URL/Key/双模型全用 Secrets |
 | 历史报告导入 | `4b09696a` | 先验自动合并、legacy 账本物理隔离、分层统计 |
 | 图表 | `bf03a83f` | 本文 §4 三张图 |
+| 报告资产化 | 待提交 | 生成前 YAML 投影注入、工具层快照落盘、`report-ingest` 处理 alphaN 报告并写入隔离账本 |
+| 技能重写 | 待提交 | `hk-stocks-alpha.md` 精简为 SOP：去重判断标准、保留治理 frontmatter/workflow/报告骨架，资产单一来源 |
 
 **验证基线**：`pytest packages/scraper/tests -q` 53/53 通过；ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 

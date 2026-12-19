@@ -5,6 +5,7 @@ Harness Scraper CLI.
 Usage:
     harness-scraper                           # Run with ai-intelligence skill (goal-driven)
     harness-scraper --skill hk-stocks-alpha   # Run with HK stocks skill
+    harness-scraper report-ingest                 # run_goal reports → gated events
     harness-scraper import-legacy                 # Mine priors + rebuild legacy labels
     harness-scraper extract                       # News → structured events
     harness-scraper label-pending                 # Backfill T+10 price labels
@@ -60,6 +61,7 @@ from harness_scraper.experience.prices import label_pending
 from harness_scraper.experience.promotion import PromotionJob, run_promotion
 from harness_scraper.experience.promotions import build_promotion_jobs
 from harness_scraper.experience.proposals import PatchArtifact
+from harness_scraper.experience.report import ReportIngestResult, ingest_reports
 from harness_scraper.experience.stats import compute_experience, write_experience_stats
 from harness_scraper.goal_agent import REPO_SKILL_DIR, GoalAgent
 from harness_scraper.tools.fetch_financial_news import FetchFinancialNewsTool
@@ -81,6 +83,8 @@ DEFAULT_PROMOTIONS = SCRAPER_ROOT / "experience" / "promotions"
 DEFAULT_STATS = SCRAPER_ROOT / "experience" / "stats.json"
 DEFAULT_LEGACY_LEDGER = SCRAPER_ROOT / "experience" / "legacy_ledger.jsonl"
 DEFAULT_PRIORS = SCRAPER_ROOT / "experience" / "legacy_priors.json"
+DEFAULT_REPORT_LEDGER = SCRAPER_ROOT / "experience" / "run_goal_ledger.jsonl"
+DEFAULT_REPORT_EVENTS = SCRAPER_ROOT / "experience" / "report_events"
 
 
 def _resolved_assets(args) -> tuple[str, str, str]:
@@ -401,6 +405,33 @@ def cmd_extract(args):
             ),
             max_events=args.max_events,
             gaps_path=Path(args.gaps),
+        )
+    )
+    print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
+    return 0
+
+
+def cmd_report_ingest(args):
+    """Ingest alphaN reports produced by run_goal into the isolated ledger."""
+    ontology, rules, config_path = _resolved_assets(args)
+    today = date.fromisoformat(args.today) if args.today else date.today()
+    snapshots = args.snapshots or os.environ.get("HARNESS_SNAPSHOT_DIR")
+    if not snapshots:
+        print(json.dumps({"error": "snapshot_dir_missing"}, sort_keys=True))
+        return 1
+    model = args.model or os.environ.get("HARNESS_LLM_MODEL") or "opencode-go/hy4-flash"
+    report: ReportIngestResult = asyncio.run(
+        ingest_reports(
+            reports_dir=Path(args.reports_dir),
+            snapshots_dir=Path(snapshots),
+            config_path=Path(config_path),
+            ontology_path=Path(ontology),
+            rules_path=Path(rules),
+            events_dir=Path(args.events_dir),
+            ledger_path=Path(args.ledger),
+            gaps_path=Path(args.gaps) if args.gaps else None,
+            model_identifier=model,
+            today=today,
         )
     )
     print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
@@ -735,6 +766,19 @@ def main():
     )
     label_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     label_parser.set_defaults(func=cmd_label_pending)
+
+    # report-ingest command
+    report_parser = subparsers.add_parser("report-ingest", help="Ingest run_goal alphaN reports")
+    report_parser.add_argument("--reports-dir", default=str(DEFAULT_OUTPUT_DIR))
+    report_parser.add_argument("--snapshots", default=None, help="Tool snapshot directory")
+    report_parser.add_argument("--events-dir", default=str(DEFAULT_REPORT_EVENTS))
+    report_parser.add_argument("--ledger", default=str(DEFAULT_REPORT_LEDGER))
+    report_parser.add_argument("--gaps", default=str(DEFAULT_GAPS))
+    report_parser.add_argument("--today", default=None, help="ISO date (default: today)")
+    report_parser.add_argument("--model", default=None)
+    report_parser.add_argument("--bundle-root", default=None)
+    report_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    report_parser.set_defaults(func=cmd_report_ingest)
 
     # import-legacy command
     legacy_parser = subparsers.add_parser("import-legacy", help="Import priors and legacy labels")

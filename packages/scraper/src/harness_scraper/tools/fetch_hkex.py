@@ -19,6 +19,8 @@ import pandas as pd
 from harness.tools.base import Tool, ToolContext
 from harness.types import ToolResult
 
+from harness_scraper.experience.tool_snapshots import save_tool_snapshot
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_VOLUME_THRESHOLD = 50_000_000
@@ -119,10 +121,12 @@ class FetchHKEXTool(Tool):
                 limit=limit,
             )
             self._consecutive_failures.pop(session_key, None)
+            content = self._format_stocks(stocks)
+            save_tool_snapshot(content, "fetch_hkex", "akshare:hk_spot", session_key)
             return ToolResult(
                 tool_call_id="",
                 success=True,
-                content=self._format_stocks(stocks),
+                content=content,
             )
         except FetchHKEXError as e:
             logger.error("HK spot data unavailable: %s", e)

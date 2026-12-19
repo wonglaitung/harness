@@ -14,6 +14,7 @@ from harness_scraper.experience.extract import ExtractionReport, extract_events
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import GapRecord, alias_gap_id, load_gaps, upsert_gaps
 from harness_scraper.experience.gate import validate_event
+from harness_scraper.experience.injection import build_asset_prompt
 from harness_scraper.experience.labels import LabelResult, PriceCase, compute_label, compute_labels
 from harness_scraper.experience.ledger import LabelRecord, load_ledger, upsert_labels
 from harness_scraper.experience.legacy import ImportReport, import_legacy
@@ -29,6 +30,7 @@ from harness_scraper.experience.promotion import (
 )
 from harness_scraper.experience.promotions import PromotionDrafts, build_promotion_jobs
 from harness_scraper.experience.proposals import PatchArtifact, propose_alias_patch
+from harness_scraper.experience.report import ReportIngestResult, ingest_reports
 from harness_scraper.experience.review import ReviewVerdict, validate_review
 from harness_scraper.experience.stats import (
     ExperienceReport,
@@ -51,6 +53,7 @@ __all__ = [
     "GateReport",
     "GapRecord",
     "ImportReport",
+    "ReportIngestResult",
     "LabelRecord",
     "LabelReport",
     "LabelResult",
@@ -65,6 +68,7 @@ __all__ = [
     "SnapshotMeta",
     "alias_gap_id",
     "capture_gaps",
+    "build_asset_prompt",
     "build_promotion_jobs",
     "compute_experience",
     "compute_label",
@@ -74,6 +78,7 @@ __all__ = [
     "emit_gate_event",
     "extract_events",
     "import_legacy",
+    "ingest_reports",
     "label_pending",
     "load_assets",
     "load_experience_stats",

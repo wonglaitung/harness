@@ -6,11 +6,12 @@ This follows the Loop Engineering paradigm from Harness SDK.
 """
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from harness import AgentHarness, GoalStatus
-from harness.loop import GoalConfig, GoalResult
+from harness.loop import GoalResult
 from harness.skills.base import Skill
 from harness.tools.base import Tool
 
@@ -92,6 +93,7 @@ class GoalAgent:
         tools: list[Tool] | None = None,
         skill: str | None = None,
         memory_path: str | Path | None = None,
+        asset_prompt: str | None = None,
     ):
         """
         Initialize Goal Agent.
@@ -101,6 +103,7 @@ class GoalAgent:
             tools: Optional custom tools (if None, auto-selected from skill)
             skill: Optional skill name (e.g., "ai-intelligence", "hk-stocks-alpha")
             memory_path: Optional memory file path for known entities
+            asset_prompt: Optional ontology/rules projection appended to the system prompt
         """
         self.config = config
         self.skill_name = skill
@@ -126,6 +129,8 @@ class GoalAgent:
         system_prompt = BASE_SYSTEM_PROMPT
         if self._skill:
             system_prompt += f"\n\n---\n\n# 已加载技能：{self._skill.name}\n\n{self._skill.content}"
+        if asset_prompt:
+            system_prompt += f"\n\n---\n\n{asset_prompt}"
 
         # Convert memory_path
         if memory_path:
@@ -192,7 +197,9 @@ class GoalAgent:
         if result.status == GoalStatus.ACHIEVED:
             logger.info(f"Goal achieved in {result.total_iterations} iterations")
         else:
-            logger.warning(f"Goal not achieved: {result.status} after {result.total_iterations} iterations")
+            logger.warning(
+                f"Goal not achieved: {result.status} after {result.total_iterations} iterations"
+            )
 
         return result
 

@@ -27,14 +27,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "packages" / "scraper" / "
 
 from harness import GoalStatus
 from harness_scraper.config import load_config
+from harness_scraper.experience.injection import build_asset_prompt
 from harness_scraper.goal_agent import GoalAgent
-from harness_scraper.tools import (
-    # AI intelligence tools
-    FetchRSSTool, FetchHNTool, FetchShowHNTool,
-    FetchGitHubTrendingTool, FetchURLTool, SaveOnePagerTool,
-    # Stock/financial tools
-    FetchHKEXTool, FetchFinancialNewsTool,
-)
 
 # Default output directory for One-Pagers
 DEFAULT_OUTPUT_DIR = Path(__file__).parent.parent / "output"
@@ -113,11 +107,19 @@ async def run_goal(
     # Load config
     config = load_config()
 
-    # Create GoalAgent
+    asset_prompt = None
+    if skill == "hk-stocks-alpha":
+        asset_prompt, digest = build_asset_prompt(
+            Path(__file__).parent.parent / "ontology" / "experience.yaml",
+            Path(__file__).parent.parent / "rules" / "experience_rules.yaml",
+        )
+        print(f"📦 Asset digest: {digest['projection'][:12]}")
+
     agent = GoalAgent(
         config=config,
         skill=skill,
         memory_path=output_dir / "MEMORY.md",
+        asset_prompt=asset_prompt,
     )
 
     # Get goal and criteria
@@ -140,7 +142,7 @@ async def run_goal(
         )
 
         elapsed = (datetime.now() - start_time).total_seconds()
-        print(f"\n=== Result ===")
+        print("\n=== Result ===")
         print(f"Status: {result.status}")
         print(f"Iterations: {result.total_iterations}")
         print(f"Elapsed: {elapsed:.1f}s")
