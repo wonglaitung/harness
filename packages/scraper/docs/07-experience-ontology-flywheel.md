@@ -33,7 +33,7 @@
 **验证基线**：`pytest packages/scraper/tests -q` 40/40 通过；ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 
 **残余风险与边界**：
-- 实时看板未做，当前可观测产物是 JSON 报告与 JSONL 事件日志。
+- 实时流式看板未做；已提供只读静态看板 `dashboard`，从账本/一致性/gate 日志/缺口池汇总 Markdown，重复运行输出一致，但不参与裁决。
 - 真实联通：在 OpenCode Go 网关用本地 Go key 验证 `opencode-go/hy4-flash`（提案）、`opencode-go/deepseek-v4.1-flash`（审查）、`opencode-go/hy4`、`opencode-go/deepseek-v4-pro` 均可用；`deepseek-flash` 不在 Go 模型集，返回 400，因此冻结配置保留 `deepseek-v4.1-flash`。单测仍用假客户端，不依赖外网。
 - `S` 仍需三个模型先产出事件 JSON 才能计算，CLI 只消费产物，不自动跑三模型。
 - 审计集切分与阈值由配置冻结；审计集退化会写 `frozen.json` 冻结晋升，但尚未用真实长周期数据验证统计功效。

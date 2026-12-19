@@ -261,6 +261,14 @@ harness-scraper experience-report --ledger experience/ledger.jsonl \
 
 `outputs.json` 是 `{model, fixture_id, event}` 数组；`eval/gate.yaml` 的 `metrics.consistency_models` 锁定固定模型集，只有三个模型都在且固定字段完全一致、理由非空且 ≥20 字的样本才计为一致。`experience-report --consistency-file` 直接读取该报告的 `S`，不再手工传 `--consistency`。
 
+### dashboard 命令（只读看板）
+
+```bash
+harness-scraper dashboard --out experience/DASHBOARD.md
+```
+
+从账本、一致性报告、gate 日志、缺口池与版本指针汇总 Markdown 看板：晋升指标（审计集已排除）、审计集单独报告、一致性明细、gate 判定/错误码、缺口分类与当前版本/冻结状态。看板只读不裁决，重复运行输出一致。
+
 ## 输出说明
 
 ### 运行输出

@@ -13,6 +13,7 @@ Usage:
     harness-scraper experience-report          # Report metrics (audit set excluded)
     harness-scraper propose <gap-id> --out dir # Ask LLM for an asset patch
     harness-scraper review <patch-id> <gap-id> # Ask reviewer LLM to adjudicate
+    harness-scraper dashboard                  # Render read-only Markdown dashboard
     harness-scraper consistency outputs.json   # Compute cross-model consistency S
     harness-scraper capture-gaps event.json    # Capture gate rejections as gaps
     harness-scraper flywheel job.json --apply  # Propose → review → promote
@@ -39,6 +40,7 @@ from harness_scraper.experience.agents import propose_patch_with_llm, review_pat
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.consistency import ModelOutput, compute_consistency
+from harness_scraper.experience.dashboard import render_dashboard
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import load_gaps
@@ -61,6 +63,7 @@ DEFAULT_GATE_CONFIG = SCRAPER_ROOT / "eval" / "gate.yaml"
 DEFAULT_LEDGER = SCRAPER_ROOT / "experience" / "ledger.jsonl"
 DEFAULT_BUNDLE_ROOT = SCRAPER_ROOT / "assets" / "ontology"
 DEFAULT_GAPS = SCRAPER_ROOT / "experience" / "gaps.jsonl"
+DEFAULT_DASHBOARD = SCRAPER_ROOT / "experience" / "DASHBOARD.md"
 
 
 def _resolved_assets(args) -> tuple[str, str, str]:
@@ -345,6 +348,24 @@ def cmd_review(args):
     return 0
 
 
+def cmd_dashboard(args):
+    """Render a read-only Markdown dashboard from experience artifacts."""
+    _, _, config_path = _resolved_assets(args)
+    markdown = render_dashboard(
+        ledger_path=Path(args.ledger),
+        config_path=Path(config_path),
+        consistency_path=Path(args.consistency) if args.consistency else None,
+        gate_log_path=Path(args.gate_log) if args.gate_log else None,
+        gaps_path=Path(args.gaps) if args.gaps else None,
+        bundle_root=Path(args.bundle_root) if args.bundle_root else None,
+    )
+    output = Path(args.out)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(markdown, encoding="utf-8")
+    print(json.dumps({"dashboard": str(output)}, sort_keys=True, ensure_ascii=False))
+    return 0
+
+
 def cmd_consistency(args):
     """Compute cross-model structured consistency from model output artifacts."""
     outputs = [
@@ -532,6 +553,17 @@ def main():
     review_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     review_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
     review_parser.set_defaults(func=cmd_review)
+
+    # dashboard command
+    dashboard_parser = subparsers.add_parser("dashboard", help="Render Markdown dashboard")
+    dashboard_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
+    dashboard_parser.add_argument("--consistency", default=None)
+    dashboard_parser.add_argument("--gate-log", default=str(DEFAULT_EVENT_LOG))
+    dashboard_parser.add_argument("--gaps", default=str(DEFAULT_GAPS))
+    dashboard_parser.add_argument("--out", default=str(DEFAULT_DASHBOARD))
+    dashboard_parser.add_argument("--bundle-root", default=None)
+    dashboard_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    dashboard_parser.set_defaults(func=cmd_dashboard)
 
     # consistency command
     consistency_parser = subparsers.add_parser("consistency", help="Compute cross-model S")

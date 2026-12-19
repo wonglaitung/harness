@@ -8,6 +8,7 @@ from harness_scraper.experience.consistency import (
     ModelOutput,
     compute_consistency,
 )
+from harness_scraper.experience.dashboard import render_dashboard
 from harness_scraper.experience.evalsets import EvalSample, EvalSplit, split_eval_sets
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import GapRecord, alias_gap_id, load_gaps, upsert_gaps
@@ -60,6 +61,7 @@ __all__ = [
     "load_ledger",
     "propose_alias_patch",
     "rollback",
+    "render_dashboard",
     "run_flywheel",
     "run_promotion",
     "split_eval_sets",
