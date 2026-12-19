@@ -242,6 +242,15 @@ harness-scraper review <patch-id> <gap-id> --patch-dir candidate/ --out review.j
 
 提案模型用 `eval/gate.yaml` 的 `review.proposer_model`（`opencode-go/hy4-flash`），审查模型用 `review.reviewer_model`（`opencode-go/deepseek-v4.1-flash`），端点由 `HARNESS_LLM_BASE_URL` / `HARNESS_LLM_API_KEY` 与既有会话头环境变量提供。两条命令只输出 `PatchArtifact` 与 `ReviewVerdict` 产物，供 `promote` 消费；模型自称的审查者身份不予采信，由配置强制注入。
 
+### capture-gaps / flywheel 命令
+
+```bash
+harness-scraper capture-gaps event.json --gaps experience/gaps.jsonl
+harness-scraper flywheel job.json --apply
+```
+
+`capture-gaps` 把 gate 的 `unknown_signal` / `unmapped` 自动写成缺口池记录（别名缺口需要事件 `provenance.suggested_signal` 给出目标信号）。`flywheel` 用一份 job JSON 串起「提案 → 独立审查 → 晋升裁决 → 版本原子切换」，任一步失败都不晋升。
+
 ## 输出说明
 
 ### 运行输出

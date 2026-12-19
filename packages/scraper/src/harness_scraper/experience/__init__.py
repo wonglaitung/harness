@@ -1,8 +1,10 @@
 """股票分析经验资产的 P0–P2 契约、闸门、指标与飞轮。"""
 
 from harness_scraper.experience.assets import AssetError, load_assets
+from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import GateConfig, load_gate_config
 from harness_scraper.experience.evalsets import EvalSample, EvalSplit, split_eval_sets
+from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import GapRecord, alias_gap_id, load_gaps, upsert_gaps
 from harness_scraper.experience.gate import validate_event
 from harness_scraper.experience.labels import LabelResult, PriceCase, compute_label, compute_labels
@@ -25,6 +27,7 @@ __all__ = [
     "EvalSample",
     "EvalSplit",
     "EventDocument",
+    "FlywheelJob",
     "GateConfig",
     "GateReport",
     "GapRecord",
@@ -38,6 +41,7 @@ __all__ = [
     "ReviewVerdict",
     "SnapshotMeta",
     "alias_gap_id",
+    "capture_gaps",
     "compute_label",
     "compute_labels",
     "compute_metrics",
@@ -48,6 +52,7 @@ __all__ = [
     "load_ledger",
     "propose_alias_patch",
     "rollback",
+    "run_flywheel",
     "run_promotion",
     "split_eval_sets",
     "upsert_gaps",

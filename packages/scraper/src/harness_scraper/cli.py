@@ -13,6 +13,8 @@ Usage:
     harness-scraper experience-report          # Report metrics (audit set excluded)
     harness-scraper propose <gap-id> --out dir # Ask LLM for an asset patch
     harness-scraper review <patch-id> <gap-id> # Ask reviewer LLM to adjudicate
+    harness-scraper capture-gaps event.json    # Capture gate rejections as gaps
+    harness-scraper flywheel job.json --apply  # Propose → review → promote
     harness-scraper promote job.json --apply   # Promote a validated asset patch
     harness-scraper config                    # Create default config
     harness-scraper config --show             # Show current config
@@ -33,8 +35,10 @@ from harness_scraper.agent import IntelAgent
 from harness_scraper.config import create_default_config_file, load_config
 from harness_scraper.experience import emit_gate_event, validate_event
 from harness_scraper.experience.agents import propose_patch_with_llm, review_patch_with_llm
+from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
+from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import load_gaps
 from harness_scraper.experience.labels import PriceCase, compute_labels
 from harness_scraper.experience.ledger import load_ledger, to_record, upsert_labels
@@ -334,6 +338,35 @@ def cmd_review(args):
     return 0
 
 
+def cmd_capture_gaps(args):
+    """Turn deterministic gate rejections into gap-pool records."""
+    ontology, rules, _ = _resolved_assets(args)
+    report = validate_event(
+        Path(args.event), Path(args.snapshots), Path(ontology), Path(rules)
+    )
+    gaps = capture_gaps(Path(args.event), report, Path(args.gaps))
+    print(
+        json.dumps(
+            {
+                "gate_ok": report.ok,
+                "captured": len(gaps),
+                "gap_ids": [item.gap_id for item in gaps],
+            },
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+    )
+    return 0
+
+
+def cmd_flywheel(args):
+    """Run propose → review → promotion adjudication in one step."""
+    job = FlywheelJob.model_validate(json.loads(Path(args.job).read_text(encoding="utf-8")))
+    report = run_flywheel(job, apply=args.apply)
+    print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
+    return 0 if report.ok else 1
+
+
 def cmd_promote(args):
     """Adjudicate a promotion job and optionally switch the version bundle."""
     job = PromotionJob.model_validate(json.loads(Path(args.job).read_text(encoding="utf-8")))
@@ -479,6 +512,22 @@ def main():
     review_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     review_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
     review_parser.set_defaults(func=cmd_review)
+
+    # capture-gaps command
+    capture_parser = subparsers.add_parser("capture-gaps", help="Capture gate rejections as gaps")
+    capture_parser.add_argument("event", help="Path to the event JSON file")
+    capture_parser.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOT_DIR))
+    capture_parser.add_argument("--gaps", default=str(DEFAULT_GAPS), help="Gap pool JSONL path")
+    capture_parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY))
+    capture_parser.add_argument("--rules", default=str(DEFAULT_RULES))
+    capture_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
+    capture_parser.set_defaults(func=cmd_capture_gaps)
+
+    # flywheel command
+    flywheel_parser = subparsers.add_parser("flywheel", help="Run the full promotion flywheel")
+    flywheel_parser.add_argument("job", help="Path to a flywheel job JSON")
+    flywheel_parser.add_argument("--apply", action="store_true", help="Switch the version bundle")
+    flywheel_parser.set_defaults(func=cmd_flywheel)
 
     # promote command
     promote_parser = subparsers.add_parser("promote", help="Adjudicate an asset promotion")

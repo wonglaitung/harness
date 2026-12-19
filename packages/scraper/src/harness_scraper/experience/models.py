@@ -75,6 +75,7 @@ class Provenance(BaseModel):
     prompt_hash: str
     skill_version: str
     run_id: str
+    suggested_signal: str | None = None
 
 
 class EventDocument(BaseModel):
