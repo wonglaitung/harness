@@ -231,7 +231,16 @@ harness-scraper experience-report --ledger experience/ledger.jsonl --consistency
 harness-scraper promote job.json --apply
 ```
 
-`job.json` 给出候选资产目录、审查结论、缺口事件、负例、快照目录、基线与恢复样本。命令校验别名冲突、独立审查、缺口是否闭合、负例是否仍被拒、`ΔQ` bootstrap 下界与硬门槛；通过才以 `assets/ontology/v/<版本>/` 整体写入并原子切换 `current` 符号链接。审计集退化会写 `frozen.json` 冻结后续晋升；`rollback(root, version)` 可切回旧版本。当前别名提案由确定性代码生成，LLM 提案走同一 `PatchArtifact` 接口，尚未在 CLI 内自动调用模型。
+`job.json` 给出候选资产目录、审查结论、缺口事件、负例、快照目录、基线与恢复样本。命令校验别名冲突、独立审查、缺口是否闭合、负例是否仍被拒、`ΔQ` bootstrap 下界与硬门槛；通过才以 `assets/ontology/v/<版本>/` 整体写入并原子切换 `current` 符号链接。审计集退化会写 `frozen.json` 冻结后续晋升；`rollback(root, version)` 可切回旧版本。
+
+### propose / review 命令（LLM 接线）
+
+```bash
+harness-scraper propose <gap-id> --gaps experience/gaps.jsonl --out candidate/
+harness-scraper review <patch-id> <gap-id> --patch-dir candidate/ --out review.json
+```
+
+提案模型用 `eval/gate.yaml` 的 `review.proposer_model`（`opencode-go/hy4-flash`），审查模型用 `review.reviewer_model`（`opencode-go/deepseek-v4.1-flash`），端点由 `HARNESS_LLM_BASE_URL` / `HARNESS_LLM_API_KEY` 与既有会话头环境变量提供。两条命令只输出 `PatchArtifact` 与 `ReviewVerdict` 产物，供 `promote` 消费；模型自称的审查者身份不予采信，由配置强制注入。
 
 ## 输出说明
 

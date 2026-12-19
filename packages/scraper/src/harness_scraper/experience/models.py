@@ -2,45 +2,14 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
-class SignalType(StrEnum):
-    HK_STOCK_CONNECT_INFLOW = "hk_stock_connect_inflow"
-    BUYBACK_WAVE = "buyback_wave"
-    GAME_LICENSE = "game_license"
-    INDEX_INCLUSION = "index_inclusion"
-    SECTOR_RESONANCE = "sector_resonance"
-    ANALYST_UPGRADE = "analyst_upgrade"
-    BEAR_BULL_CERT = "bear_bull_cert"
-
-
-class Direction(StrEnum):
-    BULLISH = "看多"
-    BEARISH = "看空"
-    OBSERVE = "观望"
-    UNVERIFIED = "待验证"
-
-
-class MacroDirection(StrEnum):
-    HIKE_UNENDED = "hike_unended"
-    PAUSE = "pause"
-    CUT_CYCLE = "cut_cycle"
-
-
-class SourceGrade(StrEnum):
-    OFFICIAL = "A"
-    MEDIA = "B"
-    SECONDARY = "C"
-
-
-class ParserName(StrEnum):
-    AMOUNT = "amount_regex_v1"
-    DATE = "date_iso_v1"
-    TEXT = "text_exact_v1"
+Direction = Literal["看多", "看空", "观望", "待验证"]
+MacroDirection = Literal["hike_unended", "pause", "cut_cycle"]
+SourceGrade = Literal["A", "B", "C"]
+ParserName = Literal["amount_regex_v1", "date_iso_v1", "text_exact_v1"]
 
 
 class Subject(BaseModel):

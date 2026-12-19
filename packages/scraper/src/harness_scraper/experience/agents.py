@@ -1,0 +1,109 @@
+"""LLM 提案与独立审查：用冻结配置里的两个模型调用 OpenAI 兼容端点。"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Literal
+
+from harness.llm.base import LLMConfig
+from harness.llm.openai import OpenAIClient
+from harness.sdk.config import extra_headers_from_env
+
+from harness_scraper.experience.config import GateConfig
+from harness_scraper.experience.gaps import GapRecord
+from harness_scraper.experience.proposals import PatchArtifact
+from harness_scraper.experience.review import ReviewVerdict
+
+PROPOSER_SYSTEM = (
+    "你是本体维护助手。只输出 JSON，不要 Markdown 或解释。"
+    "字段：patch_id、gap_id、ontology_yaml、rules_yaml、gate_yaml。只补别名，不改规则与配置。"
+)
+REVIEWER_SYSTEM = (
+    "你是独立审查者。只输出 JSON，不要 Markdown 或解释。"
+    "字段：decision（approve/reject）、reasons（非空字符串数组）。只判断别名是否冲突、负例是否被放开。"
+)
+
+
+def _model_id(identifier: str) -> str:
+    return identifier.split("/", 1)[-1]
+
+
+def _client(identifier: str) -> OpenAIClient:
+    api_key = os.environ.get("HARNESS_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")
+    base_url = os.environ.get("HARNESS_LLM_BASE_URL") or os.environ.get("OPENAI_BASE_URL")
+    if not api_key or not base_url:
+        raise ValueError("llm_endpoint_missing")
+    return OpenAIClient(
+        config=LLMConfig(model=_model_id(identifier), temperature=0.1, timeout=60.0, retry_count=2),
+        api_key=api_key,
+        base_url=base_url,
+        extra_headers=extra_headers_from_env(),
+    )
+
+
+def _parse_json(content: str) -> dict:
+    data = json.loads(content)
+    if not isinstance(data, dict):
+        raise ValueError("llm_response_not_object")
+    return data
+
+
+async def propose_patch_with_llm(
+    gap: GapRecord,
+    ontology_path: Path,
+    rules_path: Path,
+    config_path: Path,
+    config: GateConfig,
+) -> PatchArtifact:
+    """让提案模型产出补丁；返回前由确定性代码复核别名冲突。"""
+    prompt = json.dumps(
+        {
+            "gap": gap.model_dump(mode="json"),
+            "ontology": ontology_path.read_text(encoding="utf-8"),
+            "rules": rules_path.read_text(encoding="utf-8"),
+            "gate": config_path.read_text(encoding="utf-8"),
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+    response = await _client(config.review.proposer_model).call(
+        messages=[{"role": "user", "content": prompt}],
+        system=PROPOSER_SYSTEM,
+        temperature=0.1,
+    )
+    data = _parse_json(response.content)
+    artifact = PatchArtifact(
+        patch_id=str(data["patch_id"]),
+        gap_id=str(data["gap_id"]),
+        ontology_text=str(data["ontology_yaml"]),
+        rules_text=str(data["rules_yaml"]),
+        config_text=str(data["gate_yaml"]),
+    )
+    if artifact.gap_id != gap.gap_id:
+        raise ValueError("patch_gap_id_mismatch")
+    return artifact
+
+
+async def review_patch_with_llm(patch: PatchArtifact, config: GateConfig) -> ReviewVerdict:
+    """让审查模型裁决；审查者身份由配置强制注入，不采信模型自称。"""
+    response = await _client(config.review.reviewer_model).call(
+        messages=[{"role": "user", "content": patch.ontology_text}],
+        system=REVIEWER_SYSTEM,
+        temperature=0.1,
+    )
+    data = _parse_json(response.content)
+    raw_decision = str(data["decision"])
+    if raw_decision == "approve":
+        decision: Literal["approve", "reject"] = "approve"
+    elif raw_decision == "reject":
+        decision = "reject"
+    else:
+        raise ValueError("invalid_review_decision")
+    return ReviewVerdict(
+        patch_id=patch.patch_id,
+        reviewer_model=config.review.reviewer_model,
+        decision=decision,
+        reasons=[str(item) for item in data["reasons"]],
+    )

@@ -11,6 +11,8 @@ Usage:
     harness-scraper compute-labels cases.json # Compute frozen labels
     harness-scraper ledger-apply cases.json   # Upsert labels into ledger
     harness-scraper experience-report          # Report metrics (audit set excluded)
+    harness-scraper propose <gap-id> --out dir # Ask LLM for an asset patch
+    harness-scraper review <patch-id> <gap-id> # Ask reviewer LLM to adjudicate
     harness-scraper promote job.json --apply   # Promote a validated asset patch
     harness-scraper config                    # Create default config
     harness-scraper config --show             # Show current config
@@ -30,12 +32,15 @@ from harness import GoalStatus
 from harness_scraper.agent import IntelAgent
 from harness_scraper.config import create_default_config_file, load_config
 from harness_scraper.experience import emit_gate_event, validate_event
+from harness_scraper.experience.agents import propose_patch_with_llm, review_patch_with_llm
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
+from harness_scraper.experience.gaps import load_gaps
 from harness_scraper.experience.labels import PriceCase, compute_labels
 from harness_scraper.experience.ledger import load_ledger, to_record, upsert_labels
 from harness_scraper.experience.metrics import bootstrap_delta, compute_metrics
 from harness_scraper.experience.promotion import PromotionJob, run_promotion
+from harness_scraper.experience.proposals import PatchArtifact
 from harness_scraper.goal_agent import REPO_SKILL_DIR, GoalAgent
 
 SCRAPER_ROOT = Path(__file__).parents[2]
@@ -49,6 +54,7 @@ DEFAULT_EVENT_LOG = SCRAPER_ROOT / "experience" / "events.jsonl"
 DEFAULT_GATE_CONFIG = SCRAPER_ROOT / "eval" / "gate.yaml"
 DEFAULT_LEDGER = SCRAPER_ROOT / "experience" / "ledger.jsonl"
 DEFAULT_BUNDLE_ROOT = SCRAPER_ROOT / "assets" / "ontology"
+DEFAULT_GAPS = SCRAPER_ROOT / "experience" / "gaps.jsonl"
 
 
 def _resolved_assets(args) -> tuple[str, str, str]:
@@ -287,6 +293,47 @@ def cmd_experience_report(args):
     return 0
 
 
+def cmd_propose(args):
+    """Ask the configured proposer model for an asset patch."""
+    ontology, rules, config_path = _resolved_assets(args)
+    gaps = [item for item in load_gaps(Path(args.gaps)) if item.gap_id == args.gap_id]
+    if not gaps:
+        print(json.dumps({"error": "gap_not_found"}, sort_keys=True))
+        return 1
+    config = load_gate_config(Path(config_path))
+    patch = asyncio.run(
+        propose_patch_with_llm(gaps[0], Path(ontology), Path(rules), Path(config_path), config)
+    )
+    output = Path(args.out)
+    output.mkdir(parents=True, exist_ok=True)
+    for name, text in (
+        ("ontology.yaml", patch.ontology_text),
+        ("rules.yaml", patch.rules_text),
+        ("gate.yaml", patch.config_text),
+    ):
+        (output / name).write_text(text, encoding="utf-8")
+    print(json.dumps({"patch_id": patch.patch_id, "gap_id": patch.gap_id}, sort_keys=True))
+    return 0
+
+
+def cmd_review(args):
+    """Ask the configured reviewer model to adjudicate a patch."""
+    _, _, config_path = _resolved_assets(args)
+    config = load_gate_config(Path(config_path))
+    patch_dir = Path(args.patch_dir)
+    patch = PatchArtifact(
+        patch_id=args.patch_id,
+        gap_id=args.gap_id,
+        ontology_text=(patch_dir / "ontology.yaml").read_text(encoding="utf-8"),
+        rules_text=(patch_dir / "rules.yaml").read_text(encoding="utf-8"),
+        config_text=(patch_dir / "gate.yaml").read_text(encoding="utf-8"),
+    )
+    verdict = asyncio.run(review_patch_with_llm(patch, config))
+    Path(args.out).write_text(verdict.model_dump_json(), encoding="utf-8")
+    print(json.dumps(verdict.model_dump(mode="json"), sort_keys=True, ensure_ascii=False))
+    return 0
+
+
 def cmd_promote(args):
     """Adjudicate a promotion job and optionally switch the version bundle."""
     job = PromotionJob.model_validate(json.loads(Path(args.job).read_text(encoding="utf-8")))
@@ -411,6 +458,27 @@ def main():
     )
     report_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
     report_parser.set_defaults(func=cmd_experience_report)
+
+    # propose command
+    propose_parser = subparsers.add_parser("propose", help="Ask LLM for an asset patch")
+    propose_parser.add_argument("gap_id", help="Gap ID from the gap pool")
+    propose_parser.add_argument("--gaps", default=str(DEFAULT_GAPS), help="Gap pool JSONL path")
+    propose_parser.add_argument("--out", required=True, help="Patch output directory")
+    propose_parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY))
+    propose_parser.add_argument("--rules", default=str(DEFAULT_RULES))
+    propose_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    propose_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
+    propose_parser.set_defaults(func=cmd_propose)
+
+    # review command
+    review_parser = subparsers.add_parser("review", help="Ask reviewer LLM to adjudicate")
+    review_parser.add_argument("patch_id", help="Patch ID under review")
+    review_parser.add_argument("gap_id", help="Gap ID the patch addresses")
+    review_parser.add_argument("--patch-dir", required=True, help="Patch artifact directory")
+    review_parser.add_argument("--out", required=True, help="Review verdict JSON path")
+    review_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    review_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
+    review_parser.set_defaults(func=cmd_review)
 
     # promote command
     promote_parser = subparsers.add_parser("promote", help="Adjudicate an asset promotion")

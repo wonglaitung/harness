@@ -6,21 +6,13 @@ import hashlib
 import json
 import re
 from decimal import Decimal, InvalidOperation
-from enum import Enum
 from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 
 from harness_scraper.experience.assets import AssetError, Assets, load_assets
-from harness_scraper.experience.models import (
-    Direction,
-    EventDocument,
-    GateCheck,
-    GateReport,
-    ParserName,
-    SnapshotMeta,
-)
+from harness_scraper.experience.models import EventDocument, GateCheck, GateReport, SnapshotMeta
 
 _AMOUNT_PATTERN = re.compile(r"(\d+(?:\.\d+)?)\s*(亿|万)?港元")
 _DATE_PATTERN = re.compile(r"(\d{4})-(\d{2})-(\d{2})|(?:(\d{4})年(\d{1,2})月(\d{1,2})日)")
@@ -84,15 +76,14 @@ def _parse_text(text: str) -> str:
 
 
 _PARSERS = {
-    ParserName.AMOUNT: _parse_amount,
-    ParserName.DATE: _parse_date,
-    ParserName.TEXT: _parse_text,
+    "amount_regex_v1": _parse_amount,
+    "date_iso_v1": _parse_date,
+    "text_exact_v1": _parse_text,
 }
 
 
 def _fact_value(event: EventDocument, field: str) -> Any:
-    value = getattr(event.facts, field)
-    return value.value if isinstance(value, Enum) else value
+    return getattr(event.facts, field)
 
 
 def _load_snapshot(snapshot_id: str, snapshot_dir: Path) -> tuple[str | None, GateCheck]:
@@ -159,12 +150,12 @@ def _check_logic(event: EventDocument, assets: Assets) -> GateCheck:
     elif spec.requires_effective_date and event.facts.effective_date is None:
         errors.append("missing_effective_date")
 
-    direction = event.judgment.direction.value
-    macro = event.judgment.macro_direction.value
+    direction = event.judgment.direction
+    macro = event.judgment.macro_direction
     if macro in rules.macro_veto_directions and direction in rules.vetoed_directions:
         errors.append("macro_veto")
-    if direction in {Direction.BULLISH.value, Direction.BEARISH.value}:
-        if event.facts.source_grade.value not in rules.directional_grades:
+    if direction in {"看多", "看空"}:
+        if event.facts.source_grade not in rules.directional_grades:
             errors.append("source_grade_downgrade")
         missing = [
             field for field in rules.required_fields if _fact_value(event, field) in (None, "")
@@ -176,7 +167,7 @@ def _check_logic(event: EventDocument, assets: Assets) -> GateCheck:
         errors.append("position_cap_exceeded")
     if event.conflicts and direction in rules.conflict_forbidden:
         errors.append("unresolved_conflict")
-    abstaining = {Direction.OBSERVE.value, Direction.UNVERIFIED.value}
+    abstaining = {"观望", "待验证"}
     if direction in abstaining and not event.judgment.abstain_reason:
         errors.append("abstain_reason_missing")
     if len(set(event.links)) != len(event.links) or any(not link for link in event.links):

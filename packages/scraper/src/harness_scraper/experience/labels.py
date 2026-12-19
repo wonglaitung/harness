@@ -10,8 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from harness_scraper.experience.config import GateConfig
 from harness_scraper.experience.models import Direction
 
-_ABSTAIN = {Direction.OBSERVE.value, Direction.UNVERIFIED.value}
-_DIRECTIONAL = {Direction.BULLISH.value, Direction.BEARISH.value}
+_ABSTAIN = {"观望", "待验证"}
 
 
 class PriceCase(BaseModel):
@@ -71,7 +70,7 @@ def _abstain_result(case: PriceCase, config: GateConfig) -> LabelResult:
 
 def compute_label(case: PriceCase, config: GateConfig) -> LabelResult:
     """计算单个样本的可复算标签；不读时钟、不调用外部服务。"""
-    if case.direction.value in _ABSTAIN:
+    if case.direction in _ABSTAIN:
         return _abstain_result(case, config)
 
     reasons: list[str] = []
@@ -98,7 +97,7 @@ def compute_label(case: PriceCase, config: GateConfig) -> LabelResult:
     clip = config.label_spec.thresholds.excess_clip
     excess = max(-clip, min(clip, raw))
     thresholds = config.label_spec.thresholds
-    bullish = case.direction.value == Direction.BULLISH.value
+    bullish = case.direction == "看多"
     hit = excess >= thresholds.hit if bullish else excess <= -thresholds.hit
     adverse = excess <= thresholds.adverse if bullish else excess >= -thresholds.adverse
     return LabelResult(
