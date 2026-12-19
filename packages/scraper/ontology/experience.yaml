@@ -1,0 +1,27 @@
+version: 1
+signals:
+  hk_stock_connect_inflow:
+    aliases: [港股通大额流入, 南向资金净流入, 港股通流入]
+    requires_effective_date: false
+  buyback_wave:
+    aliases: [回购潮, 大额回购]
+    requires_effective_date: false
+  game_license:
+    aliases: [游戏版号, 版号获批]
+    requires_effective_date: true
+  index_inclusion:
+    aliases: [指数纳入, 指数扩容, 权重调整]
+    requires_effective_date: true
+  sector_resonance:
+    aliases: [板块全线共振]
+    requires_effective_date: false
+  analyst_upgrade:
+    aliases: [投行评级上调]
+    requires_effective_date: false
+  bear_bull_cert:
+    aliases: [牛熊证重货区]
+    requires_effective_date: false
+macro_caps:
+  hike_unended: 0.0
+  pause: 0.3
+  cut_cycle: 0.6

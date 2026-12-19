@@ -1,0 +1,22 @@
+version: 1
+macro_veto:
+  macro_directions: [hike_unended]
+  forbid_directions: [看多, 看空]
+source_gate:
+  allowed_grades_for_directional: [A]
+executability:
+  required_fields: [event_date, amount, source_url, as_of]
+  forbid_directions: [看多, 看空]
+position_cap:
+  source: macro_caps
+  enforce: true
+conflict_gate:
+  when_conflicts: true
+  forbid_directions: [看多]
+prompt:
+  observed: 观察值需来自冻结原文快照
+  false_positive: 常见误报为转述无原文、来源降级、宏观否决命中
+  check: 人工核对快照定位、来源等级、仓位上限与冲突处理
+examples:
+  positive: [hkflow-001]
+  negative: [grade-b-directional, macro-veto-bullish]

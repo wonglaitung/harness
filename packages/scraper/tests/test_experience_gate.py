@@ -1,0 +1,233 @@
+"""P0 闸门测试：格式/事实/逻辑三维拦截、重放一致性与结构化日志。"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from argparse import Namespace
+from pathlib import Path
+
+import pytest
+from harness.tools import PermissionSet
+from harness.tools.base import ToolContext
+from harness_scraper.agent import IntelAgent
+from harness_scraper.cli import DEFAULT_ONTOLOGY, DEFAULT_RULES, cmd_gate_event
+from harness_scraper.config import ScraperConfig
+from harness_scraper.experience import AssetError, load_assets, validate_event
+from harness_scraper.goal_agent import GoalAgent
+
+SNAPSHOT_TEXT = "财联社 2026-06-13 14:30 报道：港股通今日净流入 8.5亿港元，南向资金持续加仓。"
+
+
+def _event_fixture(tmp_path: Path) -> tuple[Path, Path]:
+    snapshot_dir = tmp_path / "snapshots" / "snap-001"
+    snapshot_dir.mkdir(parents=True, exist_ok=True)
+    snapshot_path = snapshot_dir / "snapshot.txt"
+    snapshot_path.write_text(SNAPSHOT_TEXT, encoding="utf-8")
+    meta = {
+        "url": "https://www.cls.cn/detail/1",
+        "fetched_at": "2026-06-13T15:00:00+08:00",
+        "sha256": hashlib.sha256(snapshot_path.read_bytes()).hexdigest(),
+        "encoding": "utf-8",
+        "char_count": len(SNAPSHOT_TEXT),
+    }
+    (snapshot_dir / "snapshot.meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+    amount_quote = "8.5亿港元"
+    amount_start = SNAPSHOT_TEXT.index(amount_quote)
+    date_start = SNAPSHOT_TEXT.index("2026-06-13")
+    event = {
+        "event_id": "hkflow|00700|2026-06-13|cls-1",
+        "signal": "hk_stock_connect_inflow",
+        "subject": {"type": "stock", "code": "00700"},
+        "facts": {
+            "event_date": "2026-06-13",
+            "effective_date": None,
+            "amount": 850000000,
+            "unit": "HKD",
+            "source_grade": "A",
+            "source_url": "https://www.cls.cn/detail/1",
+            "as_of": "2026-06-13T16:00:00+08:00",
+        },
+        "evidence": [
+            {
+                "field": "amount",
+                "snapshot_id": "snap-001",
+                "locator": {
+                    "char_start": amount_start,
+                    "char_end": amount_start + len(amount_quote),
+                },
+                "quote": amount_quote,
+                "parsed_value": 850000000,
+                "parser": "amount_regex_v1",
+            },
+            {
+                "field": "event_date",
+                "snapshot_id": "snap-001",
+                "locator": {"char_start": date_start, "char_end": date_start + len("2026-06-13")},
+                "quote": "2026-06-13",
+                "parsed_value": "2026-06-13",
+                "parser": "date_iso_v1",
+            },
+        ],
+        "judgment": {
+            "direction": "看多",
+            "macro_direction": "pause",
+            "position_cap": 0.3,
+            "horizon": 10,
+            "abstain_reason": None,
+            "rationale": "南向资金持续净流入且数据来自官方渠道，属于可执行的右侧确认信号。",
+        },
+        "links": [],
+        "unmapped": [],
+        "findings": [],
+        "conflicts": [],
+        "provenance": {
+            "model": "test-model",
+            "prompt_hash": "hash-1",
+            "skill_version": "0.1.0",
+            "run_id": "run-1",
+        },
+    }
+    event_path = tmp_path / "event.json"
+    event_path.write_text(json.dumps(event, ensure_ascii=False), encoding="utf-8")
+    return event_path, tmp_path / "snapshots"
+
+
+def _validate(event_path: Path, snapshot_dir: Path):
+    return validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES)
+
+
+def _rewrite(event_path: Path, mutate) -> None:
+    data = json.loads(event_path.read_text(encoding="utf-8"))
+    mutate(data)
+    event_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def test_valid_event_passes_and_replay_is_deterministic(tmp_path):
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    first = _validate(event_path, snapshot_dir)
+    second = _validate(event_path, snapshot_dir)
+
+    assert first.ok
+    assert first.errors == []
+    first_json = json.dumps(first.model_dump(), sort_keys=True, ensure_ascii=False)
+    second_json = json.dumps(second.model_dump(), sort_keys=True, ensure_ascii=False)
+    assert first_json == second_json
+
+
+def test_quote_and_value_mismatch_are_rejected(tmp_path):
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    _rewrite(event_path, lambda data: data["evidence"][0].update(quote="9.9亿港元"))
+    quote_report = _validate(event_path, snapshot_dir)
+    assert "evidence_quote_mismatch" in quote_report.errors
+
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    _rewrite(event_path, lambda data: data["evidence"][0].update(parsed_value=1))
+    declared_report = _validate(event_path, snapshot_dir)
+    assert "evidence_declared_value_mismatch" in declared_report.errors
+
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    _rewrite(event_path, lambda data: data["facts"].update(amount=1))
+    fact_report = _validate(event_path, snapshot_dir)
+    assert "evidence_value_mismatch" in fact_report.errors
+
+
+def test_snapshot_hash_mismatch_is_rejected(tmp_path):
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    snapshot_path = snapshot_dir / "snap-001" / "snapshot.txt"
+    snapshot_path.write_text(SNAPSHOT_TEXT + "篡改", encoding="utf-8")
+    report = _validate(event_path, snapshot_dir)
+    assert "snapshot_hash_mismatch" in report.errors
+
+
+def test_source_grade_and_macro_gate_are_enforced(tmp_path):
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    _rewrite(event_path, lambda data: data["facts"].update(source_grade="B"))
+    assert "source_grade_downgrade" in _validate(event_path, snapshot_dir).errors
+
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    _rewrite(
+        event_path,
+        lambda data: data["judgment"].update(macro_direction="hike_unended", position_cap=0.9),
+    )
+    errors = _validate(event_path, snapshot_dir).errors
+    assert "macro_veto" in errors
+    assert "position_cap_exceeded" in errors
+
+
+def test_structured_log_records_decision_without_raw_content(tmp_path, capsys):
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    log_path = tmp_path / "events.jsonl"
+    args = Namespace(
+        event=str(event_path),
+        snapshots=str(snapshot_dir),
+        ontology=str(DEFAULT_ONTOLOGY),
+        rules=str(DEFAULT_RULES),
+        run_id="replay-1",
+        log=str(log_path),
+        no_log=False,
+        json=True,
+    )
+    assert cmd_gate_event(args) == 0
+    capsys.readouterr()
+
+    lines = log_path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    record = json.loads(lines[0])
+    assert record["decision"] == "pass"
+    assert record["run_id"] == "replay-1"
+    assert record["event_id"] == "hkflow|00700|2026-06-13|cls-1"
+    assert "8.5亿港元" not in lines[0]
+
+
+def test_temperature_is_passed_to_harness(monkeypatch):
+    captured: list[float] = []
+
+    class FakeHarness:
+        def __init__(self, **kwargs):
+            captured.append(kwargs["temperature"])
+
+    monkeypatch.setattr("harness_scraper.agent.AgentHarness", FakeHarness)
+    IntelAgent(config=ScraperConfig())
+
+    monkeypatch.setattr("harness_scraper.goal_agent.AgentHarness", FakeHarness)
+    GoalAgent(config=ScraperConfig())
+
+    assert captured == [0.1, 0.1]
+
+
+def test_alias_conflict_is_a_hard_failure(tmp_path):
+    ontology = tmp_path / "ontology.yaml"
+    ontology.write_text(
+        "version: 1\n"
+        "signals:\n"
+        "  a:\n    aliases: [重复别名]\n    requires_effective_date: false\n"
+        "  b:\n    aliases: [重复别名]\n    requires_effective_date: false\n"
+        "macro_caps:\n  pause: 0.3\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(AssetError, match="alias_conflict"):
+        load_assets(ontology, DEFAULT_RULES)
+
+
+async def test_one_pager_still_renders(tmp_path, monkeypatch):
+    from harness_scraper.tools import SaveOnePagerTool
+
+    module = "harness_scraper.tools.save_one_pager"
+    monkeypatch.setattr(f"{module}.DEFAULT_OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(f"{module}.MEMORY_PATH", tmp_path / "MEMORY.md")
+    context = ToolContext(
+        session_id="smoke",
+        working_directory=tmp_path,
+        permissions=PermissionSet.full_access(),
+    )
+    arguments = {
+        "title": "腾讯 - 回购",
+        "content": "# 腾讯控股\n\n回购公告内容",
+        "domain": "stocks",
+        "filename": "00700",
+    }
+    result = await SaveOnePagerTool().execute(arguments, context)
+    assert result.success
+    assert list(tmp_path.glob("*/stocks/00700.md"))

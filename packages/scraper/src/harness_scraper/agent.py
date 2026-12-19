@@ -153,6 +153,7 @@ class IntelAgent:
             model=config.llm.model,
             api_key=config.llm.api_key,
             base_url=config.llm.base_url,
+            temperature=config.llm.temperature,
             extra_headers=config.llm.extra_headers,
             provider="openai",  # All compatible APIs use OpenAI provider
             tools=tools,

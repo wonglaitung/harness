@@ -191,6 +191,21 @@ Usage:
   harness-scraper --skill hk-stocks-alpha
 ```
 
+### gate-event 命令（P0 试点）
+
+对结构化事件 JSON 做确定性三维校验（格式/事实/逻辑），通过后返回 0，拒绝返回 1。
+
+```bash
+harness-scraper gate-event output/2026-06-13/stocks/event.json \
+  --snapshots experience/snapshots \
+  --run-id replay-1 \
+  --json
+```
+
+- `--snapshots` / `--ontology` / `--rules` 可覆盖冻结资产路径；默认取仓库内 `experience/snapshots`、`ontology/experience.yaml`、`rules/experience_rules.yaml`。
+- 每次校验追加一行结构化日志到 `experience/events.jsonl`，只记 `run_id`、`event_id`、判定与错误码，不记正文；`--no-log` 可关闭。
+- 证据必须由 `snapshot_id` + `locator`（字符区间）逐字定位，并由确定性 parser 解析后与 `facts` 字段比对；哈希不符、引文错位、数值不符、来源降级、宏观否决命中、仓位越限均会拒绝。
+
 ## 输出说明
 
 ### 运行输出

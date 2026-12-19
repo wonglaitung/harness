@@ -7,6 +7,7 @@ Usage:
     harness-scraper --skill hk-stocks-alpha   # Run with HK stocks skill
     harness-scraper goal "extract 3 AI paradigms"  # Goal-driven execution
     harness-scraper agent "prompt"            # One-shot agent execution
+    harness-scraper gate-event event.json     # Validate a structured event
     harness-scraper config                    # Create default config
     harness-scraper config --show             # Show current config
     harness-scraper skills                    # List available skills
@@ -14,17 +15,26 @@ Usage:
 
 import argparse
 import asyncio
+import json
 import logging
 import sys
 from pathlib import Path
 
 from harness import GoalStatus
-from harness_scraper.config import load_config, create_default_config_file
-from harness_scraper.goal_agent import GoalAgent, REPO_SKILL_DIR
+
 from harness_scraper.agent import IntelAgent
+from harness_scraper.config import create_default_config_file, load_config
+from harness_scraper.experience import emit_gate_event, validate_event
+from harness_scraper.goal_agent import REPO_SKILL_DIR, GoalAgent
+
+SCRAPER_ROOT = Path(__file__).parents[2]
 
 # Default output directory for One-Pagers
-DEFAULT_OUTPUT_DIR = Path(__file__).parent.parent.parent / "output"
+DEFAULT_OUTPUT_DIR = SCRAPER_ROOT / "output"
+DEFAULT_SNAPSHOT_DIR = SCRAPER_ROOT / "experience" / "snapshots"
+DEFAULT_ONTOLOGY = SCRAPER_ROOT / "ontology" / "experience.yaml"
+DEFAULT_RULES = SCRAPER_ROOT / "rules" / "experience_rules.yaml"
+DEFAULT_EVENT_LOG = SCRAPER_ROOT / "experience" / "events.jsonl"
 
 
 def setup_logging(verbose: bool = False):
@@ -139,6 +149,37 @@ def cmd_agent(args):
     print(result.content)
 
 
+def cmd_gate_event(args):
+    """Validate a structured event against frozen snapshots and rules."""
+    event_path = Path(args.event)
+    report = validate_event(
+        event_path=event_path,
+        snapshot_dir=Path(args.snapshots),
+        ontology_path=Path(args.ontology),
+        rules_path=Path(args.rules),
+    )
+
+    event_id = ""
+    try:
+        event_id = json.loads(event_path.read_text(encoding="utf-8")).get("event_id", "")
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+        event_id = ""
+    if event_id and not args.no_log:
+        emit_gate_event(report, args.run_id or "manual", event_id, Path(args.log))
+
+    if args.json:
+        print(json.dumps(report.model_dump(), sort_keys=True, ensure_ascii=False))
+    else:
+        print(f"gate: {'PASS' if report.ok else 'REJECT'}")
+        for check in report.checks:
+            print(f"  {check.id}: {'ok' if check.passed else check.detail}")
+        for error in report.errors:
+            print(f"  error: {error}")
+        for warning in report.warnings:
+            print(f"  warning: {warning}")
+    return 0 if report.ok else 1
+
+
 def cmd_config(args):
     """Manage config"""
     if args.show:
@@ -205,6 +246,22 @@ def main():
     agent_parser.add_argument("prompt", nargs="?", help="Custom prompt")
     agent_parser.set_defaults(func=cmd_agent)
 
+    # gate-event command
+    gate_parser = subparsers.add_parser("gate-event", help="Validate a structured event")
+    gate_parser.add_argument("event", help="Path to the event JSON file")
+    gate_parser.add_argument(
+        "--snapshots", default=str(DEFAULT_SNAPSHOT_DIR), help="Frozen snapshot directory"
+    )
+    gate_parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY), help="Ontology YAML path")
+    gate_parser.add_argument("--rules", default=str(DEFAULT_RULES), help="Rules YAML path")
+    gate_parser.add_argument("--run-id", default=None, help="Run ID written to structured log")
+    gate_parser.add_argument(
+        "--log", default=str(DEFAULT_EVENT_LOG), help="Structured event log path"
+    )
+    gate_parser.add_argument("--no-log", action="store_true", help="Do not append to the event log")
+    gate_parser.add_argument("--json", action="store_true", help="Print machine-readable report")
+    gate_parser.set_defaults(func=cmd_gate_event)
+
     # config command
     config_parser = subparsers.add_parser("config", help="Manage configuration")
     config_parser.add_argument("--show", action="store_true", help="Show current config")
@@ -226,7 +283,7 @@ def main():
             args.skill = "ai-intelligence"
         args.func = cmd_goal
 
-    args.func(args)
+    sys.exit(args.func(args))
 
 
 if __name__ == "__main__":
