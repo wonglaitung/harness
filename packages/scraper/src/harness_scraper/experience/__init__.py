@@ -3,6 +3,11 @@
 from harness_scraper.experience.assets import AssetError, load_assets
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import GateConfig, load_gate_config
+from harness_scraper.experience.consistency import (
+    ConsistencyReport,
+    ModelOutput,
+    compute_consistency,
+)
 from harness_scraper.experience.evalsets import EvalSample, EvalSplit, split_eval_sets
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import GapRecord, alias_gap_id, load_gaps, upsert_gaps
@@ -24,6 +29,7 @@ from harness_scraper.experience.review import ReviewVerdict, validate_review
 __all__ = [
     "AssetError",
     "BootstrapCI",
+    "ConsistencyReport",
     "EvalSample",
     "EvalSplit",
     "EventDocument",
@@ -34,6 +40,7 @@ __all__ = [
     "LabelRecord",
     "LabelResult",
     "MetricReport",
+    "ModelOutput",
     "PatchArtifact",
     "PriceCase",
     "PromotionJob",
@@ -44,6 +51,7 @@ __all__ = [
     "capture_gaps",
     "compute_label",
     "compute_labels",
+    "compute_consistency",
     "compute_metrics",
     "emit_gate_event",
     "load_assets",

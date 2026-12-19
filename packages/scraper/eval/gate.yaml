@@ -27,6 +27,10 @@ metrics:
   mix_drift_max: 0.10
   invalid_rate_max: 0.10
   consistency_min: 0.85
+  consistency_models:
+    - "opencode-go/hy4-flash"
+    - "opencode-go/deepseek-v4.1-flash"
+    - "opencode-go/hy4"
   min_valid_samples: 30
   bootstrap_samples: 1000
   bootstrap_seed: 20260613

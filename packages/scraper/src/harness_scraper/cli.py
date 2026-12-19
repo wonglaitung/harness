@@ -13,6 +13,7 @@ Usage:
     harness-scraper experience-report          # Report metrics (audit set excluded)
     harness-scraper propose <gap-id> --out dir # Ask LLM for an asset patch
     harness-scraper review <patch-id> <gap-id> # Ask reviewer LLM to adjudicate
+    harness-scraper consistency outputs.json   # Compute cross-model consistency S
     harness-scraper capture-gaps event.json    # Capture gate rejections as gaps
     harness-scraper flywheel job.json --apply  # Propose → review → promote
     harness-scraper promote job.json --apply   # Promote a validated asset patch
@@ -37,6 +38,7 @@ from harness_scraper.experience import emit_gate_event, validate_event
 from harness_scraper.experience.agents import propose_patch_with_llm, review_patch_with_llm
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
+from harness_scraper.experience.consistency import ModelOutput, compute_consistency
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import load_gaps
@@ -254,6 +256,11 @@ def cmd_experience_report(args):
     """Report metrics from the ledger; the final audit set is report-only."""
     _, _, config_path = _resolved_assets(args)
     config = load_gate_config(Path(config_path))
+    consistency = args.consistency
+    if consistency is None and getattr(args, "consistency_file", None):
+        consistency = float(
+            json.loads(Path(args.consistency_file).read_text(encoding="utf-8"))["S"]
+        )
     records = load_ledger(Path(args.ledger))
     candidates = None
     if args.candidates:
@@ -273,7 +280,7 @@ def cmd_experience_report(args):
             reported,
             config,
             candidates=candidates,
-            consistency=args.consistency,
+            consistency=consistency,
             baseline_records=baseline,
         )
     )
@@ -281,15 +288,15 @@ def cmd_experience_report(args):
         "event_ids": sorted(split.audit_ids),
         "metrics": asdict(compute_metrics(audit_records, config, candidates=len(audit_records))),
     }
-    if args.consistency is not None and baseline:
+    if consistency is not None and baseline:
         baseline_consistency = args.baseline_consistency
         if baseline_consistency is None:
-            baseline_consistency = args.consistency
+            baseline_consistency = consistency
         ci = bootstrap_delta(
             reported,
             baseline,
             config,
-            args.consistency,
+            consistency,
             baseline_consistency,
         )
         report["delta_ci"] = asdict(ci)
@@ -335,6 +342,18 @@ def cmd_review(args):
     verdict = asyncio.run(review_patch_with_llm(patch, config))
     Path(args.out).write_text(verdict.model_dump_json(), encoding="utf-8")
     print(json.dumps(verdict.model_dump(mode="json"), sort_keys=True, ensure_ascii=False))
+    return 0
+
+
+def cmd_consistency(args):
+    """Compute cross-model structured consistency from model output artifacts."""
+    outputs = [
+        ModelOutput.model_validate(item)
+        for item in json.loads(Path(args.outputs).read_text(encoding="utf-8"))
+    ]
+    _, _, config_path = _resolved_assets(args)
+    report = compute_consistency(outputs, load_gate_config(Path(config_path)))
+    print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
     return 0
 
 
@@ -486,6 +505,7 @@ def main():
         "--consistency", type=float, default=None, help="Cross-model S value"
     )
     report_parser.add_argument("--baseline-consistency", type=float, default=None)
+    report_parser.add_argument("--consistency-file", default=None, help="Consistency report JSON")
     report_parser.add_argument(
         "--config", default=str(DEFAULT_GATE_CONFIG), help="Frozen gate config"
     )
@@ -512,6 +532,15 @@ def main():
     review_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     review_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
     review_parser.set_defaults(func=cmd_review)
+
+    # consistency command
+    consistency_parser = subparsers.add_parser("consistency", help="Compute cross-model S")
+    consistency_parser.add_argument("outputs", help="Model output artifacts JSON list")
+    consistency_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    consistency_parser.add_argument(
+        "--bundle-root", default=None, help="Pinned version bundle root"
+    )
+    consistency_parser.set_defaults(func=cmd_consistency)
 
     # capture-gaps command
     capture_parser = subparsers.add_parser("capture-gaps", help="Capture gate rejections as gaps")

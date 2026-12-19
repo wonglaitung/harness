@@ -47,6 +47,7 @@ class MetricsConfig(BaseModel):
     mix_drift_max: float = Field(ge=0, le=1)
     invalid_rate_max: float = Field(ge=0, le=1)
     consistency_min: float = Field(ge=0, le=1)
+    consistency_models: list[str] = Field(min_length=1)
     min_valid_samples: int = Field(ge=30)
     bootstrap_samples: int = Field(ge=100)
     bootstrap_seed: int
@@ -61,6 +62,8 @@ class MetricsConfig(BaseModel):
             raise ValueError("weights must be non-negative")
         if abs(sum(self.weights.values()) - 1.0) > 1e-9:
             raise ValueError("weights must sum to 1.0")
+        if len(set(self.consistency_models)) != len(self.consistency_models):
+            raise ValueError("consistency_models must be unique")
         return self
 
 

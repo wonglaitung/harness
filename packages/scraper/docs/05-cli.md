@@ -251,6 +251,16 @@ harness-scraper flywheel job.json --apply
 
 `capture-gaps` 把 gate 的 `unknown_signal` / `unmapped` 自动写成缺口池记录（别名缺口需要事件 `provenance.suggested_signal` 给出目标信号）。`flywheel` 用一份 job JSON 串起「提案 → 独立审查 → 晋升裁决 → 版本原子切换」，任一步失败都不晋升。
 
+### consistency 命令（S 自动计算）
+
+```bash
+harness-scraper consistency outputs.json
+harness-scraper experience-report --ledger experience/ledger.jsonl \
+  --consistency-file consistency.json
+```
+
+`outputs.json` 是 `{model, fixture_id, event}` 数组；`eval/gate.yaml` 的 `metrics.consistency_models` 锁定固定模型集，只有三个模型都在且固定字段完全一致、理由非空且 ≥20 字的样本才计为一致。`experience-report --consistency-file` 直接读取该报告的 `S`，不再手工传 `--consistency`。
+
 ## 输出说明
 
 ### 运行输出
