@@ -242,6 +242,16 @@ harness-scraper review <patch-id> <gap-id> --patch-dir candidate/ --out review.j
 
 提案模型用 `eval/gate.yaml` 的 `review.proposer_model`（`opencode-go/hy4-flash`），审查模型用 `review.reviewer_model`（`opencode-go/deepseek-v4.1-flash`）。默认走 OpenAI 兼容端点（`HARNESS_LLM_BASE_URL` / `HARNESS_LLM_API_KEY` 与既有会话头）；`HARNESS_LLM_PROVIDER=anthropic` 走 Anthropic 兼容端点，凭据取 `HARNESS_LLM_API_KEY` / `ANTHROPIC_AUTH_TOKEN`，`base_url` 由 SDK 从 `ANTHROPIC_BASE_URL` 读取。模型标识里的 provider 前缀会被剥离，实际发往网关的是 `hy4-flash` / `deepseek-v4.1-flash`；若网关仍不支持，可用临时 `gate.yaml` 映射到该网关支持的模型名。两条命令只输出 `PatchArtifact` 与 `ReviewVerdict` 产物，供 `promote` 消费；模型自称的审查者身份不予采信，由配置强制注入。
 
+### extract / label-pending 命令（每日闭环）
+
+```bash
+harness-scraper extract                     # 抓快讯 → 原文快照 → LLM 事件 JSON → gate
+harness-scraper extract --raw news.txt      # 用已有原文，跳过抓取
+harness-scraper label-pending               # 为已满 10 个交易日的事件回填价格标签
+```
+
+`extract` 用 `opencode-go/hy4-flash` 产出事件 JSON，quote 由代码在原文中定位，只有过 gate 的事件写入 `output/<日期>/stocks/`，失败进缺口池；`--date` 可指定日期，`--max-events` 默认 5。`label-pending` 按 `eval/gate.yaml` 的基准用 yfinance 拉 T+1 开盘 / T+10 复权收盘，以 `event_id` 幂等写入账本；`--today` 可指定日期便于回放。cron 每天跑这两条即可：标签天然滞后 10 个交易日。
+
 ### capture-gaps / flywheel 命令
 
 ```bash

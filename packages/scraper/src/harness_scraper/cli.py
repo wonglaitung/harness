@@ -5,6 +5,8 @@ Harness Scraper CLI.
 Usage:
     harness-scraper                           # Run with ai-intelligence skill (goal-driven)
     harness-scraper --skill hk-stocks-alpha   # Run with HK stocks skill
+    harness-scraper extract                       # News → structured events
+    harness-scraper label-pending                 # Backfill T+10 price labels
     harness-scraper goal "extract 3 AI paradigms"  # Goal-driven execution
     harness-scraper agent "prompt"            # One-shot agent execution
     harness-scraper gate-event event.json     # Validate a structured event
@@ -29,9 +31,12 @@ import json
 import logging
 import sys
 from dataclasses import asdict
+from datetime import date
 from pathlib import Path
 
 from harness import GoalStatus
+from harness.tools import PermissionSet
+from harness.tools.base import ToolContext
 
 from harness_scraper.agent import IntelAgent
 from harness_scraper.config import create_default_config_file, load_config
@@ -42,14 +47,17 @@ from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.consistency import ModelOutput, compute_consistency
 from harness_scraper.experience.dashboard import render_dashboard
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
+from harness_scraper.experience.extract import extract_events
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import load_gaps
 from harness_scraper.experience.labels import PriceCase, compute_labels
 from harness_scraper.experience.ledger import load_ledger, to_record, upsert_labels
 from harness_scraper.experience.metrics import bootstrap_delta, compute_metrics
+from harness_scraper.experience.prices import label_pending
 from harness_scraper.experience.promotion import PromotionJob, run_promotion
 from harness_scraper.experience.proposals import PatchArtifact
 from harness_scraper.goal_agent import REPO_SKILL_DIR, GoalAgent
+from harness_scraper.tools.fetch_financial_news import FetchFinancialNewsTool
 
 SCRAPER_ROOT = Path(__file__).parents[2]
 
@@ -348,6 +356,59 @@ def cmd_review(args):
     return 0
 
 
+async def _fetch_news(keywords: list[str], limit: int) -> str:
+    context = ToolContext(
+        session_id="extract",
+        working_directory=Path.cwd(),
+        permissions=PermissionSet.full_access(),
+    )
+    result = await FetchFinancialNewsTool().execute(
+        {"source": "cailian", "keywords": keywords, "limit": limit}, context
+    )
+    if not result.success:
+        raise RuntimeError(result.error or "news_fetch_failed")
+    return result.content
+
+
+def cmd_extract(args):
+    """Extract structured events from today's news into the gate pipeline."""
+    day = date.fromisoformat(args.date) if args.date else date.today()
+    raw = (
+        Path(args.raw).read_text(encoding="utf-8")
+        if args.raw
+        else asyncio.run(_fetch_news(args.keywords, args.limit))
+    )
+    report = asyncio.run(
+        extract_events(
+            raw_text=raw,
+            source_url=args.source_url,
+            day=day,
+            ontology_path=Path(args.ontology),
+            rules_path=Path(args.rules),
+            snapshot_dir=Path(args.snapshots),
+            output_dir=Path(args.output_dir),
+            model_identifier=args.model,
+            max_events=args.max_events,
+        )
+    )
+    print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
+    return 0
+
+
+def cmd_label_pending(args):
+    """Backfill T+10 labels for events whose result window has closed."""
+    _, _, config_path = _resolved_assets(args)
+    today = date.fromisoformat(args.today) if args.today else date.today()
+    report = label_pending(
+        events_dir=Path(args.events_dir),
+        ledger_path=Path(args.ledger),
+        config_path=Path(config_path),
+        today=today,
+    )
+    print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
+    return 0
+
+
 def cmd_dashboard(args):
     """Render a read-only Markdown dashboard from experience artifacts."""
     _, _, config_path = _resolved_assets(args)
@@ -553,6 +614,30 @@ def main():
     review_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     review_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
     review_parser.set_defaults(func=cmd_review)
+
+    # extract command
+    extract_parser = subparsers.add_parser("extract", help="Extract events from news")
+    extract_parser.add_argument("--raw", default=None, help="Raw news text file (skip fetching)")
+    extract_parser.add_argument("--keywords", nargs="*", default=["港股", "回购", "版号"])
+    extract_parser.add_argument("--limit", type=int, default=30)
+    extract_parser.add_argument("--source-url", default="https://www.cls.cn")
+    extract_parser.add_argument("--date", default=None, help="ISO date (default: today)")
+    extract_parser.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOT_DIR))
+    extract_parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+    extract_parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY))
+    extract_parser.add_argument("--rules", default=str(DEFAULT_RULES))
+    extract_parser.add_argument("--model", default="opencode-go/hy4-flash")
+    extract_parser.add_argument("--max-events", type=int, default=5)
+    extract_parser.set_defaults(func=cmd_extract)
+
+    # label-pending command
+    label_parser = subparsers.add_parser("label-pending", help="Backfill closed-window labels")
+    label_parser.add_argument("--events-dir", default=str(DEFAULT_OUTPUT_DIR))
+    label_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
+    label_parser.add_argument("--today", default=None, help="ISO date (default: today)")
+    label_parser.add_argument("--bundle-root", default=None)
+    label_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    label_parser.set_defaults(func=cmd_label_pending)
 
     # dashboard command
     dashboard_parser = subparsers.add_parser("dashboard", help="Render Markdown dashboard")

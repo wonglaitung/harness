@@ -1,0 +1,322 @@
+"""每日事件抽取：原文快照 → LLM 提案 → 确定性 gate → 结构化事件 JSON。"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from harness_scraper.experience.agents import _client
+from harness_scraper.experience.assets import load_assets
+from harness_scraper.experience.gate import _parse_amount, _parse_date, validate_event
+from harness_scraper.experience.models import EventDocument
+
+SYSTEM_PROMPT = (
+    "你是港股事件抽取助手。只输出 JSON 数组，不要 Markdown 或解释。"
+    "字段名不加前缀：subject 用 {type,code}，"
+    "facts 用 {event_date,effective_date,amount,unit,source_grade,source_url,as_of}，"
+    "evidence 用 {field,quote,parsed_value,parser}，field 只能是 event_date/effective_date/amount。"
+    "示例：[{\"signal\":\"buyback_wave\",\"suggested_signal\":\"buyback_wave\","
+    "\"subject\":{\"type\":\"stock\",\"code\":\"00700\"},"
+    "\"facts\":{\"event_date\":\"2026-04-05\",\"effective_date\":null,\"amount\":150000000,"
+    "\"unit\":\"HKD\",\"source_grade\":\"A\",\"source_url\":\"\",\"as_of\":\"\"},"
+    "\"judgment\":{\"direction\":\"看多\",\"macro_direction\":\"pause\",\"position_cap\":0.0,"
+    "\"horizon\":10,\"abstain_reason\":null,\"rationale\":\"至少二十字的判断理由\"},"
+    "\"evidence\":[{\"field\":\"amount\",\"quote\":\"1.5亿港元\",\"parsed_value\":150000000,"
+    "\"parser\":\"amount_regex_v1\"}],\"unmapped\":[],\"findings\":[],\"conflicts\":[]}]。"
+    "signal 只能是 hk_stock_connect_inflow/buyback_wave/game_license/index_inclusion/"
+    "sector_resonance/analyst_upgrade/bear_bull_cert；"
+    "subject.type 只能是 stock/index/sector/policy/institution；"
+    "source_grade 只能是 A/B/C；direction 只能是 看多/看空/观望/待验证；"
+    "macro_direction 只能是 hike_unended/pause/cut_cycle；"
+    "parser 只能是 amount_regex_v1/date_iso_v1。"
+    "quote 必须从原文逐字复制。原文含可核验数字和时间就输出事件；"
+    "缺少证券代码时 code 可留空，不要因此拒绝。"
+    "没有充分证据时不要输出事件，宁缺毋滥。"
+)
+
+
+@dataclass(frozen=True)
+class ExtractionReport:
+    snapshot_id: str
+    candidates: int
+    accepted: int
+    rejected: int
+    written: list[str]
+    errors: list[str]
+
+
+def _parse_payload(content: str) -> list[dict[str, Any]]:
+    try:
+        data = json.loads(content)
+    except json.JSONDecodeError:
+        start = min((pos for pos in (content.find("["), content.find("{")) if pos >= 0), default=-1)
+        end = max(content.rfind("]"), content.rfind("}"))
+        if start < 0 or end <= start:
+            raise ValueError("llm_response_not_json") from None
+        data = json.loads(content[start : end + 1])
+    if isinstance(data, dict):
+        return [data]
+    if not isinstance(data, list):
+        raise ValueError("llm_response_not_array")
+    return [item for item in data if isinstance(item, dict)]
+
+
+_SIGNAL_KEYWORDS = (
+    ("港股通", "hk_stock_connect_inflow"),
+    ("南向", "hk_stock_connect_inflow"),
+    ("回购", "buyback_wave"),
+    ("版号", "game_license"),
+    ("指数纳入", "index_inclusion"),
+    ("投行", "analyst_upgrade"),
+    ("牛熊证", "bear_bull_cert"),
+)
+_GRADE_ALIASES = {
+    "a": "A", "official": "A", "官方": "A",
+    "b": "B", "media": "B", "财经媒体": "B",
+    "c": "C", "secondary": "C",
+}
+_DIRECTIONS = {"看多", "看空", "观望", "待验证"}
+_MACRO = {"hike_unended", "pause", "cut_cycle"}
+_SUBJECT_TYPES = {"stock", "index", "sector", "policy", "institution"}
+_EVIDENCE_FIELDS = {"event_date", "effective_date", "amount"}
+
+
+def _normalize_signal(raw_text: str, payload: dict[str, Any], allowed: set[str]) -> str:
+    for keyword, signal in _SIGNAL_KEYWORDS:
+        if keyword in raw_text and signal in allowed:
+            return signal
+    for candidate in (payload.get("signal"), payload.get("suggested_signal")):
+        if isinstance(candidate, str) and candidate in allowed:
+            return candidate
+    return ""
+
+
+def _as_date(value: Any, fallback: date) -> str | None:
+    if value in (None, "", "null"):
+        return None
+    try:
+        return date.fromisoformat(str(value)[:10]).isoformat()
+    except ValueError:
+        return fallback.isoformat()
+
+
+def _normalize_facts(facts: dict[str, Any], source_url: str, day: date) -> dict[str, Any]:
+    normalized = dict(facts)
+    grade = _GRADE_ALIASES.get(str(normalized.get("source_grade", "")).strip().lower(), "C")
+    normalized["source_grade"] = grade
+    normalized["source_url"] = source_url
+    normalized["as_of"] = f"{day.strftime('%Y-%m-%d')}T16:00:00+08:00"
+    normalized["event_date"] = _as_date(normalized.get("event_date"), day)
+    normalized["effective_date"] = _as_date(normalized.get("effective_date"), day)
+    unit = str(normalized.get("unit", ""))
+    amount = normalized.get("amount")
+    if amount is not None:
+        try:
+            value = Decimal(str(amount))
+            if "亿" in unit:
+                value *= 10**8
+            elif "万" in unit:
+                value *= 10**4
+            normalized["amount"] = int(value)
+        except (InvalidOperation, ValueError):
+            normalized["amount"] = None
+    normalized["unit"] = "HKD"
+    return normalized
+
+
+def _normalize_judgment(judgment: dict[str, Any]) -> dict[str, Any]:
+    normalized = dict(judgment)
+    if normalized.get("direction") not in _DIRECTIONS:
+        normalized["direction"] = "待验证"
+    if normalized.get("macro_direction") not in _MACRO:
+        normalized["macro_direction"] = "pause"
+    try:
+        normalized["position_cap"] = float(normalized.get("position_cap") or 0.0)
+    except (TypeError, ValueError):
+        normalized["position_cap"] = 0.0
+    try:
+        normalized["horizon"] = int(normalized.get("horizon") or 10)
+    except (TypeError, ValueError):
+        normalized["horizon"] = 10
+    normalized["abstain_reason"] = normalized.get("abstain_reason") or None
+    normalized["rationale"] = str(normalized.get("rationale") or "")
+    return normalized
+
+
+def _write_snapshot(
+    snapshot_dir: Path,
+    raw_text: str,
+    source_url: str,
+    day: date,
+) -> tuple[str, Path]:
+    digest = hashlib.sha256(raw_text.encode("utf-8")).hexdigest()[:12]
+    snapshot_id = f"news-{day.strftime('%Y%m%d')}-{digest}"
+    base = snapshot_dir / snapshot_id
+    base.mkdir(parents=True, exist_ok=True)
+    snapshot_path = base / "snapshot.txt"
+    meta_path = base / "snapshot.meta.json"
+    if not snapshot_path.exists():
+        snapshot_path.write_text(raw_text, encoding="utf-8")
+        meta = {
+            "url": source_url,
+            "fetched_at": datetime.now().astimezone().isoformat(),
+            "sha256": hashlib.sha256(raw_text.encode("utf-8")).hexdigest(),
+            "encoding": "utf-8",
+            "char_count": len(raw_text),
+        }
+        meta_path.write_text(json.dumps(meta, sort_keys=True), encoding="utf-8")
+    return snapshot_id, snapshot_path
+
+
+def _build_event(
+    data: dict[str, Any],
+    snapshot_id: str,
+    raw_text: str,
+    day: date,
+    source_url: str,
+    model: str,
+    run_id: str,
+    allowed_signals: set[str],
+) -> EventDocument:
+    evidence = []
+    for item in data.get("evidence", []):
+        field = str(item.get("field", "")).split(".")[-1]
+        if field not in _EVIDENCE_FIELDS:
+            continue
+        quote = str(item.get("quote", ""))
+        start = raw_text.find(quote)
+        if not quote or start < 0:
+            raise ValueError("quote_not_in_snapshot")
+        try:
+            parsed_value = _parse_amount(quote) if field == "amount" else _parse_date(quote)
+        except ValueError:
+            raise ValueError("quote_not_parseable") from None
+        evidence.append(
+            {
+                "field": field,
+                "snapshot_id": snapshot_id,
+                "locator": {"char_start": start, "char_end": start + len(quote)},
+                "quote": quote,
+                "parsed_value": parsed_value,
+                "parser": "amount_regex_v1" if field == "amount" else "date_iso_v1",
+            }
+        )
+    subject = dict(data.get("subject") or {})
+    if subject.get("type") not in _SUBJECT_TYPES:
+        subject["type"] = "index"
+    subject["code"] = str(subject.get("code") or "")
+    signal = _normalize_signal(raw_text, data, allowed_signals)
+    if not signal:
+        raise ValueError("signal_unmapped")
+    facts = _normalize_facts(dict(data.get("facts") or {}), source_url, day)
+    judgment = _normalize_judgment(dict(data.get("judgment") or {}))
+    event_key = f"{signal}|{subject['code']}|{day.isoformat()}|{source_url}"
+    digest = hashlib.sha256(event_key.encode("utf-8")).hexdigest()[:8]
+    event_id = f"{signal}|{subject['code']}|{day.strftime('%Y%m%d')}|{digest}"
+    return EventDocument.model_validate(
+        {
+            "event_id": event_id,
+            "signal": signal,
+            "subject": subject,
+            "facts": facts,
+            "evidence": evidence,
+            "judgment": judgment,
+            "links": data.get("links", []),
+            "unmapped": data.get("unmapped", []),
+            "findings": data.get("findings", []),
+            "conflicts": data.get("conflicts", []),
+            "provenance": {
+                "model": model,
+                "prompt_hash": hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:12],
+                "skill_version": "0.1.0",
+                "run_id": run_id,
+                "suggested_signal": data.get("suggested_signal"),
+            },
+        }
+    )
+
+
+async def extract_events(
+    raw_text: str,
+    source_url: str,
+    day: date,
+    ontology_path: Path,
+    rules_path: Path,
+    snapshot_dir: Path,
+    output_dir: Path,
+    model_identifier: str,
+    max_events: int = 5,
+) -> ExtractionReport:
+    """从原文抽取最多 max_events 条事件；只有过 gate 的事件才落盘。"""
+    assets = load_assets(ontology_path, rules_path)
+    allowed_signals = set(assets.ontology.signals) | set(assets.ontology.alias_index)
+    snapshot_id, _ = _write_snapshot(snapshot_dir, raw_text, source_url, day)
+    client = _client(model_identifier)
+    response = await client.call(
+        messages=[{"role": "user", "content": raw_text}],
+        system=SYSTEM_PROMPT,
+        temperature=0.1,
+    )
+    items = _parse_payload(response.content)[:max_events]
+    run_id = f"extract-{day.strftime('%Y%m%d')}"
+    written: list[str] = []
+    errors: list[str] = []
+    rejected = 0
+
+    for item in items:
+        try:
+            event = _build_event(
+                item,
+                snapshot_id,
+                raw_text,
+                day,
+                source_url,
+                model_identifier,
+                run_id,
+                allowed_signals,
+            )
+        except (ValidationError, ValueError, TypeError):
+            rejected += 1
+            errors.append("event_schema_invalid")
+            continue
+        target = output_dir / day.strftime("%Y-%m-%d") / "stocks"
+        target.mkdir(parents=True, exist_ok=True)
+        event_path = target / f"{event.event_id.replace('|', '_')}.json"
+        if event_path.exists():
+            continue
+        temp_path = _temp_event(target, event)
+        report = validate_event(temp_path, snapshot_dir, ontology_path, rules_path)
+        if not report.ok:
+            rejected += 1
+            errors.extend(report.errors)
+            temp_path.unlink(missing_ok=True)
+            continue
+        os.replace(temp_path, event_path)
+        written.append(str(event_path))
+
+    return ExtractionReport(
+        snapshot_id=snapshot_id,
+        candidates=len(items),
+        accepted=len(written),
+        rejected=rejected,
+        written=written,
+        errors=sorted(set(errors)),
+    )
+
+
+def _temp_event_path(target: Path, event: EventDocument) -> Path:
+    return target / f".{event.event_id.replace('|', '_')}.tmp.json"
+
+
+def _temp_event(target: Path, event: EventDocument) -> Path:
+    path = _temp_event_path(target, event)
+    path.write_text(event.model_dump_json(), encoding="utf-8")
+    return path

@@ -1,0 +1,144 @@
+"""价格标签：按冻结口径拉取 T+1 开盘 / T+10 复权收盘并回填账本。"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import date, timedelta
+from importlib import import_module
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from harness_scraper.experience.config import load_gate_config
+from harness_scraper.experience.labels import PriceCase, compute_label
+from harness_scraper.experience.ledger import LabelRecord, load_ledger, to_record, upsert_labels
+from harness_scraper.experience.models import EventDocument
+
+
+@dataclass(frozen=True)
+class LabelReport:
+    scanned: int
+    labeled: int
+    skipped: int
+    failed: int
+    written: list[str]
+    errors: list[str]
+
+
+def _ticker(code: str) -> str:
+    normalized = code.upper().removesuffix(".HK")
+    return f"{int(normalized):04d}.HK" if normalized.isdigit() else code
+
+
+def fetch_prices(
+    ticker: str,
+    benchmark: str,
+    start: date,
+    end: date,
+) -> tuple[float, float, float, float] | None:
+    """返回 (entry, exit, bench_entry, bench_exit)；数据不足返回 None。"""
+    yf = import_module("yfinance")
+
+    stock = yf.Ticker(ticker).history(
+        start=start.isoformat(), end=end.isoformat(), auto_adjust=True
+    )
+    bench = yf.Ticker(benchmark).history(
+        start=start.isoformat(), end=end.isoformat(), auto_adjust=True
+    )
+    bench_rows = {stamp.date(): row for stamp, row in bench.iterrows()}
+    common = [
+        stamp.date()
+        for stamp, _ in stock.iterrows()
+        if stamp.date() > start and stamp.date() in bench_rows
+    ][:10]
+    if len(common) < 10:
+        return None
+    stock_rows = {stamp.date(): row for stamp, row in stock.iterrows()}
+    entry = float(stock_rows[common[0]]["Open"])
+    exit_price = float(stock_rows[common[-1]]["Close"])
+    bench_entry = float(bench_rows[common[0]]["Open"])
+    bench_exit = float(bench_rows[common[-1]]["Close"])
+    if min(entry, exit_price, bench_entry, bench_exit) <= 0:
+        return None
+    return entry, exit_price, bench_entry, bench_exit
+
+
+def label_pending(
+    events_dir: Path,
+    ledger_path: Path,
+    config_path: Path,
+    today: date,
+) -> LabelReport:
+    """为结果窗口已满、尚未打标签的事件回填标签；重复执行幂等。"""
+    config = load_gate_config(config_path)
+    known_ids = {item.event_id for item in load_ledger(ledger_path)}
+    eligible_before = today - timedelta(days=config.eval_sets.boundary_clear_days)
+    records: list[LabelRecord] = []
+    written: list[str] = []
+    errors: list[str] = []
+    skipped = 0
+    failed = 0
+    scanned = 0
+
+    for event_path in sorted(events_dir.glob("*/stocks/*.json")):
+        scanned += 1
+        try:
+            event = EventDocument.model_validate(
+                json.loads(event_path.read_text(encoding="utf-8"))
+            )
+        except (OSError, UnicodeDecodeError, ValueError, ValidationError):
+            failed += 1
+            errors.append("event_unreadable")
+            continue
+        if event.event_id in known_ids:
+            skipped += 1
+            continue
+        event_date = event.facts.event_date
+        if event_date > eligible_before.strftime("%Y-%m-%d"):
+            skipped += 1
+            continue
+        benchmark = config.label_spec.benchmark_by_signal.get(event.signal)
+        if benchmark is None:
+            failed += 1
+            errors.append("benchmark_unmapped")
+            continue
+        try:
+            day = date.fromisoformat(event_date)
+            end = day + timedelta(days=config.eval_sets.boundary_clear_days * 3)
+            prices = fetch_prices(_ticker(event.subject.code), benchmark, day, end)
+        except Exception:
+            failed += 1
+            errors.append("price_fetch_failed")
+            continue
+        if prices is None:
+            failed += 1
+            errors.append("insufficient_prices")
+            continue
+        entry, exit_price, bench_entry, bench_exit = prices
+        case = PriceCase(
+            event_id=event.event_id,
+            signal=event.signal,
+            direction=event.judgment.direction,
+            decision_valid=True,
+            adjusted=True,
+            as_of=day,
+            source_grade=event.facts.source_grade,
+            entry_price=entry,
+            exit_price=exit_price,
+            bench_entry=bench_entry,
+            bench_exit=bench_exit,
+        )
+        records.append(to_record(case, compute_label(case, config)))
+        written.append(event.event_id)
+
+    if records:
+        upsert_labels(ledger_path, records)
+    return LabelReport(
+        scanned=scanned,
+        labeled=len(records),
+        skipped=skipped,
+        failed=failed,
+        written=sorted(written),
+        errors=sorted(set(errors)),
+    )

@@ -1,0 +1,144 @@
+"""每日闭环测试：原文 → 事件 JSON，以及 T+10 标签回填。"""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from harness_scraper.cli import DEFAULT_GATE_CONFIG, DEFAULT_ONTOLOGY, DEFAULT_RULES
+from harness_scraper.experience import extract as extract_module
+from harness_scraper.experience import extract_events, label_pending, load_ledger
+from harness_scraper.experience import prices as prices_module
+from harness_scraper.experience.models import EventDocument
+
+RAW = "财联社 2026-04-05 14:30 报道：港股通今日净流入 8.5亿港元，南向资金持续加仓。"
+
+
+def _payload(quote: str = "8.5亿港元") -> dict:
+    return {
+        "signal": "hk_stock_connect_inflow",
+        "suggested_signal": "hk_stock_connect_inflow",
+        "subject": {"type": "stock", "code": "00700"},
+        "facts": {
+            "event_date": "2026-04-05",
+            "effective_date": None,
+            "amount": 850000000,
+            "unit": "HKD",
+            "source_grade": "A",
+            "source_url": "https://www.cls.cn/detail/1",
+            "as_of": "2026-04-05T16:00:00+08:00",
+        },
+        "judgment": {
+            "direction": "看多",
+            "macro_direction": "pause",
+            "position_cap": 0.3,
+            "horizon": 10,
+            "abstain_reason": None,
+            "rationale": "南向资金持续净流入且数据来自官方渠道，属于右侧确认信号。",
+        },
+        "evidence": [
+            {
+                "field": "amount",
+                "quote": quote,
+                "parsed_value": 850000000,
+                "parser": "amount_regex_v1",
+            },
+            {
+                "field": "event_date",
+                "quote": "2026-04-05",
+                "parsed_value": "2026-04-05",
+                "parser": "date_iso_v1",
+            },
+        ],
+        "unmapped": [],
+        "findings": [],
+        "conflicts": [],
+    }
+
+
+def _install_fake_llm(monkeypatch, payload: dict) -> None:
+    class FakeClient:
+        def __init__(self, model):
+            self.model = model
+
+        async def call(self, messages, system=None, **kwargs):
+            return SimpleNamespace(content=json.dumps([payload], ensure_ascii=False))
+
+    monkeypatch.setattr(extract_module, "_client", lambda model: FakeClient(model))
+
+
+async def test_extract_writes_gate_approved_event(tmp_path, monkeypatch):
+    _install_fake_llm(monkeypatch, _payload())
+    report = await extract_events(
+        raw_text=RAW,
+        source_url="https://www.cls.cn/detail/1",
+        day=date(2026, 4, 5),
+        ontology_path=DEFAULT_ONTOLOGY,
+        rules_path=DEFAULT_RULES,
+        snapshot_dir=tmp_path / "snapshots",
+        output_dir=tmp_path / "output",
+        model_identifier="opencode-go/hy4-flash",
+    )
+    assert report.accepted == 1
+    assert report.rejected == 0
+    event_path = Path(report.written[0])
+    event = EventDocument.model_validate(json.loads(event_path.read_text(encoding="utf-8")))
+    amount = next(item for item in event.evidence if item.field == "amount")
+    assert amount.quote == RAW[amount.locator.char_start : amount.locator.char_end]
+    assert event.provenance.suggested_signal == "hk_stock_connect_inflow"
+
+    again = await extract_events(
+        raw_text=RAW,
+        source_url="https://www.cls.cn/detail/1",
+        day=date(2026, 4, 5),
+        ontology_path=DEFAULT_ONTOLOGY,
+        rules_path=DEFAULT_RULES,
+        snapshot_dir=tmp_path / "snapshots",
+        output_dir=tmp_path / "output",
+        model_identifier="opencode-go/hy4-flash",
+    )
+    assert again.accepted == 0
+
+
+async def test_extract_rejects_quote_not_in_snapshot(tmp_path, monkeypatch):
+    _install_fake_llm(monkeypatch, _payload("9.9亿港元"))
+    report = await extract_events(
+        raw_text=RAW,
+        source_url="https://www.cls.cn/detail/1",
+        day=date(2026, 4, 5),
+        ontology_path=DEFAULT_ONTOLOGY,
+        rules_path=DEFAULT_RULES,
+        snapshot_dir=tmp_path / "snapshots",
+        output_dir=tmp_path / "output",
+        model_identifier="opencode-go/hy4-flash",
+    )
+    assert report.accepted == 0
+    assert report.rejected == 1
+    assert "event_schema_invalid" in report.errors
+
+
+def test_label_pending_is_idempotent(tmp_path, monkeypatch):
+    from test_experience_gate import _event_fixture
+
+    source, _ = _event_fixture(tmp_path)
+    event = EventDocument.model_validate(json.loads(source.read_text(encoding="utf-8")))
+    target = tmp_path / "output" / "2026-06-13" / "stocks"
+    target.mkdir(parents=True)
+    (target / "event.json").write_text(event.model_dump_json(), encoding="utf-8")
+
+    monkeypatch.setattr(prices_module, "fetch_prices", lambda *args: (100.0, 112.0, 1000.0, 1050.0))
+    ledger = tmp_path / "ledger.jsonl"
+    report = label_pending(tmp_path / "output", ledger, DEFAULT_GATE_CONFIG, date(2026, 7, 15))
+    assert report.labeled == 1
+    records = load_ledger(ledger)
+    assert len(records) == 1
+    assert records[0].hit is True
+    assert records[0].excess == pytest.approx(0.07)
+
+    again = label_pending(tmp_path / "output", ledger, DEFAULT_GATE_CONFIG, date(2026, 7, 15))
+    assert again.labeled == 0
+    assert again.skipped == 1
+    assert load_ledger(ledger) == records

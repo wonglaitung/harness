@@ -10,6 +10,7 @@ from harness_scraper.experience.consistency import (
 )
 from harness_scraper.experience.dashboard import render_dashboard
 from harness_scraper.experience.evalsets import EvalSample, EvalSplit, split_eval_sets
+from harness_scraper.experience.extract import ExtractionReport, extract_events
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import GapRecord, alias_gap_id, load_gaps, upsert_gaps
 from harness_scraper.experience.gate import validate_event
@@ -18,6 +19,7 @@ from harness_scraper.experience.ledger import LabelRecord, load_ledger, upsert_l
 from harness_scraper.experience.logging import emit_gate_event
 from harness_scraper.experience.metrics import BootstrapCI, MetricReport, compute_metrics
 from harness_scraper.experience.models import EventDocument, GateReport, SnapshotMeta
+from harness_scraper.experience.prices import LabelReport, label_pending
 from harness_scraper.experience.promotion import (
     PromotionJob,
     PromotionReport,
@@ -34,11 +36,13 @@ __all__ = [
     "EvalSample",
     "EvalSplit",
     "EventDocument",
+    "ExtractionReport",
     "FlywheelJob",
     "GateConfig",
     "GateReport",
     "GapRecord",
     "LabelRecord",
+    "LabelReport",
     "LabelResult",
     "MetricReport",
     "ModelOutput",
@@ -55,6 +59,8 @@ __all__ = [
     "compute_consistency",
     "compute_metrics",
     "emit_gate_event",
+    "extract_events",
+    "label_pending",
     "load_assets",
     "load_gaps",
     "load_gate_config",
