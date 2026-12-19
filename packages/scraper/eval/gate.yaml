@@ -15,6 +15,10 @@ label_spec:
     sector_resonance: "^HSI"
     analyst_upgrade: "^HSI"
     bear_bull_cert: "^HSI"
+    policy_regulatory_easing: "^HSI"
+    ipo_supply_expansion: "^HSI"
+    earnings_release: "^HSI"
+    share_reduction_placement: "^HSI"
 metrics:
   weights:
     A: 0.25

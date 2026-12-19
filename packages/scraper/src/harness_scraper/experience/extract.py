@@ -32,7 +32,8 @@ SYSTEM_PROMPT = (
     "\"evidence\":[{\"field\":\"amount\",\"quote\":\"1.5亿港元\",\"parsed_value\":150000000,"
     "\"parser\":\"amount_regex_v1\"}],\"unmapped\":[],\"findings\":[],\"conflicts\":[]}]。"
     "signal 只能是 hk_stock_connect_inflow/buyback_wave/game_license/index_inclusion/"
-    "sector_resonance/analyst_upgrade/bear_bull_cert；"
+    "sector_resonance/analyst_upgrade/bear_bull_cert/policy_regulatory_easing/"
+    "ipo_supply_expansion/earnings_release/share_reduction_placement；"
     "subject.type 只能是 stock/index/sector/policy/institution；"
     "source_grade 只能是 A/B/C；direction 只能是 看多/看空/观望/待验证；"
     "macro_direction 只能是 hike_unended/pause/cut_cycle；"
@@ -75,8 +76,26 @@ _SIGNAL_KEYWORDS = (
     ("回购", "buyback_wave"),
     ("版号", "game_license"),
     ("指数纳入", "index_inclusion"),
+    ("指数调整", "index_inclusion"),
     ("投行", "analyst_upgrade"),
     ("牛熊证", "bear_bull_cert"),
+    ("融资新规", "policy_regulatory_easing"),
+    ("行动方案", "policy_regulatory_easing"),
+    ("政策松绑", "policy_regulatory_easing"),
+    ("监管", "policy_regulatory_easing"),
+    ("IPO", "ipo_supply_expansion"),
+    ("ipo", "ipo_supply_expansion"),
+    ("递表", "ipo_supply_expansion"),
+    ("打新", "ipo_supply_expansion"),
+    ("制度红利", "ipo_supply_expansion"),
+    ("募资", "ipo_supply_expansion"),
+    ("业绩预告", "earnings_release"),
+    ("业绩", "earnings_release"),
+    ("财报", "earnings_release"),
+    ("营收", "earnings_release"),
+    ("利润", "earnings_release"),
+    ("减持", "share_reduction_placement"),
+    ("配售", "share_reduction_placement"),
 )
 _GRADE_ALIASES = {
     "a": "A", "official": "A", "官方": "A",

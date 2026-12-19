@@ -21,6 +21,18 @@ signals:
   bear_bull_cert:
     aliases: [牛熊证重货区]
     requires_effective_date: false
+  policy_regulatory_easing:
+    aliases: [政策松绑, 监管放松, 监管政策, 融资新规, 行动方案, 政策利好]
+    requires_effective_date: true
+  ipo_supply_expansion:
+    aliases: [IPO, 港股IPO, 制度红利, 递表, 打新, 募资扩容]
+    requires_effective_date: false
+  earnings_release:
+    aliases: [业绩, 财报, 业绩预告, 营收, 利润]
+    requires_effective_date: false
+  share_reduction_placement:
+    aliases: [减持, 配售, 折让配售, 大股东减持]
+    requires_effective_date: true
 macro_caps:
   hike_unended: 0.0
   pause: 0.3

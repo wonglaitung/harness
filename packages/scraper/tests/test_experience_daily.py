@@ -12,6 +12,7 @@ from harness_scraper.cli import DEFAULT_GATE_CONFIG, DEFAULT_ONTOLOGY, DEFAULT_R
 from harness_scraper.experience import extract as extract_module
 from harness_scraper.experience import extract_events, label_pending, load_ledger
 from harness_scraper.experience import prices as prices_module
+from harness_scraper.experience.assets import load_assets
 from harness_scraper.experience.models import EventDocument
 
 RAW = "财联社 2026-04-05 14:30 报道：港股通今日净流入 8.5亿港元，南向资金持续加仓。"
@@ -118,6 +119,39 @@ async def test_extract_rejects_quote_not_in_snapshot(tmp_path, monkeypatch):
     assert report.accepted == 0
     assert report.rejected == 1
     assert "event_schema_invalid" in report.errors
+
+
+def test_mined_signals_resolve_and_are_gated(tmp_path):
+    from test_experience_gate import _event_fixture, _rewrite
+
+    assets = load_assets(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    allowed = set(assets.ontology.signals) | set(assets.ontology.alias_index)
+    cases = {
+        "港股 IPO 募资扩容": "ipo_supply_expansion",
+        "内地政策松绑": "policy_regulatory_easing",
+        "大股东减持公告": "share_reduction_placement",
+        "业绩预告超预期": "earnings_release",
+    }
+    for raw_text, expected in cases.items():
+        assert extract_module._normalize_signal(raw_text, {}, allowed) == expected
+
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    _rewrite(event_path, lambda data: data.update(signal="ipo_supply_expansion"))
+    assert extract_module.validate_event(
+        event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES
+    ).ok
+
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+
+    def to_policy(data):
+        data["signal"] = "policy_regulatory_easing"
+        data["facts"]["effective_date"] = None
+
+    _rewrite(event_path, to_policy)
+    errors = extract_module.validate_event(
+        event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES
+    ).errors
+    assert "missing_effective_date" in errors
 
 
 def test_label_pending_is_idempotent(tmp_path, monkeypatch):

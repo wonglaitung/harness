@@ -250,7 +250,7 @@ harness-scraper extract --raw news.txt      # 用已有原文，跳过抓取
 harness-scraper label-pending               # 为已满 10 个交易日的事件回填价格标签
 ```
 
-`extract` 用 `opencode-go/hy4-flash` 产出事件 JSON，quote 由代码在原文中定位，只有过 gate 的事件写入 `output/<日期>/stocks/`，失败进缺口池；`--date` 可指定日期，`--max-events` 默认 5。`label-pending` 按 `eval/gate.yaml` 的基准用 yfinance 拉 T+1 开盘 / T+10 复权收盘，以 `event_id` 幂等写入账本；`--today` 可指定日期便于回放。cron 每天跑这两条即可：标签天然滞后 10 个交易日。
+`extract` 用 `opencode-go/hy4-flash` 产出事件 JSON，quote 由代码在原文中定位，只有过 gate 的事件写入 `output/<日期>/stocks/`，失败进缺口池；可识别 11 类信号（原技能 7 类 + 从历史报告提炼的政策/监管、IPO/制度红利、业绩/财报、减持/配售）。`--date` 可指定日期，`--max-events` 默认 5。`label-pending` 按 `eval/gate.yaml` 的基准用 yfinance 拉 T+1 开盘 / T+10 复权收盘，以 `event_id` 幂等写入账本；`--today` 可指定日期便于回放。cron 每天跑这两条即可：标签天然滞后 10 个交易日。
 
 ### capture-gaps / flywheel 命令
 
