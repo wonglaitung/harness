@@ -206,6 +206,16 @@ harness-scraper gate-event output/2026-06-13/stocks/event.json \
 - 每次校验追加一行结构化日志到 `experience/events.jsonl`，只记 `run_id`、`event_id`、判定与错误码，不记正文；`--no-log` 可关闭。
 - 证据必须由 `snapshot_id` + `locator`（字符区间）逐字定位，并由确定性 parser 解析后与 `facts` 字段比对；哈希不符、引文错位、数值不符、来源降级、宏观否决命中、仓位越限均会拒绝。
 
+### compute-labels 命令（P0.5 冻结口径）
+
+按 `eval/gate.yaml` 从价格样例计算可复算标签，用于人工复算与代码结果对账。
+
+```bash
+harness-scraper compute-labels cases.json --config eval/gate.yaml
+```
+
+输入为单个价格样例 JSON 或其数组；`decision_validity` 与 `forecast_hit` / `adverse_move` 分开输出，无效样本按配置保守归零计分。
+
 ## 输出说明
 
 ### 运行输出

@@ -8,6 +8,7 @@ Usage:
     harness-scraper goal "extract 3 AI paradigms"  # Goal-driven execution
     harness-scraper agent "prompt"            # One-shot agent execution
     harness-scraper gate-event event.json     # Validate a structured event
+    harness-scraper compute-labels cases.json # Compute frozen labels
     harness-scraper config                    # Create default config
     harness-scraper config --show             # Show current config
     harness-scraper skills                    # List available skills
@@ -25,6 +26,8 @@ from harness import GoalStatus
 from harness_scraper.agent import IntelAgent
 from harness_scraper.config import create_default_config_file, load_config
 from harness_scraper.experience import emit_gate_event, validate_event
+from harness_scraper.experience.config import load_gate_config
+from harness_scraper.experience.labels import PriceCase, compute_labels
 from harness_scraper.goal_agent import REPO_SKILL_DIR, GoalAgent
 
 SCRAPER_ROOT = Path(__file__).parents[2]
@@ -35,6 +38,7 @@ DEFAULT_SNAPSHOT_DIR = SCRAPER_ROOT / "experience" / "snapshots"
 DEFAULT_ONTOLOGY = SCRAPER_ROOT / "ontology" / "experience.yaml"
 DEFAULT_RULES = SCRAPER_ROOT / "rules" / "experience_rules.yaml"
 DEFAULT_EVENT_LOG = SCRAPER_ROOT / "experience" / "events.jsonl"
+DEFAULT_GATE_CONFIG = SCRAPER_ROOT / "eval" / "gate.yaml"
 
 
 def setup_logging(verbose: bool = False):
@@ -180,6 +184,18 @@ def cmd_gate_event(args):
     return 0 if report.ok else 1
 
 
+def cmd_compute_labels(args):
+    """Compute deterministic labels from frozen price cases."""
+    data = json.loads(Path(args.cases).read_text(encoding="utf-8"))
+    raw_cases = data if isinstance(data, list) else [data]
+    cases = [PriceCase.model_validate(item) for item in raw_cases]
+    config = load_gate_config(Path(args.config))
+    results = compute_labels(cases, config)
+    payload = [item.model_dump(mode="json") for item in results]
+    print(json.dumps(payload, sort_keys=True, ensure_ascii=False))
+    return 0
+
+
 def cmd_config(args):
     """Manage config"""
     if args.show:
@@ -261,6 +277,14 @@ def main():
     gate_parser.add_argument("--no-log", action="store_true", help="Do not append to the event log")
     gate_parser.add_argument("--json", action="store_true", help="Print machine-readable report")
     gate_parser.set_defaults(func=cmd_gate_event)
+
+    # compute-labels command
+    labels_parser = subparsers.add_parser("compute-labels", help="Compute frozen labels")
+    labels_parser.add_argument("cases", help="Path to a price case JSON or list")
+    labels_parser.add_argument(
+        "--config", default=str(DEFAULT_GATE_CONFIG), help="Frozen gate config"
+    )
+    labels_parser.set_defaults(func=cmd_compute_labels)
 
     # config command
     config_parser = subparsers.add_parser("config", help="Manage configuration")

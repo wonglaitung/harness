@@ -1,0 +1,43 @@
+version: 1
+label_spec:
+  horizon_trading_days: 10
+  entry: next_open
+  thresholds:
+    hit: 0.02
+    adverse: -0.08
+    excess_clip: 0.20
+    invalid_excess: -0.02
+  benchmark_by_signal:
+    hk_stock_connect_inflow: "^HSTECH"
+    buyback_wave: "^HSI"
+    game_license: "^HSI"
+    index_inclusion: "^HSI"
+    sector_resonance: "^HSI"
+    analyst_upgrade: "^HSI"
+    bear_bull_cert: "^HSI"
+metrics:
+  weights:
+    A: 0.25
+    R: 0.25
+    S: 0.30
+    F: 0.20
+  coverage_min: 0.50
+  coverage_regression: 0.05
+  abstention_max: 0.40
+  mix_drift_max: 0.10
+  invalid_rate_max: 0.10
+  consistency_min: 0.85
+  min_valid_samples: 30
+  bootstrap_samples: 1000
+  bootstrap_seed: 20260613
+  ci_alpha: 0.05
+  audit_degradation_runs: 3
+review:
+  proposer_model: "opencode-go/hy4-flash"
+  reviewer_model: "opencode-go/deepseek-v4.1-flash"
+  require_distinct: true
+eval_sets:
+  cutoffs: ["2026-03-31", "2026-04-30", "2026-05-31"]
+  validation_days: 30
+  boundary_clear_days: 14
+  audit_start: "2026-06-01"
