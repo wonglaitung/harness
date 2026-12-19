@@ -34,7 +34,7 @@
 
 **残余风险与边界**：
 - 实时看板未做，当前可观测产物是 JSON 报告与 JSONL 事件日志。
-- 模型调用需要 `HARNESS_LLM_BASE_URL` / `HARNESS_LLM_API_KEY` 与会话头；测试用假客户端，未做真实端点联调。
+- 真实联通：在 OpenCode Go 网关用本地 Go key 验证 `opencode-go/hy4-flash`（提案）、`opencode-go/deepseek-v4.1-flash`（审查）、`opencode-go/hy4`、`opencode-go/deepseek-v4-pro` 均可用；`deepseek-flash` 不在 Go 模型集，返回 400，因此冻结配置保留 `deepseek-v4.1-flash`。单测仍用假客户端，不依赖外网。
 - `S` 仍需三个模型先产出事件 JSON 才能计算，CLI 只消费产物，不自动跑三模型。
 - 审计集切分与阈值由配置冻结；审计集退化会写 `frozen.json` 冻结晋升，但尚未用真实长周期数据验证统计功效。
 - 低频信号样本不足 30 时只标观察，不自动晋升；golden 仍由 LLM 起草，靠双锚与独立审查约束标签偏差。

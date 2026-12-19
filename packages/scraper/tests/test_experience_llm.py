@@ -82,6 +82,28 @@ async def test_reviewer_identity_cannot_be_spoofed(monkeypatch):
     assert verdict.decision == "approve"
 
 
+async def test_anthropic_provider_is_selected(monkeypatch):
+    config = load_gate_config(DEFAULT_GATE_CONFIG)
+    captured: list[str] = []
+    monkeypatch.setenv("HARNESS_LLM_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "test-token")
+    monkeypatch.delenv("HARNESS_LLM_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+
+    class FakeAnthropicClient:
+        def __init__(self, config, **kwargs):
+            captured.append(config.model)
+
+        async def call(self, messages, system=None, **kwargs):
+            return SimpleNamespace(content=json.dumps({"decision": "reject", "reasons": ["no"]}))
+
+    monkeypatch.setattr(agents, "AnthropicClient", FakeAnthropicClient)
+    patch = PatchArtifact("p", "g", "ontology", "rules", "config")
+    verdict = await agents.review_patch_with_llm(patch, config)
+    assert captured == ["deepseek-v4.1-flash"]
+    assert verdict.decision == "reject"
+
+
 async def test_missing_endpoint_fails_closed(monkeypatch):
     config = load_gate_config(DEFAULT_GATE_CONFIG)
     names = (
@@ -89,6 +111,9 @@ async def test_missing_endpoint_fails_closed(monkeypatch):
         "OPENAI_API_KEY",
         "HARNESS_LLM_BASE_URL",
         "OPENAI_BASE_URL",
+        "HARNESS_LLM_PROVIDER",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_API_KEY",
     )
     for name in names:
         monkeypatch.delenv(name, raising=False)

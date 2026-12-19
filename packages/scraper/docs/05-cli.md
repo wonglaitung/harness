@@ -240,7 +240,7 @@ harness-scraper propose <gap-id> --gaps experience/gaps.jsonl --out candidate/
 harness-scraper review <patch-id> <gap-id> --patch-dir candidate/ --out review.json
 ```
 
-提案模型用 `eval/gate.yaml` 的 `review.proposer_model`（`opencode-go/hy4-flash`），审查模型用 `review.reviewer_model`（`opencode-go/deepseek-v4.1-flash`），端点由 `HARNESS_LLM_BASE_URL` / `HARNESS_LLM_API_KEY` 与既有会话头环境变量提供。两条命令只输出 `PatchArtifact` 与 `ReviewVerdict` 产物，供 `promote` 消费；模型自称的审查者身份不予采信，由配置强制注入。
+提案模型用 `eval/gate.yaml` 的 `review.proposer_model`（`opencode-go/hy4-flash`），审查模型用 `review.reviewer_model`（`opencode-go/deepseek-v4.1-flash`）。默认走 OpenAI 兼容端点（`HARNESS_LLM_BASE_URL` / `HARNESS_LLM_API_KEY` 与既有会话头）；`HARNESS_LLM_PROVIDER=anthropic` 走 Anthropic 兼容端点，凭据取 `HARNESS_LLM_API_KEY` / `ANTHROPIC_AUTH_TOKEN`，`base_url` 由 SDK 从 `ANTHROPIC_BASE_URL` 读取。模型标识里的 provider 前缀会被剥离，实际发往网关的是 `hy4-flash` / `deepseek-v4.1-flash`；若网关仍不支持，可用临时 `gate.yaml` 映射到该网关支持的模型名。两条命令只输出 `PatchArtifact` 与 `ReviewVerdict` 产物，供 `promote` 消费；模型自称的审查者身份不予采信，由配置强制注入。
 
 ### capture-gaps / flywheel 命令
 

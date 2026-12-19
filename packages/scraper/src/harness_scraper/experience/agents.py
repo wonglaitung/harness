@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from typing import Literal
 
+from harness.llm.anthropic import AnthropicClient
 from harness.llm.base import LLMConfig
 from harness.llm.openai import OpenAIClient
 from harness.sdk.config import extra_headers_from_env
@@ -30,16 +31,28 @@ def _model_id(identifier: str) -> str:
     return identifier.split("/", 1)[-1]
 
 
-def _client(identifier: str) -> OpenAIClient:
-    api_key = os.environ.get("HARNESS_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")
+def _client(identifier: str) -> OpenAIClient | AnthropicClient:
     base_url = os.environ.get("HARNESS_LLM_BASE_URL") or os.environ.get("OPENAI_BASE_URL")
+    provider = os.environ.get("HARNESS_LLM_PROVIDER", "")
+    config = LLMConfig(model=_model_id(identifier), temperature=0.1, timeout=60.0, retry_count=2)
+    headers = extra_headers_from_env()
+    if provider == "anthropic" or (base_url and "anthropic" in base_url):
+        api_key = (
+            os.environ.get("HARNESS_LLM_API_KEY")
+            or os.environ.get("ANTHROPIC_AUTH_TOKEN")
+            or os.environ.get("ANTHROPIC_API_KEY")
+        )
+        if not api_key:
+            raise ValueError("llm_endpoint_missing")
+        return AnthropicClient(config=config, api_key=api_key, extra_headers=headers)
+    api_key = os.environ.get("HARNESS_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")
     if not api_key or not base_url:
         raise ValueError("llm_endpoint_missing")
     return OpenAIClient(
-        config=LLMConfig(model=_model_id(identifier), temperature=0.1, timeout=60.0, retry_count=2),
+        config=config,
         api_key=api_key,
         base_url=base_url,
-        extra_headers=extra_headers_from_env(),
+        extra_headers=headers,
     )
 
 
