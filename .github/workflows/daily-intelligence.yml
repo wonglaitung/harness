@@ -153,6 +153,14 @@ jobs:
         fi
         exit $rc
 
+    - name: Upload tool snapshots
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: tool-snapshots
+        path: packages/scraper/experience/snapshots/tool/
+        if-no-files-found: ignore
+
     - name: Verify generated output
       run: |
         date_str=$(date +%Y-%m-%d)
@@ -219,6 +227,13 @@ jobs:
         echo "HARNESS_LLM_SESSION_ID=${{ secrets.OPENCODE_SESSION_ID || format('harness-scraper-flywheel-{0}', github.run_id) }}" >> $GITHUB_ENV
         echo "HARNESS_LLM_EXTRA_HEADERS=${{ secrets.LLM_EXTRA_HEADERS }}" >> $GITHUB_ENV
 
+    - name: Download tool snapshots
+      if: ${{ needs.scrape-and-send.result != 'skipped' }}
+      uses: actions/download-artifact@v4
+      with:
+        name: tool-snapshots
+        path: packages/scraper/experience/snapshots/tool/
+
     - name: Run HK stocks experience flywheel
       env:
         HARNESS_LLM_REVIEWER_MODEL: ${{ secrets.LLM_REVIEWER_MODEL }}
@@ -226,7 +241,11 @@ jobs:
       run: |
         echo "=== Running HK stocks experience flywheel ==="
         TODAY=$(TZ=Asia/Hong_Kong date +%F)
-        uv run python -m harness_scraper.cli report-ingest --today "$TODAY" --snapshots "$HARNESS_SNAPSHOT_DIR"
+        if [ -d "$HARNESS_SNAPSHOT_DIR" ]; then
+          uv run python -m harness_scraper.cli report-ingest --today "$TODAY" --snapshots "$HARNESS_SNAPSHOT_DIR"
+        else
+          echo "No tool snapshots in this run; skip report-ingest"
+        fi
         uv run python -m harness_scraper.cli extract --date "$TODAY" --max-events 5
         uv run python -m harness_scraper.cli label-pending --today "$TODAY"
         uv run python -m harness_scraper.cli dashboard --out packages/scraper/experience/DASHBOARD.md
