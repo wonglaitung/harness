@@ -139,7 +139,7 @@ jobs:
       run: |
         echo "=== Running HK Stocks Alpha (Goal-Driven) ==="
         set +e
-        uv run python packages/scraper/scripts/run_goal.py --skill hk-stocks-alpha --max-iterations ${{ github.event.inputs.max_iterations || '25' }} --timeout 1800 > /tmp/hk_stocks.log 2>&1
+        uv run python packages/scraper/scripts/run_goal.py --skill hk-stocks-alpha --max-iterations ${{ github.event.inputs.max_iterations || '30' }} --timeout 3600 > /tmp/hk_stocks.log 2>&1
         rc=$?
         if [ "$rc" -ne 0 ]; then
           mkdir -p packages/scraper/output/diagnostics
@@ -154,10 +154,7 @@ jobs:
 
     - name: Run HK stocks experience flywheel
       if: ${{ github.event.inputs.skill == 'all' || github.event.inputs.skill == 'hk-stocks-alpha' || github.event.inputs.skill == '' }}
-      continue-on-error: true
       env:
-        HARNESS_LLM_BASE_URL: ${{ secrets.LLM_GO_BASE_URL }}
-        HARNESS_LLM_API_KEY: ${{ secrets.LLM_GO_API_KEY }}
         HARNESS_LLM_MODEL: ${{ secrets.LLM_MODEL }}
         HARNESS_LLM_REVIEWER_MODEL: ${{ secrets.LLM_REVIEWER_MODEL }}
         HARNESS_SNAPSHOT_DIR: packages/scraper/experience/snapshots/tool
