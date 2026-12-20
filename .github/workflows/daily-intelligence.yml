@@ -5,9 +5,18 @@ on:
   # 6:00 HK = 22:00 UTC (前一天)
   schedule:
     - cron: '0 22 * * *'  # 上午 6:00 香港时间
-  # 允许手动触发
+  # 允许手动触发；mode=flywheel 可只跑经验飞轮，不跑抓取与邮件
   workflow_dispatch:
     inputs:
+      mode:
+        description: '运行模式 (all=全部 / scrape=只抓取 / flywheel=只飞轮)'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - scrape
+          - flywheel
       send_email:
         description: '是否发送邮件'
         required: false
@@ -28,6 +37,7 @@ permissions:
 
 jobs:
   scrape-and-send:
+    if: ${{ github.event_name == 'schedule' || github.event.inputs.mode != 'flywheel' }}
     runs-on: ubuntu-latest
     env:
       TZ: Asia/Hong_Kong
@@ -58,10 +68,8 @@ jobs:
         # 未配置 secret 时回退到 OpenCode Zen（OpenAI 兼容端点）
         echo "HARNESS_LLM_BASE_URL=${{ secrets.LLM_BASE_URL || 'https://opencode.ai/zen/v1' }}" >> $GITHUB_ENV
         echo "HARNESS_LLM_MODEL=${{ secrets.LLM_MODEL }}" >> $GITHUB_ENV
-        # opencode zen/go 端点要求会话标识头（缺失返回 400 MissingSessionID）：
-        # 优先用仓库 secret，缺省用本次 run id 派生一个稳定值。
+        # opencode zen/go 端点要求会话标识头（缺失返回 400 MissingSessionID）
         echo "HARNESS_LLM_SESSION_ID=${{ secrets.OPENCODE_SESSION_ID || format('harness-scraper-{0}', github.run_id) }}" >> $GITHUB_ENV
-        # 其他网关自定义头（JSON 对象，可选）
         echo "HARNESS_LLM_EXTRA_HEADERS=${{ secrets.LLM_EXTRA_HEADERS }}" >> $GITHUB_ENV
 
     - name: Preflight LLM connectivity
@@ -75,7 +83,7 @@ jobs:
           *) url="$endpoint/chat/completions" ;;
         esac
         echo "Probe URL: $url"
-        rm -f /tmp/llm_probe.json  # 避免 curl 失败时把上一次的返回体当成本次结果
+        rm -f /tmp/llm_probe.json
         status=$(curl -sS -o /tmp/llm_probe.json -w "%{http_code}" --max-time 30 \
           -H "Authorization: Bearer $HARNESS_LLM_API_KEY" \
           -H "Content-Type: application/json" \
@@ -85,8 +93,6 @@ jobs:
         echo "HTTP $status"
         head -c 500 /tmp/llm_probe.json || true
         echo
-        # 诊断只在失败时落盘，避免每次运行都把日志提交进仓库；
-        # 成功时清掉上一次失败留下的诊断文件。
         if [ "$status" = "200" ]; then
           rm -f packages/scraper/output/diagnostics/llm_probe.txt \
                 packages/scraper/output/diagnostics/llm_probe.json
@@ -116,8 +122,6 @@ jobs:
       if: ${{ github.event.inputs.skill == 'all' || github.event.inputs.skill == 'ai-intelligence' || github.event.inputs.skill == '' }}
       run: |
         echo "=== Running AI Intelligence (Goal-Driven) ==="
-        # GitHub 默认用 `bash -e`，失败会直接退出——先关掉 errexit，
-        # 保证失败时也能把日志落盘（否则诊断文件永远写不出来）。
         set +e
         uv run python packages/scraper/scripts/run_goal.py --skill ai-intelligence --max-iterations ${{ github.event.inputs.max_iterations || '25' }} --timeout 1800 > /tmp/ai_intelligence.log 2>&1
         rc=$?
@@ -134,8 +138,6 @@ jobs:
 
     - name: Run HK stocks scraper (Goal-Driven)
       if: ${{ github.event.inputs.skill == 'all' || github.event.inputs.skill == 'hk-stocks-alpha' || github.event.inputs.skill == '' }}
-      env:
-        HARNESS_SNAPSHOT_DIR: packages/scraper/experience/snapshots/tool
       run: |
         echo "=== Running HK Stocks Alpha (Goal-Driven) ==="
         set +e
@@ -150,20 +152,6 @@ jobs:
           echo "OK: hk-stocks-alpha 完成（不写诊断日志）"
         fi
         exit $rc
-
-    - name: Run HK stocks experience flywheel
-      if: ${{ github.event.inputs.skill == 'all' || github.event.inputs.skill == 'hk-stocks-alpha' || github.event.inputs.skill == '' }}
-      env:
-        HARNESS_LLM_MODEL: ${{ secrets.LLM_MODEL }}
-        HARNESS_LLM_REVIEWER_MODEL: ${{ secrets.LLM_REVIEWER_MODEL }}
-        HARNESS_SNAPSHOT_DIR: packages/scraper/experience/snapshots/tool
-      run: |
-        echo "=== Running HK stocks experience flywheel ==="
-        TODAY=$(TZ=Asia/Hong_Kong date +%F)
-        uv run python -m harness_scraper.cli report-ingest --today "$TODAY" --snapshots "$HARNESS_SNAPSHOT_DIR"
-        uv run python -m harness_scraper.cli extract --date "$TODAY" --max-events 5
-        uv run python -m harness_scraper.cli label-pending --today "$TODAY"
-        uv run python -m harness_scraper.cli dashboard --out packages/scraper/experience/DASHBOARD.md
 
     - name: Verify generated output
       run: |
@@ -188,23 +176,72 @@ jobs:
         ls -la packages/scraper/output/$date_str/ai/ 2>/dev/null || echo "No AI files"
         ls -la packages/scraper/output/$date_str/stocks/ 2>/dev/null || echo "No stocks files"
 
-    - name: Commit generated files and memory
+    - name: Commit reports
       if: always()
       run: |
         git config --local user.email "github-actions[bot]@users.noreply.github.com"
         git config --local user.name "github-actions[bot]"
-
-        # Add output directory (One-Pagers and MEMORY.md)
         git add packages/scraper/output/
-
-        # Add promoted assets and auditable flywheel state (snapshots/promotions stay local)
-        git add packages/scraper/assets/ontology/ 2>/dev/null || true
-        git add packages/scraper/experience/ 2>/dev/null || true
-
-        # Check if there are changes to commit
         if ! git diff --staged --quiet; then
           git commit -m "docs(scraper): Update daily intelligence reports (Goal-Driven) [skip ci]"
+          git pull --rebase origin main || true
           git push || echo "No changes to push"
         else
           echo "No new files to commit"
+        fi
+
+  experience-flywheel:
+    needs: scrape-and-send
+    if: ${{ always() && (github.event_name == 'schedule' || github.event.inputs.mode != 'scrape') }}
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Hong_Kong
+    steps:
+    - name: Checkout harness
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install uv
+        uv sync --all-packages
+
+    - name: Set LLM environment
+      run: |
+        echo "HARNESS_LLM_API_KEY=${{ secrets.LLM_API_KEY }}" >> $GITHUB_ENV
+        echo "HARNESS_LLM_BASE_URL=${{ secrets.LLM_BASE_URL || 'https://opencode.ai/zen/v1' }}" >> $GITHUB_ENV
+        echo "HARNESS_LLM_MODEL=${{ secrets.LLM_MODEL }}" >> $GITHUB_ENV
+        echo "HARNESS_LLM_SESSION_ID=${{ secrets.OPENCODE_SESSION_ID || format('harness-scraper-flywheel-{0}', github.run_id) }}" >> $GITHUB_ENV
+        echo "HARNESS_LLM_EXTRA_HEADERS=${{ secrets.LLM_EXTRA_HEADERS }}" >> $GITHUB_ENV
+
+    - name: Run HK stocks experience flywheel
+      env:
+        HARNESS_LLM_REVIEWER_MODEL: ${{ secrets.LLM_REVIEWER_MODEL }}
+        HARNESS_SNAPSHOT_DIR: packages/scraper/experience/snapshots/tool
+      run: |
+        echo "=== Running HK stocks experience flywheel ==="
+        TODAY=$(TZ=Asia/Hong_Kong date +%F)
+        uv run python -m harness_scraper.cli report-ingest --today "$TODAY" --snapshots "$HARNESS_SNAPSHOT_DIR"
+        uv run python -m harness_scraper.cli extract --date "$TODAY" --max-events 5
+        uv run python -m harness_scraper.cli label-pending --today "$TODAY"
+        uv run python -m harness_scraper.cli dashboard --out packages/scraper/experience/DASHBOARD.md
+
+    - name: Commit flywheel state
+      if: always()
+      run: |
+        git config --local user.email "github-actions[bot]@users.noreply.github.com"
+        git config --local user.name "github-actions[bot]"
+        git add packages/scraper/assets/ontology/ 2>/dev/null || true
+        git add packages/scraper/experience/ 2>/dev/null || true
+        if ! git diff --staged --quiet; then
+          git commit -m "docs(scraper): Update experience flywheel state [skip ci]"
+          git pull --rebase origin main || true
+          git push || echo "No changes to push"
+        else
+          echo "No new flywheel state to commit"
         fi

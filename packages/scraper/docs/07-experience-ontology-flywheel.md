@@ -369,7 +369,7 @@ packages/scraper/experience/gaps.jsonl
 - 数据源：`fetch_hkex` / `fetch_financial_news` / `fetch_url` 提供事实来源；价格标签用 yfinance（§11.3 仍有超时缺口）。
 - 技能：`hk-stocks-alpha.md` 已重写为精简人读 SOP，保留治理 frontmatter、工作流步骤与报告骨架；重复的信号矩阵/宏观否决/来源等级/可执行性阈值改为引用 YAML，冲突时以 YAML 为准。
 - SDK：`strict` 默认关；本设计的 gate 是 scraper 层自建确定性闸门，不依赖 SDK 治理层全开。
-- CI：`.github/workflows/daily-intelligence.yml` 保留旧 `run_goal.py`，并在其后新增一步跑 `extract` → `label-pending` → `dashboard`；新步失败不阻断邮件，Secrets 见 §7。
+- CI：`.github/workflows/daily-intelligence.yml` 拆成 `scrape-and-send` 与 `experience-flywheel` 两个 job。`workflow_dispatch` 的 `mode` 可选 `all` / `scrape` / `flywheel`，支持只跑飞轮；定时触发跑两者。两个 job 分别提交报告与飞轮状态，避免 commit 冲突。
 
 ## 10. 落地状态与验证
 
