@@ -138,6 +138,8 @@ jobs:
 
     - name: Run HK stocks scraper (Goal-Driven)
       if: ${{ github.event.inputs.skill == 'all' || github.event.inputs.skill == 'hk-stocks-alpha' || github.event.inputs.skill == '' }}
+      env:
+        HARNESS_SNAPSHOT_DIR: packages/scraper/experience/snapshots/tool
       run: |
         echo "=== Running HK Stocks Alpha (Goal-Driven) ==="
         set +e
@@ -159,7 +161,7 @@ jobs:
       with:
         name: tool-snapshots
         path: packages/scraper/experience/snapshots/tool/
-        if-no-files-found: ignore
+        if-no-files-found: warn
 
     - name: Verify generated output
       run: |
@@ -229,6 +231,7 @@ jobs:
 
     - name: Download tool snapshots
       if: ${{ needs.scrape-and-send.result != 'skipped' }}
+      continue-on-error: true
       uses: actions/download-artifact@v4
       with:
         name: tool-snapshots
