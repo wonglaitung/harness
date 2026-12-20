@@ -273,6 +273,33 @@
 ## 注意事项
 
 ### 港股分析
+- **2026-12-20 港股Alpha全日终裁 v2 — fetch_hkex A级恢复（首次获成交额口径）· 晶存收盘+43.58%直接修正12-18降温判断 · 医药链四标同向第二日但缺中间日 · 合格左侧=0（附不凑数说明）**
+
+### 港股分析
+- **Alpha15 其余异动裁决 — 卓越睿新+38.91%/傅里叶+31.55%（打新情绪未降温第2证）/科拓股份+11.17%第7次同构/芯碁微装-11.91%**
+
+### 港股分析
+- **Alpha14 医药链 A 级异动同向第二日确认 — 金斯瑞+3.03%/康方+4.10%/康诺亚+4.40%/康龙化成+3.92% — 12-16「CXO与创新药首涨」验证条件达成但中间日(12-17)读数缺失**
+
+### 港股分析
+- **Alpha13 晶存科技(06800) 首日收盘 +43.58% 报 313.00 港元 — A 级收盘口径直接修正 12-18「打新情绪降温」判断（开盘 +28.35% → 收盘 +43.58%，日内反而加速）**
+
+### 新范式/工具
+- **ATor — Swarm Triage as a Public Coordination Artifact（群体健康度即公开协调制品）** - https://project-elyx.github.io/ATor/
+
+### 新范式/工具
+- **Cinetic Studio — Motion-Design Skill with a Local Review Loop for Coding Agents** - https://github.com/trending/typescript?since=daily
+
+### 新范式/工具
+- **Lion-Cage Verification — 形式验证只证明「实现=规格」，不证明「规格=本意」（Rattle 解析器三处 bug）** - https://modulovalue.com/blog/bugs-in-a-verified-parser/
+
+### 新范式/工具
+- **Trained-In Capability Attenuation — 把「减能力」写进权重，而非写进拒绝策略（Anthropic AI 研究护栏）** - https://www.anthropic.com/news/expanding-safeguards-ai-research
+
+### 新范式/工具
+- **MITNC-1.0 — MIT + NO CLAUDE License（排除条款许可：把许可证当研究政策工具）** - https://news.ycombinator.com/ (HN 1622 points)
+
+### 港股分析
 - **2026-12-20 港股Alpha全日终裁 — 周日无新交易·本轮零增量读数·晶存A级收盘首次建基线·IPO制度红利第4记录·芯碁微装/卓越睿新首建立·合格左侧=0（附不凑数说明）**
 
 ### 港股分析
