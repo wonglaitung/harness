@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from harness_scraper.experience.agents import _client
+from harness_scraper.experience.agents import _client, call_llm
 from harness_scraper.experience.assets import load_assets
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.gate import _parse_amount, _parse_date, validate_event
@@ -281,10 +281,10 @@ async def extract_events(
     allowed_signals = set(assets.ontology.signals) | set(assets.ontology.alias_index)
     snapshot_id, _ = _write_snapshot(snapshot_dir, raw_text, source_url, day)
     client = _client(model_identifier)
-    response = await client.call(
+    response = await call_llm(
+        client,
         messages=[{"role": "user", "content": raw_text}],
         system=SYSTEM_PROMPT,
-        temperature=0.1,
     )
     items = _parse_payload(response.content)[:max_events]
     run_id = f"extract-{day.strftime('%Y%m%d')}"

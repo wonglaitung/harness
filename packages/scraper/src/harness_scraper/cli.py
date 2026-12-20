@@ -432,6 +432,7 @@ def cmd_report_ingest(args):
             gaps_path=Path(args.gaps) if args.gaps else None,
             model_identifier=model,
             today=today,
+            max_reports=args.max_reports,
         )
     )
     print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
@@ -776,6 +777,7 @@ def main():
     report_parser.add_argument("--gaps", default=str(DEFAULT_GAPS))
     report_parser.add_argument("--today", default=None, help="ISO date (default: today)")
     report_parser.add_argument("--model", default=None)
+    report_parser.add_argument("--max-reports", type=int, default=5)
     report_parser.add_argument("--bundle-root", default=None)
     report_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     report_parser.set_defaults(func=cmd_report_ingest)

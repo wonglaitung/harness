@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from harness_scraper.experience.agents import _client
+from harness_scraper.experience.agents import _client, call_llm
 from harness_scraper.experience.assets import load_assets
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
@@ -82,6 +82,7 @@ async def ingest_reports(
     model_identifier: str,
     today: date,
     max_events_per_report: int = 3,
+    max_reports: int = 5,
 ) -> ReportIngestResult:
     """只处理 alphaN 单事件报告，证据必须回工具快照逐字定位。"""
     config = load_gate_config(config_path)
@@ -93,7 +94,7 @@ async def ingest_reports(
         path
         for path in sorted(reports_dir.glob("*/stocks/*.md"))
         if _ALPHA_REPORT.search(path.stem)
-    ]
+    ][-max_reports:]
     client = _client(model_identifier)
     candidates = 0
     accepted = 0
@@ -107,11 +108,15 @@ async def ingest_reports(
         if day is None:
             continue
         run_id = f"report-{day.strftime('%Y%m%d')}"
-        response = await client.call(
-            messages=[{"role": "user", "content": report_path.read_text(encoding="utf-8")}],
-            system=f"{SYSTEM_PROMPT}\n{asset_prompt}",
-            temperature=0.1,
-        )
+        try:
+            response = await call_llm(
+                client,
+                messages=[{"role": "user", "content": report_path.read_text(encoding="utf-8")}],
+                system=f"{SYSTEM_PROMPT}\n{asset_prompt}",
+            )
+        except Exception:
+            errors.append("llm_call_failed")
+            continue
         try:
             items = _parse_payload(response.content)[:max_events_per_report]
         except (ValueError, json.JSONDecodeError):

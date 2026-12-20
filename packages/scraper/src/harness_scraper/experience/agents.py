@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from pathlib import Path
 from typing import Literal
 
 from harness.llm.anthropic import AnthropicClient
-from harness.llm.base import LLMConfig
+from harness.llm.base import LLMClient, LLMConfig
 from harness.llm.openai import OpenAIClient
 from harness.sdk.config import extra_headers_from_env
 
@@ -35,10 +36,30 @@ def _model_id(identifier: str) -> str:
     return identifier.split("/", 1)[-1]
 
 
+async def call_llm(
+    client: LLMClient,
+    messages: list[dict],
+    system: str | None = None,
+    attempts: int = 3,
+):
+    """超时/瞬时错误重试，指数退避；全部失败才上抛。"""
+    last_error: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            return await client.call(messages=messages, system=system, temperature=0.1)
+        except Exception as exc:
+            last_error = exc
+            if attempt < attempts - 1:
+                await asyncio.sleep(2.0 * (2**attempt))
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError("llm_call_failed")
+
+
 def _client(identifier: str) -> OpenAIClient | AnthropicClient:
     base_url = os.environ.get("HARNESS_LLM_BASE_URL") or os.environ.get("OPENAI_BASE_URL")
     provider = os.environ.get("HARNESS_LLM_PROVIDER", "")
-    config = LLMConfig(model=_model_id(identifier), temperature=0.1, timeout=60.0, retry_count=2)
+    config = LLMConfig(model=_model_id(identifier), temperature=0.1, timeout=120.0, retry_count=2)
     headers = extra_headers_from_env()
     if provider == "anthropic" or (base_url and "anthropic" in base_url):
         api_key = (
@@ -85,10 +106,10 @@ async def propose_patch_with_llm(
         sort_keys=True,
         ensure_ascii=False,
     )
-    response = await _client(effective_proposer(config)).call(
+    response = await call_llm(
+        _client(effective_proposer(config)),
         messages=[{"role": "user", "content": prompt}],
         system=PROPOSER_SYSTEM,
-        temperature=0.1,
     )
     data = _parse_json(response.content)
     artifact = PatchArtifact(
@@ -105,10 +126,10 @@ async def propose_patch_with_llm(
 
 async def review_patch_with_llm(patch: PatchArtifact, config: GateConfig) -> ReviewVerdict:
     """让审查模型裁决；审查者身份由运行环境强制注入，不采信模型自称。"""
-    response = await _client(effective_reviewer(config)).call(
+    response = await call_llm(
+        _client(effective_reviewer(config)),
         messages=[{"role": "user", "content": patch.ontology_text}],
         system=REVIEWER_SYSTEM,
-        temperature=0.1,
     )
     data = _parse_json(response.content)
     raw_decision = str(data["decision"])

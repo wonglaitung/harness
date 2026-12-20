@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 from harness_scraper.cli import DEFAULT_GATE_CONFIG, DEFAULT_ONTOLOGY, DEFAULT_RULES
 from harness_scraper.config import ScraperConfig
+from harness_scraper.experience import agents as agents_module
 from harness_scraper.experience import (
     build_asset_prompt,
     ingest_reports,
@@ -50,6 +51,25 @@ async def test_goald_agent_accepts_asset_prompt(monkeypatch):
 
     GoalAgent(config=ScraperConfig(), asset_prompt="ASSET-PROMPT")
     assert "ASSET-PROMPT" in captured[0]
+
+
+async def test_call_llm_retries_with_backoff(monkeypatch):
+    calls = []
+
+    class FlakyClient:
+        async def call(self, messages, system=None, **kwargs):
+            calls.append(1)
+            if len(calls) < 3:
+                raise RuntimeError("timeout")
+            return SimpleNamespace(content="ok")
+
+    async def no_sleep(_seconds):
+        return None
+
+    monkeypatch.setattr(agents_module.asyncio, "sleep", no_sleep)
+    response = await agents_module.call_llm(FlakyClient(), [{"role": "user", "content": "x"}])
+    assert response.content == "ok"
+    assert len(calls) == 3
 
 
 async def test_report_ingest_writes_isolated_ledger(tmp_path, monkeypatch):
