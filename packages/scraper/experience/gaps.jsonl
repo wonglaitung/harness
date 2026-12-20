@@ -1,1 +1,2 @@
-{"detail": "source_grade_downgrade", "event_id": "hk_stock_connect_inflow||20261220|aa91320f", "gap_id": "gate-2669ebc12859", "gap_type": "gate_rejection", "observed_alias": null, "status": "open", "target_signal": "ipo_supply_expansion"}
+{"detail": "source_grade_downgrade", "event_id": "hk_stock_connect_inflow||20261220|aa91320f", "gap_id": "gate-2669ebc12859", "gap_type": "gate_rejection", "observed_alias": null, "status": "open", "target_signal": "sector_resonance"}
+{"detail": "snapshot_unreadable", "event_id": "hk_stock_connect_inflow||20261220|ab11adfd", "gap_id": "gate-c0ec3a200a38", "gap_type": "gate_rejection", "observed_alias": null, "status": "open", "target_signal": "ipo_supply_expansion"}

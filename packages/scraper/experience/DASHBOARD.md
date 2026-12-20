@@ -37,8 +37,8 @@
 
 ## 缺口池
 
-- 未处理：1
-- 分类：{'gate_rejection/open': 1}
+- 未处理：2
+- 分类：{'gate_rejection/open': 2}
 
 ## 经验统计（可观测，不裁决）
 
