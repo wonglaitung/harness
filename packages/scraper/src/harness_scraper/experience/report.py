@@ -23,6 +23,8 @@ from harness_scraper.experience.ledger import LabelRecord, serialize_ledger
 from harness_scraper.experience.prices import _ticker, fetch_prices
 
 _ALPHA_REPORT = re.compile(r"alpha\d", re.IGNORECASE)
+_SNAPSHOT_PROMPT_LIMIT = 5
+_SNAPSHOT_CHARS = 3000
 
 
 @dataclass(frozen=True)
@@ -70,6 +72,13 @@ def _report_day(path: Path) -> date | None:
     return date.fromisoformat(match.group(0)) if match else None
 
 
+def _snapshot_context(snapshots: list[tuple[str, str, str]]) -> str:
+    lines = ["可用的原文快照（只能从下面的文本逐字引用）："]
+    for snapshot_id, text, url in snapshots[:_SNAPSHOT_PROMPT_LIMIT]:
+        lines.append(f"- {snapshot_id} ({url}): {text[:_SNAPSHOT_CHARS]}")
+    return "\n".join(lines)
+
+
 async def ingest_reports(
     reports_dir: Path,
     snapshots_dir: Path,
@@ -90,6 +99,7 @@ async def ingest_reports(
     allowed = set(assets.ontology.signals) | set(assets.ontology.alias_index)
     asset_prompt, _ = build_asset_prompt(ontology_path, rules_path)
     snapshots = _snapshot_index(snapshots_dir)
+    snapshot_context = _snapshot_context(snapshots)
     reports = [
         path
         for path in sorted(reports_dir.glob("*/stocks/*.md"))
@@ -111,7 +121,16 @@ async def ingest_reports(
         try:
             response = await call_llm(
                 client,
-                messages=[{"role": "user", "content": report_path.read_text(encoding="utf-8")}],
+                messages=[
+                    {
+                        "role": "user",
+                        "content": (
+                            report_path.read_text(encoding="utf-8")
+                            + "\n\n"
+                            + snapshot_context
+                        ),
+                    }
+                ],
                 system=f"{SYSTEM_PROMPT}\n{asset_prompt}",
             )
         except Exception:
@@ -135,9 +154,9 @@ async def ingest_reports(
                     item, snapshot_id, snapshot_text, day, source_url,
                     model_identifier, run_id, allowed,
                 )
-            except (ValidationError, ValueError, TypeError):
+            except (ValidationError, ValueError, TypeError) as exc:
                 rejected += 1
-                errors.append("event_schema_invalid")
+                errors.append(f"event_schema_invalid:{type(exc).__name__}")
                 continue
             target = events_dir / day.strftime("%Y-%m-%d") / "reports"
             target.mkdir(parents=True, exist_ok=True)

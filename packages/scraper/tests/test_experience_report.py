@@ -132,11 +132,14 @@ async def test_report_ingest_writes_isolated_ledger(tmp_path, monkeypatch):
         "conflicts": [],
     }
 
+    seen_prompts: list[str] = []
+
     class FakeClient:
         def __init__(self, model):
             self.model = model
 
         async def call(self, messages, system=None, **kwargs):
+            seen_prompts.append(messages[0]["content"])
             return SimpleNamespace(content=json.dumps([payload], ensure_ascii=False))
 
     monkeypatch.setattr(report_module, "_client", lambda model: FakeClient(model))
@@ -159,6 +162,8 @@ async def test_report_ingest_writes_isolated_ledger(tmp_path, monkeypatch):
     assert result.reports == 1
     assert result.accepted == 1
     assert result.labeled == 1
+    assert "可用的原文快照" in seen_prompts[0]
+    assert SNAPSHOT_TEXT in seen_prompts[0]
     records = load_ledger(ledger)
     assert len(records) == 1
     assert records[0].source == "run_goal_report"
