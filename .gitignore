@@ -127,3 +127,7 @@ sessions/
 packages/client/resources/tiktoken_cache/
 # Added by code-review-graph
 .code-review-graph/
+
+# Experience runtime artifacts kept local
+packages/scraper/experience/snapshots/
+packages/scraper/experience/promotions/

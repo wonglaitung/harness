@@ -150,7 +150,6 @@ jobs:
           echo "OK: hk-stocks-alpha 完成（不写诊断日志）"
         fi
         exit $rc
-      continue-on-error: true
 
     - name: Run HK stocks experience flywheel
       if: ${{ github.event.inputs.skill == 'all' || github.event.inputs.skill == 'hk-stocks-alpha' || github.event.inputs.skill == '' }}
@@ -197,6 +196,10 @@ jobs:
 
         # Add output directory (One-Pagers and MEMORY.md)
         git add packages/scraper/output/
+
+        # Add promoted assets and auditable flywheel state (snapshots/promotions stay local)
+        git add packages/scraper/assets/ontology/ 2>/dev/null || true
+        git add packages/scraper/experience/ 2>/dev/null || true
 
         # Check if there are changes to commit
         if ! git diff --staged --quiet; then

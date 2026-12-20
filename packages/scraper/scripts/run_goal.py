@@ -17,6 +17,7 @@ Usage:
 import argparse
 import asyncio
 import logging
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -32,6 +33,12 @@ from harness_scraper.goal_agent import GoalAgent
 
 # Default output directory for One-Pagers
 DEFAULT_OUTPUT_DIR = Path(__file__).parent.parent / "output"
+
+PARTIAL_STATUSES = {GoalStatus.MAX_ITERATIONS, GoalStatus.TIMEOUT, GoalStatus.MAX_RESETS}
+
+
+def _partial_ok(status, report_count: int, min_reports: int) -> bool:
+    return status in PARTIAL_STATUSES and report_count >= min_reports
 
 
 def setup_logging(verbose: bool = False):
@@ -161,14 +168,21 @@ async def run_goal(
         domain = "ai" if skill == "ai-intelligence" else "stocks"
         files_dir = output_dir / today / domain
 
-        if files_dir.exists():
-            files = list(files_dir.glob("*.md"))
-            print(f"\nGenerated {len(files)} One-Pagers:")
-            for f in files:
-                print(f"  - {f.name}")
-        else:
-            print("\nNo files generated")
+        files = [
+            path
+            for path in files_dir.glob("*.md")
+            if path.stat().st_mtime >= start_time.timestamp()
+        ] if files_dir.exists() else []
+        print(f"\nGenerated {len(files)} One-Pagers:")
+        for f in files:
+            print(f"  - {f.name}")
+        if not files:
+            print("No files generated")
 
+        min_reports = int(os.environ.get("HARNESS_PARTIAL_MIN_REPORTS", "1"))
+        if _partial_ok(result.status, len(files), min_reports):
+            print(f"⚠️ Partial success: {result.status} with {len(files)} report(s)")
+            return True
         return result.status == GoalStatus.ACHIEVED
 
     except Exception as e:
