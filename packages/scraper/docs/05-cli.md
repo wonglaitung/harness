@@ -261,6 +261,15 @@ harness-scraper label-pending               # 为已满 10 个交易日的事件
 
 `extract` 用 `opencode-go/hy4-flash` 产出事件 JSON，quote 由代码在原文中定位，只有过 gate 的事件写入 `output/<日期>/stocks/`，失败进缺口池；可识别 11 类信号（原技能 7 类 + 从历史报告提炼的政策/监管、IPO/制度红利、业绩/财报、减持/配售）。`--date` 可指定日期，`--max-events` 默认 5。`label-pending` 按 `eval/gate.yaml` 的基准用 yfinance 拉 T+1 开盘 / T+10 复权收盘，以 `event_id` 幂等写入账本；随后自动刷新 `experience/stats.json` 经验统计，为「有新标签且仍有开放缺口」的事件生成 `experience/promotions/<日期>/<event>/job.json` 草稿；**默认不自动晋升**（Phase 0 暂停自动 `flywheel --apply`），需要自动执行时加 `--auto-promote`，晋升失败会写 `promotion_error` 缺口而不静默成功。`--today` 可指定日期便于回放；`refresh-experience` 可只刷新统计。cron 每天跑 extract + label-pending 即可：标签天然滞后 10 个交易日。`.github/workflows/daily-intelligence.yml` 在原有的 `run_goal.py --skill hk-stocks-alpha` 之后新增一步跑这三条命令（使用 Go 网关端点，可用 `LLM_GO_BASE_URL` / `LLM_GO_API_KEY` 覆盖），失败不阻断邮件与原有报告。
 
+### eval-fixtures 命令（Phase 2 夹具评测）
+
+```bash
+harness-scraper eval-fixtures
+harness-scraper eval-fixtures --write-baseline
+```
+
+读取 `eval/fixtures.jsonl`（43 条：36 条 golden 正例 + 7 条负例），在临时目录生成冻结快照并逐条跑 gate；全部与 `expected_pass/expected_errors` 一致返回 0。`--write-baseline` 写 `eval/baseline.json`（含 fixtures digest、计数与逐例结果），重复运行输出一致。夹具同时供晋升的 fixture 模式使用。
+
 ### capture-gaps / flywheel 命令
 
 ```bash

@@ -9,7 +9,6 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.flywheel import FlywheelJob
 from harness_scraper.experience.gaps import load_gaps
 from harness_scraper.experience.ledger import LabelRecord, serialize_ledger
@@ -49,7 +48,6 @@ def build_promotion_jobs(
     today: date,
 ) -> PromotionDrafts:
     """只为「新标签 + 开放缺口」生成任务草稿；实际晋升仍由 flywheel 的 gate 裁决。"""
-    config = load_gate_config(config_path)
     open_by_event = {item.event_id: item for item in load_gaps(gaps_path) if item.status == "open"}
     new_records = [item for item in after if item.event_id in set(new_ids)]
     jobs: list[Path] = []
@@ -80,7 +78,8 @@ def build_promotion_jobs(
             baseline=str(baseline_path),
             recovered=new_records,
             bundle_root=str(bundle_root),
-            consistency=config.metrics.consistency_min,
+            consistency=0.0,
+            fixtures=str(Path(config_path).parent / "fixtures.jsonl"),
         )
         job_path = job_dir / "job.json"
         payload = json.dumps(job.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)

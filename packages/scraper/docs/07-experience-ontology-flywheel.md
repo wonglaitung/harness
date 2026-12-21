@@ -388,6 +388,7 @@ packages/scraper/experience/gaps.jsonl
 | 图表 | `bf03a83f` | 本文 §4 三张图 |
 | 报告资产化 | 待提交 | 生成前 YAML 投影注入、工具层快照落盘、`report-ingest` 处理 alphaN 报告并写入隔离账本 |
 | Phase 1 关系资产化 | 待提交 | 本体新增 `nodes.conditions/invalidators/outcomes` 与显式 `relations`；gate 按关系逐条求值 |
+| Phase 2 夹具与基线 | 待提交 | `eval/fixtures.jsonl`（32 正例 + 7 负例）、`eval/baseline.json`、`eval-fixtures` 命令；晋升支持 fixture 模式（负例与 ΔQ 基于夹具） |
 | 技能重写 | 待提交 | `hk-stocks-alpha.md` 精简为 SOP：去重判断标准、保留治理 frontmatter/workflow/报告骨架，资产单一来源 |
 
 **验证基线**：`pytest packages/scraper/tests -q` 53/53 通过；ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。

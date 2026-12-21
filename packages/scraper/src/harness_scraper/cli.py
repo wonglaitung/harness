@@ -5,6 +5,7 @@ Harness Scraper CLI.
 Usage:
     harness-scraper                           # Run with ai-intelligence skill (goal-driven)
     harness-scraper --skill hk-stocks-alpha   # Run with HK stocks skill
+    harness-scraper eval-fixtures                 # Evaluate frozen fixture corpus
     harness-scraper report-ingest                 # run_goal reports → gated events
     harness-scraper import-legacy                 # Mine priors + rebuild legacy labels
     harness-scraper extract                       # News → structured events
@@ -52,6 +53,7 @@ from harness_scraper.experience.consistency import ModelOutput, compute_consiste
 from harness_scraper.experience.dashboard import render_dashboard
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.extract import extract_events
+from harness_scraper.experience.fixtures import evaluate_fixtures, write_fixture_baseline
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import GapRecord, load_gaps, upsert_gaps
 from harness_scraper.experience.labels import PriceCase, compute_labels
@@ -86,6 +88,8 @@ DEFAULT_LEGACY_LEDGER = SCRAPER_ROOT / "experience" / "legacy_ledger.jsonl"
 DEFAULT_PRIORS = SCRAPER_ROOT / "experience" / "legacy_priors.json"
 DEFAULT_REPORT_LEDGER = SCRAPER_ROOT / "experience" / "run_goal_ledger.jsonl"
 DEFAULT_REPORT_EVENTS = SCRAPER_ROOT / "experience" / "report_events"
+DEFAULT_FIXTURES = SCRAPER_ROOT / "eval" / "fixtures.jsonl"
+DEFAULT_EVAL_BASELINE = SCRAPER_ROOT / "eval" / "baseline.json"
 
 
 def _resolved_assets(args) -> tuple[str, str, str]:
@@ -438,6 +442,29 @@ def cmd_report_ingest(args):
     )
     print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
     return 0
+
+
+def cmd_eval_fixtures(args):
+    """Evaluate golden/negative fixtures and optionally write baseline."""
+    ontology, rules, config_path = _resolved_assets(args)
+    fixtures = Path(args.fixtures)
+    report = evaluate_fixtures(
+        fixtures, Path(ontology), Path(rules), Path(config_path)
+    )
+    if args.write_baseline:
+        write_fixture_baseline(Path(args.baseline), fixtures, report)
+    summary = {
+        "fixtures": len(report.cases),
+        "passed": report.passed,
+        "failed": report.failed,
+        "all_matched": report.all_matched,
+        "records": len(report.records),
+        "mismatches": sorted(
+            case.fixture_id for case in report.cases if not case.matched
+        ),
+    }
+    print(json.dumps(summary, sort_keys=True, ensure_ascii=False))
+    return 0 if report.all_matched else 1
 
 
 def cmd_import_legacy(args):
@@ -805,6 +832,15 @@ def main():
     report_parser.add_argument("--bundle-root", default=None)
     report_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     report_parser.set_defaults(func=cmd_report_ingest)
+
+    # eval-fixtures command
+    fixtures_parser = subparsers.add_parser("eval-fixtures", help="Evaluate frozen fixtures")
+    fixtures_parser.add_argument("--fixtures", default=str(DEFAULT_FIXTURES))
+    fixtures_parser.add_argument("--baseline", default=str(DEFAULT_EVAL_BASELINE))
+    fixtures_parser.add_argument("--write-baseline", action="store_true")
+    fixtures_parser.add_argument("--bundle-root", default=None)
+    fixtures_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    fixtures_parser.set_defaults(func=cmd_eval_fixtures)
 
     # import-legacy command
     legacy_parser = subparsers.add_parser("import-legacy", help="Import priors and legacy labels")

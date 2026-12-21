@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 from harness_scraper.experience.assets import AssetError, load_assets
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
+from harness_scraper.experience.fixtures import evaluate_fixtures
 from harness_scraper.experience.gate import validate_event
 from harness_scraper.experience.ledger import LabelRecord, load_ledger
 from harness_scraper.experience.metrics import bootstrap_delta, compute_metrics
@@ -35,6 +36,9 @@ class PromotionJob(BaseModel):
     consistency: float
     baseline_consistency: float | None = None
     config: str
+    fixtures: str | None = None
+    baseline_ontology: str | None = None
+    baseline_rules: str | None = None
 
 
 @dataclass(frozen=True)
@@ -152,22 +156,56 @@ def run_promotion(job: PromotionJob, apply: bool) -> PromotionReport:
         if negative_failures != len(job.negative_events):
             errors.append("negative_regression")
 
-    baseline_records = load_ledger(Path(job.baseline))
-    recovered_ids = {item.event_id for item in job.recovered}
-    candidates = [
-        item for item in baseline_records if item.event_id not in recovered_ids
-    ] + job.recovered
+    if job.fixtures:
+        baseline_ontology = Path(job.baseline_ontology or "")
+        baseline_rules = Path(job.baseline_rules or "")
+        if not baseline_ontology.is_file() or not baseline_rules.is_file():
+            checks.append(_check("FIXTURE_GOLDEN", False, "baseline_assets_missing"))
+            errors.append("baseline_assets_missing")
+            baseline_records = []
+            candidates = []
+        elif candidate_ontology.is_file() and candidate_rules.is_file():
+            baseline_eval = evaluate_fixtures(
+                Path(job.fixtures), baseline_ontology, baseline_rules, Path(job.config)
+            )
+            candidate_eval = evaluate_fixtures(
+                Path(job.fixtures), candidate_ontology, candidate_rules, Path(job.config)
+            )
+            checks.append(
+                _check(
+                    "FIXTURE_GOLDEN",
+                    candidate_eval.all_matched,
+                    f"{candidate_eval.passed}/{len(candidate_eval.cases)}",
+                )
+            )
+            if not candidate_eval.all_matched:
+                errors.append("fixture_regression")
+            baseline_records = baseline_eval.records
+            candidates = candidate_eval.records
+        else:
+            baseline_records = []
+            candidates = []
+    else:
+        baseline_records = load_ledger(Path(job.baseline))
+        recovered_ids = {item.event_id for item in job.recovered}
+        candidates = [
+            item for item in baseline_records if item.event_id not in recovered_ids
+        ] + job.recovered
     candidate_score = compute_metrics(candidates, config, consistency=job.consistency)
-    ci = bootstrap_delta(
-        candidates,
-        baseline_records,
-        config,
-        job.consistency,
-        job.baseline_consistency or job.consistency,
-    )
-    checks.append(_check("DELTA_CI", ci.lower > 0, f"lower={ci.lower:.4f}"))
-    if ci.lower <= 0:
-        errors.append("no_measurable_improvement")
+    if not candidates or not baseline_records:
+        checks.append(_check("DELTA_CI", False, "no_paired_samples"))
+        errors.append("no_paired_samples")
+    else:
+        ci = bootstrap_delta(
+            candidates,
+            baseline_records,
+            config,
+            job.consistency,
+            job.baseline_consistency or job.consistency,
+        )
+        checks.append(_check("DELTA_CI", ci.lower > 0, f"lower={ci.lower:.4f}"))
+        if ci.lower <= 0:
+            errors.append("no_measurable_improvement")
     hard_ok = (
         candidate_score.coverage >= config.metrics.coverage_min
         and candidate_score.invalid_rate <= config.metrics.invalid_rate_max

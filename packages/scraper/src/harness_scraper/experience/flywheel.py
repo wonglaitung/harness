@@ -33,6 +33,7 @@ class FlywheelJob(BaseModel):
     bundle_root: str
     consistency: float
     baseline_consistency: float | None = None
+    fixtures: str | None = None
 
 
 def run_flywheel(job: FlywheelJob, apply: bool) -> PromotionReport:
@@ -78,5 +79,8 @@ def run_flywheel(job: FlywheelJob, apply: bool) -> PromotionReport:
         consistency=job.consistency,
         baseline_consistency=job.baseline_consistency,
         config=job.config,
+        fixtures=job.fixtures,
+        baseline_ontology=job.ontology,
+        baseline_rules=job.rules,
     )
     return run_promotion(promotion, apply)
