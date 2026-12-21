@@ -75,6 +75,7 @@ def test_consistency_cli_outputs_report(tmp_path, capsys):
         outputs=str(outputs_path),
         config=str(DEFAULT_GATE_CONFIG),
         bundle_root=None,
+        out=None,
     )
     assert cmd_consistency(args) == 0
     payload = json.loads(capsys.readouterr().out)

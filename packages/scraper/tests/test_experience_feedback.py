@@ -103,6 +103,7 @@ def test_promotion_job_is_drafted_only_for_open_gap_with_new_label(tmp_path):
         bundle_root=tmp_path / "bundle",
         snapshots_dir=tmp_path / "snapshots",
         today=date(2026, 6, 13),
+        consistency=0.0,
     )
     assert len(drafts.jobs) == 1
     job = FlywheelJob.model_validate(json.loads(drafts.jobs[0].read_text(encoding="utf-8")))
@@ -174,6 +175,8 @@ def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
         auto_promote=True,
         config=str(DEFAULT_GATE_CONFIG),
         metrics=str(tmp_path / "run_metrics.jsonl"),
+        consistency=None,
+        consistency_file=None,
     )
     assert cmd_label_pending(args) == 0
     payload = json.loads(capsys.readouterr().out)

@@ -46,8 +46,7 @@ def build_promotion_jobs(
     bundle_root: Path,
     snapshots_dir: Path,
     today: date,
-    consistency: float = 0.0,
-    baseline_consistency: float | None = None,
+    consistency: float,
 ) -> PromotionDrafts:
     """只为「新标签 + 开放缺口」生成任务草稿；实际晋升仍由 flywheel 的 gate 裁决。"""
     open_by_event = {item.event_id: item for item in load_gaps(gaps_path) if item.status == "open"}
@@ -81,7 +80,6 @@ def build_promotion_jobs(
             recovered=new_records,
             bundle_root=str(bundle_root),
             consistency=consistency,
-            baseline_consistency=baseline_consistency,
             fixtures=str(Path(config_path).parent / "fixtures.jsonl"),
         )
         job_path = job_dir / "job.json"

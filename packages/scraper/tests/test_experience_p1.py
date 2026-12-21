@@ -128,6 +128,7 @@ def test_cli_report_excludes_audit_set(tmp_path, capsys):
         candidates=None,
         baseline=None,
         consistency=0.9,
+        consistency_file=None,
         baseline_consistency=None,
         config=str(DEFAULT_GATE_CONFIG),
     )

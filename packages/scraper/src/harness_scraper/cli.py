@@ -295,7 +295,7 @@ def cmd_experience_report(args):
     _, _, config_path = _resolved_assets(args)
     config = load_gate_config(Path(config_path))
     consistency = args.consistency
-    if consistency is None and getattr(args, "consistency_file", None):
+    if consistency is None and args.consistency_file:
         consistency = float(
             json.loads(Path(args.consistency_file).read_text(encoding="utf-8"))["S"]
         )
@@ -590,8 +590,8 @@ def cmd_label_pending(args):
     """Backfill T+10 labels, refresh experience stats and draft promotion jobs."""
     ontology, rules, config_path = _resolved_assets(args)
     today = date.fromisoformat(args.today) if args.today else date.today()
-    consistency = getattr(args, "consistency", None)
-    consistency_file = getattr(args, "consistency_file", None)
+    consistency = args.consistency
+    consistency_file = args.consistency_file
     if consistency is None and consistency_file:
         consistency = float(
             json.loads(Path(consistency_file).read_text(encoding="utf-8"))["S"]
@@ -712,7 +712,7 @@ def cmd_consistency(args):
     config_path = Path(config_path)
     report = compute_consistency(outputs, load_gate_config(config_path))
     payload = asdict(report)
-    if getattr(args, "out", None):
+    if args.out:
         Path(args.out).write_text(
             json.dumps(payload, sort_keys=True, ensure_ascii=False), encoding="utf-8"
         )

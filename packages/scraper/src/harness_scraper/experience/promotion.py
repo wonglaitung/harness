@@ -248,7 +248,7 @@ def run_promotion(job: PromotionJob, apply: bool) -> PromotionReport:
     _switch_current(root, version_dir)
 
     audit_health = "ok"
-    if baseline_audit_records:
+    if job.fixtures:
         audit_before = baseline_audit_records
         audit_after = candidate_audit_records
     else:
