@@ -270,7 +270,48 @@
 
 ## 2026-12-20 提取
 
+## 2026-12-21 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-21 港股Alpha增量终裁 v2 — 整合Alpha21-5回购潮106家4.97亿双升 · 宏观三次读数全等(4.98/4.29/69bp) · 新增候选0 · 合格左侧仍为0（附不凑数说明）**
+
+### 港股分析
+- **Alpha21-5-港股回购潮106家4-97亿-金额与家数首次双升-丘钛科技年内首次回购-但回购成交额比例仍无法计算-待验证**
+
+### 港股分析
+- **2026-12-21 港股Alpha盘前终裁 — 宏观零增量(4.98%/4.29%/69bp)·BOJ加息今日生效·仓位上限0%·合格左侧=0（附不凑数说明）**
+
+### 港股分析
+- **Alpha21-4 环球战略集团(08007) 单日成交额暴增2000倍 — 券商交易系统疑遭入侵·客户账户被操控集中买入 — 疑似市场操纵（unmapped·首次记录）**
+
+### 港股分析
+- **Alpha21-3 12-18收盘口径首获媒体确认 — 恒科实收-0.03%（非盘中回吐）· 恒指+0.61%报22006.64 · 机器人与汽配/银行/医药生物走强 · 半导体涨跌互现 · 科网股与黄金股走弱**
+
+### 港股分析
+- **Alpha21-2 港股评级周报 — 花旗上调长城汽车H股"沽售"→"中性"(目标价维持5.7港元) + 中金/华源双券商首次覆盖奥克斯电气(02580)：承诺26-27年分红比例不低于75%·26年股息率超10% — 今日唯一带可量化股东回报锚的左侧候选·待验证**
+
+### 港股分析
+- **Alpha21-1 宏观否决层：10Y 4.98% / 2Y 4.29% / 利差 69bp（周末无更新）· BOJ 加息 25bp 至 1.5% 今日生效 · 仓位上限按资产口径修正为 0%**
+
+### 新范式/工具
+- **claude-mem — Sidecar Observer Agent + Progressive-Disclosure Memory Index** - https://github.com/thedotmack/claude-mem
+
+### 新范式/工具
+- **Gemini Punctual — Client-Declared Subscription Scope (is_public owner)** - https://paul.koeck.dev/writeups/gemini-chat-titles
+
+### 新范式/工具
+- **OpenHack — Pentest Harness with Re-Produced-PoC Findings** - https://github.com/openhackai/OpenHack
+
+### 新范式/工具
+- **Reverse API Engineer — HAR-as-API-Spec（流量捕获即客户端规格）** - https://github.com/kalil0321/reverse-api-engineer
+
+### 新范式/工具
+- **Content Mappers — 把「非 TS 输入格式」立为 tsc 的一等公民**
+
+### 新范式/工具
+- **chonk.cpp — VRAM-Exceeding MoE Decode with Receipted Benchmarks** - https://news.ycombinator.com/item?id=50905886
 
 ### 港股分析
 - **2026-12-20 港股Alpha增量终裁 v4 — 宏观零增量(4.98%/4.29%/69bp) · 中信证券2027消费复苏研报属观点类不计信号 · 全部异动项均已在 v1–v3 记录不重复计数 · 合格左侧=0**
