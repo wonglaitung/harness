@@ -300,12 +300,13 @@ harness-scraper flywheel job.json --apply
 ### consistency 命令（S 自动计算）
 
 ```bash
-harness-scraper consistency outputs.json
+harness-scraper consistency outputs.json --out consistency.json
 harness-scraper experience-report --ledger experience/ledger.jsonl \
   --consistency-file consistency.json
+harness-scraper label-pending --consistency-file consistency.json
 ```
 
-`outputs.json` 是 `{model, fixture_id, event}` 数组；`eval/gate.yaml` 的 `metrics.consistency_models` 锁定固定模型集，只有三个模型都在且固定字段完全一致、理由非空且 ≥20 字的样本才计为一致。`experience-report --consistency-file` 直接读取该报告的 `S`，不再手工传 `--consistency`。
+`outputs.json` 是 `{model, fixture_id, event}` 数组；`eval/gate.yaml` 的 `metrics.consistency_models` 锁定固定模型集，只有三个模型都在且固定字段完全一致、理由非空且 ≥20 字的样本才计为一致。`--out` 写一致性报告；`experience-report` / `label-pending` 用 `--consistency-file` 读取报告的 `S` 注入晋升草稿，缺失时按 0.0 fail-closed。
 
 ### dashboard 命令（只读看板）
 

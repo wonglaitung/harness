@@ -107,6 +107,8 @@ def test_promotion_job_is_drafted_only_for_open_gap_with_new_label(tmp_path):
     assert len(drafts.jobs) == 1
     job = FlywheelJob.model_validate(json.loads(drafts.jobs[0].read_text(encoding="utf-8")))
     assert job.event == str(target / "event.json")
+    assert job.fixtures.endswith("fixtures.jsonl")
+    assert job.consistency == 0.0
     assert drafts.baselines[0].exists()
     assert serialize_ledger(before) in drafts.baselines[0].read_text(encoding="utf-8")
 

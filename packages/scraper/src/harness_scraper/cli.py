@@ -590,6 +590,14 @@ def cmd_label_pending(args):
     """Backfill T+10 labels, refresh experience stats and draft promotion jobs."""
     ontology, rules, config_path = _resolved_assets(args)
     today = date.fromisoformat(args.today) if args.today else date.today()
+    consistency = getattr(args, "consistency", None)
+    consistency_file = getattr(args, "consistency_file", None)
+    if consistency is None and consistency_file:
+        consistency = float(
+            json.loads(Path(consistency_file).read_text(encoding="utf-8"))["S"]
+        )
+    if consistency is None:
+        consistency = 0.0
     ledger = Path(args.ledger)
     before = load_ledger(ledger)
     report = label_pending(
@@ -616,6 +624,7 @@ def cmd_label_pending(args):
         bundle_root=Path(args.bundle_root) if args.bundle_root else DEFAULT_BUNDLE_ROOT,
         snapshots_dir=Path(args.snapshots),
         today=today,
+        consistency=consistency,
     )
     payload = asdict(report)
     payload["promotion_drafts"] = len(drafts.jobs)
@@ -700,8 +709,14 @@ def cmd_consistency(args):
         for item in json.loads(Path(args.outputs).read_text(encoding="utf-8"))
     ]
     _, _, config_path = _resolved_assets(args)
-    report = compute_consistency(outputs, load_gate_config(Path(config_path)))
-    print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
+    config_path = Path(config_path)
+    report = compute_consistency(outputs, load_gate_config(config_path))
+    payload = asdict(report)
+    if getattr(args, "out", None):
+        Path(args.out).write_text(
+            json.dumps(payload, sort_keys=True, ensure_ascii=False), encoding="utf-8"
+        )
+    print(json.dumps(payload, sort_keys=True, ensure_ascii=False))
     return 0
 
 
@@ -919,6 +934,8 @@ def main():
     )
     label_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     label_parser.add_argument("--metrics", default=str(DEFAULT_RUN_METRICS))
+    label_parser.add_argument("--consistency", type=float, default=None)
+    label_parser.add_argument("--consistency-file", default=None)
     label_parser.set_defaults(func=cmd_label_pending)
 
     # report-ingest command
@@ -1001,6 +1018,7 @@ def main():
     consistency_parser.add_argument(
         "--bundle-root", default=None, help="Pinned version bundle root"
     )
+    consistency_parser.add_argument("--out", default=None, help="Write report JSON")
     consistency_parser.set_defaults(func=cmd_consistency)
 
     # capture-gaps command
