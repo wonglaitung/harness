@@ -123,7 +123,7 @@ jobs:
       run: |
         echo "=== Running AI Intelligence (Goal-Driven) ==="
         set +e
-        uv run python packages/scraper/scripts/run_goal.py --skill ai-intelligence --max-iterations ${{ github.event.inputs.max_iterations || '25' }} --timeout 1800 > /tmp/ai_intelligence.log 2>&1
+        uv run python packages/scraper/scripts/run_goal.py --skill ai-intelligence --max-iterations ${{ github.event.inputs.max_iterations || '25' }} --timeout 1800 --max-context-resets 1 > /tmp/ai_intelligence.log 2>&1
         rc=$?
         if [ "$rc" -ne 0 ]; then
           mkdir -p packages/scraper/output/diagnostics
@@ -143,7 +143,7 @@ jobs:
       run: |
         echo "=== Running HK Stocks Alpha (Goal-Driven) ==="
         set +e
-        uv run python packages/scraper/scripts/run_goal.py --skill hk-stocks-alpha --max-iterations ${{ github.event.inputs.max_iterations || '30' }} --timeout 3600 > /tmp/hk_stocks.log 2>&1
+        uv run python packages/scraper/scripts/run_goal.py --skill hk-stocks-alpha --max-iterations ${{ github.event.inputs.max_iterations || '30' }} --timeout 3600 --max-context-resets 1 > /tmp/hk_stocks.log 2>&1
         rc=$?
         if [ "$rc" -ne 0 ]; then
           mkdir -p packages/scraper/output/diagnostics

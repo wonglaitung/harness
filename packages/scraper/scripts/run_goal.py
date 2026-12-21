@@ -69,7 +69,7 @@ def get_default_goal(skill: str) -> str:
 目标达成标准：生成至少 3 个高质量 One-Pager"""
 
     elif skill == "hk-stocks-alpha":
-        return """提取港股 Alpha 信号，识别 3 个以上左侧交易机会：
+        return """提取港股 Alpha 信号，先产出 1 份可追溯分析报告（有余力再扩展）：
 
 1. 获取港交所异动数据（成交额>50M, 涨跌幅>3%）
 2. 获取财联社港股快讯（回购、监管、政策）
@@ -81,7 +81,7 @@ def get_default_goal(skill: str) -> str:
 
 保存分析报告到 output/YYYY-MM-DD/stocks/
 
-目标达成标准：生成至少 3 个 Alpha 信号分析"""
+目标达成标准：生成至少 1 份 Alpha 信号分析（含信号类型、相关股票、触发原因、风险）"""
 
     else:
         return f"""根据技能 {skill} 提取高价值信息，生成至少 2 个 One-Pager。"""
@@ -92,7 +92,7 @@ def get_verification_criteria(skill: str) -> str:
     if skill == "ai-intelligence":
         return "生成至少 3 个 One-Pager，每个包含：项目名、新概念定义、首发时间、社区热度证据"
     elif skill == "hk-stocks-alpha":
-        return "生成至少 3 个 Alpha 信号分析，每个包含：信号类型、相关股票、触发原因、风险评估"
+        return "生成至少 1 份 Alpha 信号分析，包含：信号类型、相关股票、触发原因、风险评估"
     else:
         return "生成至少 2 个高质量情报报告"
 
@@ -102,6 +102,7 @@ async def run_goal(
     goal: str | None,
     max_iterations: int,
     timeout_seconds: int,
+    max_context_resets: int = 1,
     verbose: bool = False,
 ) -> bool:
     """Run goal-driven scraper"""
@@ -136,7 +137,10 @@ async def run_goal(
 
     print(f"\n🎯 Goal: {goal[:100]}...")
     print(f"📋 Success Criteria: {success_criteria}")
-    print(f"⏱️ Max Iterations: {max_iterations}, Timeout: {timeout_seconds}s\n")
+    print(
+        f"⏱️ Max Iterations: {max_iterations}, Timeout: {timeout_seconds}s, "
+        f"Context Resets: {max_context_resets}\n"
+    )
 
     start_time = datetime.now()
 
@@ -145,6 +149,7 @@ async def run_goal(
             goal=goal,
             success_criteria=success_criteria,
             max_iterations=max_iterations,
+            max_context_resets=max_context_resets,
             timeout_seconds=timeout_seconds,
         )
 
@@ -220,6 +225,12 @@ def main():
         help="Timeout in seconds (default: 1800 = 30 min)",
     )
     parser.add_argument(
+        "--max-context-resets",
+        type=int,
+        default=1,
+        help="Context reset attempts (default: 1)",
+    )
+    parser.add_argument(
         "-v", "--verbose",
         action="store_true",
         help="Verbose output",
@@ -233,6 +244,7 @@ def main():
         goal=args.goal,
         max_iterations=args.max_iterations,
         timeout_seconds=args.timeout,
+        max_context_resets=args.max_context_resets,
         verbose=args.verbose,
     ))
 

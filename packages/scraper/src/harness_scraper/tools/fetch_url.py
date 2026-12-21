@@ -9,7 +9,6 @@ import re
 from typing import Any
 
 import aiohttp
-
 from harness.tools.base import Tool, ToolContext
 from harness.types import ToolResult
 
@@ -31,7 +30,10 @@ class FetchURLTool(Tool):
 
     @property
     def description(self) -> str:
-        return "Fetch content from a URL. For GitHub repos, fetches the README. For other URLs, uses Jina Reader API for clean extraction."
+        return (
+            "Fetch content from a URL. For GitHub repos, fetches the README. "
+            "For other URLs, uses Jina Reader API for clean extraction."
+        )
 
     @property
     def input_schema(self) -> dict[str, Any]:
@@ -44,7 +46,7 @@ class FetchURLTool(Tool):
                 },
                 "max_length": {
                     "type": "integer",
-                    "description": "Maximum content length in characters (default: 10000)",
+                    "description": "Maximum content length in characters (default: 5000)",
                 },
             },
             "required": ["url"],
@@ -56,7 +58,7 @@ class FetchURLTool(Tool):
         context: ToolContext,
     ) -> ToolResult:
         url = arguments["url"]
-        max_length = arguments.get("max_length", 10000)
+        max_length = arguments.get("max_length", 5000)
 
         try:
             # Check if it's a GitHub URL
@@ -108,7 +110,9 @@ class FetchURLTool(Tool):
                 for readme_name in README_NAMES:
                     raw_url = f"https://raw.githubusercontent.com/{repo}/{branch}/{readme_name}"
                     try:
-                        async with session.get(raw_url, timeout=aiohttp.ClientTimeout(total=15)) as resp:
+                        async with session.get(
+                            raw_url, timeout=aiohttp.ClientTimeout(total=15)
+                        ) as resp:
                             if resp.status == 200:
                                 content = await resp.text()
                                 logger.info(f"Fetched README from {raw_url}")

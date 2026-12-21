@@ -64,7 +64,7 @@ class FetchFinancialNewsTool(Tool):
                 },
                 "limit": {
                     "type": "integer",
-                    "description": "Maximum number of news items per source (default: 30)",
+                    "description": "Maximum number of news items per source (default: 10)",
                 },
             },
         }
@@ -76,7 +76,7 @@ class FetchFinancialNewsTool(Tool):
     ) -> ToolResult:
         source = arguments.get("source", "cailian")
         keywords = arguments.get("keywords", [])
-        limit = arguments.get("limit", 30)
+        limit = arguments.get("limit", 10)
 
         try:
             all_news = []

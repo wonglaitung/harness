@@ -17,6 +17,12 @@ def _load_module():
     return module
 
 
+def test_hk_goal_is_narrow():
+    module = _load_module()
+    assert "至少 1 份" in module.get_default_goal("hk-stocks-alpha")
+    assert "至少 1 份" in module.get_verification_criteria("hk-stocks-alpha")
+
+
 def test_partial_success_requires_report():
     module = _load_module()
     assert module._partial_ok(GoalStatus.MAX_RESETS, 2, 1) is True
