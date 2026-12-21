@@ -46,6 +46,7 @@ from harness.tools.base import ToolContext
 from harness_scraper.agent import IntelAgent
 from harness_scraper.config import create_default_config_file, load_config
 from harness_scraper.experience import emit_gate_event, validate_event
+from harness_scraper.experience.acceptance import summarize_acceptance
 from harness_scraper.experience.agents import propose_patch_with_llm, review_patch_with_llm
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
@@ -70,6 +71,7 @@ from harness_scraper.experience.promotion import PromotionJob, rollback, run_pro
 from harness_scraper.experience.promotions import build_promotion_jobs
 from harness_scraper.experience.proposals import PatchArtifact
 from harness_scraper.experience.report import ReportIngestResult, ingest_reports
+from harness_scraper.experience.runlog import RunMetric, upsert_run_metric
 from harness_scraper.experience.stats import compute_experience, write_experience_stats
 from harness_scraper.goal_agent import REPO_SKILL_DIR, GoalAgent
 from harness_scraper.tools.fetch_financial_news import FetchFinancialNewsTool
@@ -96,6 +98,7 @@ DEFAULT_REPORT_EVENTS = SCRAPER_ROOT / "experience" / "report_events"
 DEFAULT_FIXTURES = SCRAPER_ROOT / "eval" / "fixtures.jsonl"
 DEFAULT_EVAL_BASELINE = SCRAPER_ROOT / "eval" / "baseline.json"
 DEFAULT_MANIFEST = SCRAPER_ROOT / "experience" / "manifest.json"
+DEFAULT_RUN_METRICS = SCRAPER_ROOT / "experience" / "run_metrics.jsonl"
 
 
 def _resolved_assets(args) -> tuple[str, str, str]:
@@ -427,6 +430,18 @@ def cmd_extract(args):
         config_path=Path(args.config),
     )
     write_manifest(Path(args.manifest), manifest)
+    upsert_run_metric(
+        Path(args.metrics),
+        RunMetric(
+            run_id=f"extract-{day.isoformat()}",
+            stage="extract",
+            date=day.isoformat(),
+            candidates=report.candidates,
+            accepted=report.accepted,
+            rejected=report.rejected,
+            errors=report.errors,
+        ),
+    )
     print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
     return 0
 
@@ -465,6 +480,19 @@ def cmd_report_ingest(args):
         config_path=Path(config_path),
     )
     write_manifest(Path(args.manifest), manifest)
+    upsert_run_metric(
+        Path(args.metrics),
+        RunMetric(
+            run_id=f"report-{today.isoformat()}",
+            stage="report-ingest",
+            date=today.isoformat(),
+            candidates=report.candidates,
+            accepted=report.accepted,
+            rejected=report.rejected,
+            labeled=report.labeled,
+            errors=report.errors,
+        ),
+    )
     print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
     return 0
 
@@ -615,6 +643,21 @@ def cmd_label_pending(args):
                 )
                 _record_promotion_error(Path(args.gaps), job_path.stem, detail)
     payload["promotions"] = promotions
+    upsert_run_metric(
+        Path(args.metrics),
+        RunMetric(
+            run_id=f"label-{today.isoformat()}",
+            stage="label-pending",
+            date=today.isoformat(),
+            labeled=report.labeled,
+            scanned=report.scanned,
+            failed=report.failed,
+            promotion_drafts=len(drafts.jobs),
+            promotions_ok=sum(1 for item in promotions if item.get("ok")),
+            promotions_failed=sum(1 for item in promotions if not item.get("ok")),
+            errors=report.errors,
+        ),
+    )
     print(json.dumps(payload, sort_keys=True, ensure_ascii=False))
     return 0
 
@@ -630,12 +673,24 @@ def cmd_dashboard(args):
         gaps_path=Path(args.gaps) if args.gaps else None,
         bundle_root=Path(args.bundle_root) if args.bundle_root else None,
         stats_path=Path(args.stats) if args.stats else None,
+        metrics_path=Path(args.metrics) if args.metrics else None,
     )
     output = Path(args.out)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(markdown, encoding="utf-8")
     print(json.dumps({"dashboard": str(output)}, sort_keys=True, ensure_ascii=False))
     return 0
+
+
+def cmd_acceptance(args):
+    """Print acceptance summary from recent run metrics, stats and gaps."""
+    summary = summarize_acceptance(
+        Path(args.metrics),
+        Path(args.stats) if args.stats else None,
+        Path(args.gaps) if args.gaps else None,
+    )
+    print(json.dumps(summary, sort_keys=True, ensure_ascii=False))
+    return 0 if summary["ok"] else 1
 
 
 def cmd_consistency(args):
@@ -839,6 +894,7 @@ def main():
     extract_parser.add_argument("--rules", default=str(DEFAULT_RULES))
     extract_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     extract_parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    extract_parser.add_argument("--metrics", default=str(DEFAULT_RUN_METRICS))
     extract_parser.add_argument(
         "--model", default=None, help="Proposer model (default: HARNESS_LLM_MODEL)"
     )
@@ -862,6 +918,7 @@ def main():
         "--auto-promote", action="store_true", help="Run flywheel immediately on drafts"
     )
     label_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    label_parser.add_argument("--metrics", default=str(DEFAULT_RUN_METRICS))
     label_parser.set_defaults(func=cmd_label_pending)
 
     # report-ingest command
@@ -877,6 +934,7 @@ def main():
     report_parser.add_argument("--bundle-root", default=None)
     report_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     report_parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    report_parser.add_argument("--metrics", default=str(DEFAULT_RUN_METRICS))
     report_parser.set_defaults(func=cmd_report_ingest)
 
     # eval-fixtures command
@@ -926,8 +984,15 @@ def main():
     dashboard_parser.add_argument("--out", default=str(DEFAULT_DASHBOARD))
     dashboard_parser.add_argument("--bundle-root", default=None)
     dashboard_parser.add_argument("--stats", default=str(DEFAULT_STATS))
+    dashboard_parser.add_argument("--metrics", default=str(DEFAULT_RUN_METRICS))
     dashboard_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     dashboard_parser.set_defaults(func=cmd_dashboard)
+
+    acceptance_parser = subparsers.add_parser("acceptance", help="Summarize acceptance metrics")
+    acceptance_parser.add_argument("--metrics", default=str(DEFAULT_RUN_METRICS))
+    acceptance_parser.add_argument("--stats", default=str(DEFAULT_STATS))
+    acceptance_parser.add_argument("--gaps", default=str(DEFAULT_GAPS))
+    acceptance_parser.set_defaults(func=cmd_acceptance)
 
     # consistency command
     consistency_parser = subparsers.add_parser("consistency", help="Compute cross-model S")

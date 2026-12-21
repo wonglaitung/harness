@@ -279,6 +279,15 @@ harness-scraper rollback 1 --bundle-root packages/scraper/assets/ontology
 
 `extract` / `report-ingest` 每次运行写 `experience/manifest.json`（代码 commit、模型、prompt/skill 摘要、工具版本、快照 sha256、gate/本体/规则摘要与事件列表）。`replay` 只用冻结快照与资产重放 gate，不重跑 LLM，检测事件是否漂移；`rollback` 把 `current` 指回指定版本目录（版本不存在返回非 0）。
 
+### acceptance 命令（Phase 4 验收）
+
+```bash
+harness-scraper acceptance
+harness-scraper dashboard --out experience/DASHBOARD.md
+```
+
+读取 `experience/run_metrics.jsonl`、`experience/stats.json`、`experience/gaps.jsonl`，汇总最近 3 次 `extract / report-ingest / label-pending` 的候选/接受数、打标签、晋升 ok/failed、错误码趋势、统计是否非空与缺口分类；全部达标返回 0。看板同步展示「运行验收（最近 3 次）」小节。
+
 ### capture-gaps / flywheel 命令
 
 ```bash

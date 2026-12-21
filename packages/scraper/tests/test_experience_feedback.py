@@ -171,6 +171,7 @@ def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
         stats=str(stats_path),
         auto_promote=True,
         config=str(DEFAULT_GATE_CONFIG),
+        metrics=str(tmp_path / "run_metrics.jsonl"),
     )
     assert cmd_label_pending(args) == 0
     payload = json.loads(capsys.readouterr().out)

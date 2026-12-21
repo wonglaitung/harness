@@ -390,6 +390,7 @@ packages/scraper/experience/gaps.jsonl
 | Phase 1 关系资产化 | 待提交 | 本体新增 `nodes.conditions/invalidators/outcomes` 与显式 `relations`；gate 按关系逐条求值 |
 | Phase 2 夹具与基线 | 待提交 | `eval/fixtures.jsonl`（36 正例 + 7 负例）、`eval/baseline.json`、`eval-fixtures` 命令；晋升支持 fixture 模式（负例与 ΔQ 基于夹具） |
 | Phase 3 抽取韧性与 Manifest | 待提交 | JSON 数组解析失败带错误反馈重试；`stats.json` 增加三类计数/Wilson 区间/半衰期权重/input digest；run manifest + `replay`；版本目录纳入 `fixtures.jsonl`、新增 `rollback` CLI |
+| Phase 4 验收观测 | 待提交 | `run_metrics.jsonl`（extract/report-ingest/label-pending 的候选/接受/打标/晋升/错误码）；`acceptance` 摘要与看板「运行验收」；错误趋势与统计非空可查 |
 | 技能重写 | 待提交 | `hk-stocks-alpha.md` 精简为 SOP：去重判断标准、保留治理 frontmatter/workflow/报告骨架，资产单一来源 |
 
 **验证基线**：`pytest packages/scraper/tests -q` 53/53 通过；ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from harness_scraper.experience.acceptance import summarize_acceptance
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.gaps import GapRecord
@@ -37,6 +38,7 @@ def render_dashboard(
     gaps_path: Path | None = None,
     bundle_root: Path | None = None,
     stats_path: Path | None = None,
+    metrics_path: Path | None = None,
 ) -> str:
     """生成可重复运行的 Markdown 看板；所有数据只读取、不修改。"""
     config = load_gate_config(config_path)
@@ -147,13 +149,30 @@ def render_dashboard(
         ):
             lines.append(
                 f"- {item.get('signal')} [{item.get('source')}]：{item.get('status')} / "
-                f"样本 {item.get('sample_count')}（有效 {item.get('valid_count')}）/ "
+                f"样本 {item.get('sample_count')}（有效 {item.get('valid_count')} / "
+                f"弃权 {item.get('abstain_count', 0)} / 无效 {item.get('invalid_count', 0)}）/ "
                 f"A {item.get('A', 0):.4f} / F {item.get('F', 0):.4f} / "
                 f"R {item.get('R', 0):.4f} / 权重 {item.get('weight', 0):.4f}"
             )
     else:
         lines.append("- 未提供经验统计")
     lines.append("")
+
+    if metrics_path:
+        acceptance = summarize_acceptance(metrics_path, stats_path, gaps_path)
+        lines += [
+            "## 运行验收（最近 3 次）",
+            "",
+            f"- 状态：{'ok' if acceptance['ok'] else '未达标'}",
+            f"- 候选 / 接受：{acceptance['candidates']} / {acceptance['accepted']}",
+            f"- 打标签：{acceptance['labeled']}；晋升草稿：{acceptance['promotion_drafts']}；"
+            f"晋升 ok/failed：{acceptance['promotions_ok']} / {acceptance['promotions_failed']}",
+            f"- 统计非空：{'是' if acceptance['stats_non_empty'] else '否'}"
+            f"（signals {acceptance['signals']}）",
+            f"- 错误码：{acceptance['error_counts']}",
+            f"- 缺口：{acceptance['gap_counts']}",
+            "",
+        ]
 
     current = "未发布"
     frozen = False

@@ -94,6 +94,7 @@ def test_dashboard_cli_writes_markdown(tmp_path, capsys):
         bundle_root=str(bundle),
         config=str(DEFAULT_GATE_CONFIG),
         stats=None,
+        metrics=None,
     )
     assert cmd_dashboard(args) == 0
     assert "# 经验飞轮看板" in out.read_text(encoding="utf-8")
