@@ -16,7 +16,7 @@ from harness_scraper.experience.assets import directional_grades, load_assets
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.extract import SYSTEM_PROMPT, _build_event, call_json_array
-from harness_scraper.experience.gate import validate_event
+from harness_scraper.experience.gate import collect_event_ids, validate_event
 from harness_scraper.experience.injection import build_asset_prompt
 from harness_scraper.experience.labels import PriceCase, compute_label
 from harness_scraper.experience.ledger import LabelRecord, serialize_ledger
@@ -116,6 +116,7 @@ async def ingest_reports(
     new_records: list[LabelRecord] = []
     written: list[str] = []
     cutoff = today - timedelta(days=config.eval_sets.boundary_clear_days)
+    known_event_ids = set(collect_event_ids(events_dir))
 
     for report_path in reports:
         day = _report_day(report_path)
@@ -160,7 +161,9 @@ async def ingest_reports(
                 continue
             temp_path = target / f".{event_path.name}.tmp"
             temp_path.write_text(event.model_dump_json(), encoding="utf-8")
-            report = validate_event(temp_path, snapshots_dir, ontology_path, rules_path)
+            report = validate_event(
+                temp_path, snapshots_dir, ontology_path, rules_path, known_event_ids
+            )
             if not report.ok:
                 rejected += 1
                 errors.extend(report.errors)
@@ -169,6 +172,7 @@ async def ingest_reports(
                 temp_path.unlink(missing_ok=True)
                 continue
             temp_path.replace(event_path)
+            known_event_ids.add(event.event_id)
             accepted += 1
             written.append(str(event_path))
 

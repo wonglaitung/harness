@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 from harness_scraper.experience.extract import SYSTEM_PROMPT
-from harness_scraper.experience.gate import validate_event
+from harness_scraper.experience.gate import collect_related_event_ids, validate_event
 
 _TOOL_PACKAGES = ("akshare", "yfinance", "aiohttp", "pydantic", "PyYAML")
 
@@ -110,12 +110,14 @@ def replay_manifest(manifest_path: Path) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     mismatches: list[str] = []
     events = manifest.get("events", [])
+    known_event_ids = collect_related_event_ids(Path(item["path"]) for item in events)
     for event in events:
         report = validate_event(
             Path(event["path"]),
             Path(manifest["snapshot_dir"]),
             Path(manifest["ontology_path"]),
             Path(manifest["rules_path"]),
+            known_event_ids,
         )
         if report.ok != bool(event.get("ok")):
             mismatches.append(str(event["path"]))

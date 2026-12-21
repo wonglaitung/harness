@@ -35,6 +35,11 @@ metrics:
     - "opencode-go/hy4-flash"
     - "opencode-go/deepseek-v4.1-flash"
     - "opencode-go/hy4"
+  consistency_fixture_ids:
+    - "pos-hk_stock_connect_inflow-00"
+    - "pos-buyback_wave-00"
+    - "pos-ipo_supply_expansion-00"
+    - "pos-policy_regulatory_easing-00"
   min_valid_samples: 30
   bootstrap_samples: 1000
   bootstrap_seed: 20260613

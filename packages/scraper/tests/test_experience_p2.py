@@ -68,7 +68,7 @@ def _baseline_records(event_id: str) -> tuple[list[LabelRecord], list[LabelRecor
 def test_alias_gap_is_proposed_and_promoted(tmp_path):
     event_path, snapshot_dir = _event_fixture(tmp_path)
     _rewrite(event_path, lambda data: data.update(signal=ALIAS))
-    before = validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    before = validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES, frozenset())
     assert "unknown_signal" in before.errors
 
     gap = GapRecord(
@@ -92,7 +92,11 @@ def test_alias_gap_is_proposed_and_promoted(tmp_path):
     ):
         (candidate_dir / name).write_text(text, encoding="utf-8")
     after = validate_event(
-        event_path, snapshot_dir, candidate_dir / "ontology.yaml", candidate_dir / "rules.yaml"
+        event_path,
+        snapshot_dir,
+        candidate_dir / "ontology.yaml",
+        candidate_dir / "rules.yaml",
+        frozenset(),
     )
     assert after.ok
 
@@ -147,6 +151,7 @@ def test_gate_event_reads_pinned_bundle(tmp_path, capsys):
         snapshots=str(snapshot_dir),
         ontology=str(DEFAULT_ONTOLOGY),
         rules=str(DEFAULT_RULES),
+        events_dir=str(tmp_path / "output"),
         run_id="pin-1",
         log=str(tmp_path / "events.jsonl"),
         no_log=True,

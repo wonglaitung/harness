@@ -142,6 +142,7 @@ def evaluate_fixtures(
     cases: list[FixtureCase] = []
     eval_records: list[LabelRecord] = []
     audit_records: list[LabelRecord] = []
+    known_event_ids = frozenset(item.event.event_id for item in records)
     with tempfile.TemporaryDirectory() as temp_dir:
         snapshots_dir, events_dir = materialize_fixtures(records, Path(temp_dir))
         for fixture in records:
@@ -150,6 +151,7 @@ def evaluate_fixtures(
                 snapshots_dir,
                 ontology_path,
                 rules_path,
+                known_event_ids,
             )
             actual = report.ok
             expected_errors = set(fixture.expected_errors)

@@ -96,7 +96,7 @@ def _event_fixture(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def _validate(event_path: Path, snapshot_dir: Path):
-    return validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    return validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES, frozenset())
 
 
 def _rewrite(event_path: Path, mutate) -> None:
@@ -165,6 +165,7 @@ def test_structured_log_records_decision_without_raw_content(tmp_path, capsys):
         snapshots=str(snapshot_dir),
         ontology=str(DEFAULT_ONTOLOGY),
         rules=str(DEFAULT_RULES),
+        events_dir=str(tmp_path / "output"),
         run_id="replay-1",
         log=str(log_path),
         no_log=False,
@@ -237,9 +238,14 @@ def test_relations_are_loaded_and_gate_uses_them(tmp_path):
 
     event_path, snapshot_dir = _event_fixture(tmp_path)
     _rewrite(event_path, lambda data: data["facts"].update(source_grade="B"))
-    default_report = validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    known = frozenset()
+    default_report = validate_event(
+        event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES, known
+    )
     assert "source_grade_downgrade" in default_report.errors
-    modified_report = validate_event(event_path, snapshot_dir, modified, DEFAULT_RULES)
+    modified_report = validate_event(
+        event_path, snapshot_dir, modified, DEFAULT_RULES, known
+    )
     assert modified_report.ok
 
 
@@ -280,3 +286,148 @@ async def test_one_pager_still_renders(tmp_path, monkeypatch):
     result = await SaveOnePagerTool().execute(arguments, context)
     assert result.success
     assert list(tmp_path.glob("*/stocks/00700.md"))
+
+
+def test_transmission_relations_are_required(tmp_path):
+    assets = load_assets(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    assert assets.ontology.transmits_via["hk_stock_connect_inflow"] == (
+        "hk_stock_connect_inflow",
+    )
+    assert assets.ontology.transmissions["buyback_wave"]["chain"] == [
+        "基本面",
+        "每股价值",
+        "估值",
+    ]
+    ontology = yaml.safe_load(DEFAULT_ONTOLOGY.read_text(encoding="utf-8"))
+    ontology["relations"] = [
+        rel
+        for rel in ontology["relations"]
+        if not (
+            rel["type"] == "transmits_via"
+            and rel["from"] == "signal.hk_stock_connect_inflow"
+        )
+    ]
+    path = tmp_path / "ontology.yaml"
+    path.write_text(
+        yaml.safe_dump(ontology, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+    with pytest.raises(AssetError, match="signal_missing_transmission"):
+        load_assets(path, DEFAULT_RULES)
+
+
+def test_link_references_must_be_closed(tmp_path):
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    _rewrite(event_path, lambda data: data.update(links=["hkflow|00700|2026-06-12|prev"]))
+    report = validate_event(
+        event_path,
+        snapshot_dir,
+        DEFAULT_ONTOLOGY,
+        DEFAULT_RULES,
+        frozenset({"hkflow|00700|2026-06-12|prev"}),
+    )
+    assert report.ok
+    missing = validate_event(
+        event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES, frozenset()
+    )
+    assert "link_not_found" in missing.errors
+
+    _rewrite(event_path, lambda data: data.update(links=[data["event_id"]]))
+    self_report = validate_event(
+        event_path,
+        snapshot_dir,
+        DEFAULT_ONTOLOGY,
+        DEFAULT_RULES,
+        frozenset({"hkflow|00700|2026-06-13|cls-1"}),
+    )
+    assert "self_link" in self_report.errors
+
+
+def test_conflict_grade_resolution_and_downgrade(tmp_path):
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+
+    def resolved(data):
+        data["conflicts"] = [
+            {
+                "field": "amount",
+                "values": ["850000000", "900000000"],
+                "source_grades": ["A", "B"],
+            }
+        ]
+
+    _rewrite(event_path, resolved)
+    assert _validate(event_path, snapshot_dir).ok
+
+    def tied(data):
+        resolved(data)
+        data["conflicts"][0]["source_grades"] = ["A", "A"]
+
+    _rewrite(event_path, tied)
+    assert "unresolved_conflict" in _validate(event_path, snapshot_dir).errors
+
+    def low_grade(data):
+        data["conflicts"] = [
+            {
+                "field": "amount",
+                "values": ["850000000", "900000000"],
+                "source_grades": ["B", "C"],
+            }
+        ]
+
+    _rewrite(event_path, low_grade)
+    assert "conflict_grade_mismatch" in _validate(event_path, snapshot_dir).errors
+
+
+def test_extraction_downgrades_equal_grade_conflict(tmp_path):
+    from datetime import date
+
+    from harness_scraper.experience.extract import _build_event
+
+    event_path, _ = _event_fixture(tmp_path)
+    data = json.loads(event_path.read_text(encoding="utf-8"))
+    data["conflicts"] = [
+        {
+            "field": "amount",
+            "values": ["850000000", "900000000"],
+            "source_grades": ["A", "A"],
+        }
+    ]
+    assets = load_assets(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    event = _build_event(
+        data,
+        "snap-001",
+        SNAPSHOT_TEXT,
+        date(2026, 6, 13),
+        "https://www.cls.cn/detail/1",
+        "test-model",
+        "run-1",
+        set(assets.ontology.signals),
+        {"A"},
+        frozenset(),
+    )
+    assert event.judgment.direction == "待验证"
+    assert event.judgment.position_cap == 0.0
+    assert "冲突" in (event.judgment.abstain_reason or "")
+
+
+def test_rules_experience_envelope_is_validated(tmp_path):
+    rules = yaml.safe_load(DEFAULT_RULES.read_text(encoding="utf-8"))
+    del rules["experience"]
+    missing = tmp_path / "rules-missing.yaml"
+    missing.write_text(
+        yaml.safe_dump(rules, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+    with pytest.raises(AssetError, match="rules_missing_experience"):
+        load_assets(DEFAULT_ONTOLOGY, missing)
+
+    rules["experience"] = {
+        "sample_window": ["2026-03-31", "2026-05-31"],
+        "sample_count": -1,
+        "source": "x",
+        "metric_spec": "y",
+    }
+    invalid = tmp_path / "rules-invalid.yaml"
+    invalid.write_text(
+        yaml.safe_dump(rules, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+    with pytest.raises(AssetError, match="rules_invalid_experience_sample_count"):
+        load_assets(DEFAULT_ONTOLOGY, invalid)

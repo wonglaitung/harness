@@ -161,7 +161,7 @@ def test_mined_signals_resolve_and_are_gated(tmp_path):
     event_path, snapshot_dir = _event_fixture(tmp_path)
     _rewrite(event_path, lambda data: data.update(signal="ipo_supply_expansion"))
     assert extract_module.validate_event(
-        event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES
+        event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES, frozenset()
     ).ok
 
     event_path, snapshot_dir = _event_fixture(tmp_path)
@@ -172,7 +172,7 @@ def test_mined_signals_resolve_and_are_gated(tmp_path):
 
     _rewrite(event_path, to_policy)
     errors = extract_module.validate_event(
-        event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES
+        event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES, frozenset()
     ).errors
     assert "missing_effective_date" in errors
 

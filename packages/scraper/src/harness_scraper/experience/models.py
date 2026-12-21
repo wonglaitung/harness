@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Direction = Literal["看多", "看空", "观望", "待验证"]
 MacroDirection = Literal["hike_unended", "pause", "cut_cycle"]
@@ -66,6 +66,16 @@ class Conflict(BaseModel):
     field: str
     values: list[str]
     source_grades: list[SourceGrade]
+
+    @model_validator(mode="after")
+    def _check_shape(self):
+        if len(self.values) < 2:
+            raise ValueError("conflict_requires_two_values")
+        if len(set(self.values)) < 2:
+            raise ValueError("conflict_values_identical")
+        if len(self.source_grades) != len(self.values):
+            raise ValueError("conflict_grade_count_mismatch")
+        return self
 
 
 class Provenance(BaseModel):

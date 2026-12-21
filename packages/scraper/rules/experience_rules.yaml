@@ -6,3 +6,10 @@ prompt:
 examples:
   positive: [hkflow-001]
   negative: [grade-b-directional, macro-veto-bullish]
+
+experience:
+  status: unverified
+  sample_window: [2026-03-31, 2026-05-31]
+  sample_count: 0
+  source: 飞轮统计待积累
+  metric_spec: A/F/R 与配对 bootstrap ΔQ（口径见 eval/gate.yaml）

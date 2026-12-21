@@ -50,13 +50,14 @@ from harness_scraper.experience.acceptance import summarize_acceptance
 from harness_scraper.experience.agents import propose_patch_with_llm, review_patch_with_llm
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
-from harness_scraper.experience.consistency import ModelOutput, compute_consistency
+from harness_scraper.experience.consistency import ModelOutput, compute_consistency, run_consistency
 from harness_scraper.experience.dashboard import render_dashboard
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.extract import extract_events
 from harness_scraper.experience.fixtures import evaluate_fixtures, write_fixture_baseline
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
 from harness_scraper.experience.gaps import GapRecord, load_gaps, upsert_gaps
+from harness_scraper.experience.gate import collect_event_ids
 from harness_scraper.experience.labels import PriceCase, compute_labels
 from harness_scraper.experience.ledger import load_ledger, to_record, upsert_labels
 from harness_scraper.experience.legacy import ImportReport, import_legacy
@@ -99,6 +100,8 @@ DEFAULT_FIXTURES = SCRAPER_ROOT / "eval" / "fixtures.jsonl"
 DEFAULT_EVAL_BASELINE = SCRAPER_ROOT / "eval" / "baseline.json"
 DEFAULT_MANIFEST = SCRAPER_ROOT / "experience" / "manifest.json"
 DEFAULT_RUN_METRICS = SCRAPER_ROOT / "experience" / "run_metrics.jsonl"
+DEFAULT_CONSISTENCY = SCRAPER_ROOT / "experience" / "consistency.json"
+DEFAULT_CONSISTENCY_OUTPUTS = SCRAPER_ROOT / "experience" / "consistency_outputs.json"
 
 
 def _resolved_assets(args) -> tuple[str, str, str]:
@@ -238,6 +241,7 @@ def cmd_gate_event(args):
         snapshot_dir=Path(args.snapshots),
         ontology_path=Path(ontology),
         rules_path=Path(rules),
+        known_event_ids=collect_event_ids(Path(args.events_dir)),
     )
 
     event_id = ""
@@ -591,11 +595,14 @@ def cmd_label_pending(args):
     ontology, rules, config_path = _resolved_assets(args)
     today = date.fromisoformat(args.today) if args.today else date.today()
     consistency = args.consistency
-    consistency_file = args.consistency_file
-    if consistency is None and consistency_file:
-        consistency = float(
-            json.loads(Path(consistency_file).read_text(encoding="utf-8"))["S"]
+    if consistency is None:
+        consistency_path = (
+            Path(args.consistency_file) if args.consistency_file else DEFAULT_CONSISTENCY
         )
+        if consistency_path.exists():
+            consistency = float(
+                json.loads(consistency_path.read_text(encoding="utf-8"))["S"]
+            )
     if consistency is None:
         consistency = 0.0
     ledger = Path(args.ledger)
@@ -702,6 +709,25 @@ def cmd_acceptance(args):
     return 0 if summary["ok"] else 1
 
 
+async def _run_consistency_command(args):
+    ontology, rules, config_path = _resolved_assets(args)
+    return await run_consistency(
+        fixtures_path=Path(args.fixtures),
+        ontology_path=Path(ontology),
+        rules_path=Path(rules),
+        config_path=Path(config_path),
+        outputs_path=Path(args.outputs),
+        report_path=Path(args.out),
+    )
+
+
+def cmd_consistency_run(args):
+    """Run the fixed three-model consistency sample set and write S artifacts."""
+    payload = asyncio.run(_run_consistency_command(args))
+    print(json.dumps(payload, sort_keys=True, ensure_ascii=False))
+    return 0
+
+
 def cmd_consistency(args):
     """Compute cross-model structured consistency from model output artifacts."""
     outputs = [
@@ -724,7 +750,11 @@ def cmd_capture_gaps(args):
     """Turn deterministic gate rejections into gap-pool records."""
     ontology, rules, _ = _resolved_assets(args)
     report = validate_event(
-        Path(args.event), Path(args.snapshots), Path(ontology), Path(rules)
+        Path(args.event),
+        Path(args.snapshots),
+        Path(ontology),
+        Path(rules),
+        collect_event_ids(Path(args.events_dir)),
     )
     gaps = capture_gaps(Path(args.event), report, Path(args.gaps))
     print(
@@ -831,6 +861,9 @@ def main():
     )
     gate_parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY), help="Ontology YAML path")
     gate_parser.add_argument("--rules", default=str(DEFAULT_RULES), help="Rules YAML path")
+    gate_parser.add_argument(
+        "--events-dir", default=str(DEFAULT_OUTPUT_DIR), help="Accepted event directory for links"
+    )
     gate_parser.add_argument("--run-id", default=None, help="Run ID written to structured log")
     gate_parser.add_argument(
         "--log", default=str(DEFAULT_EVENT_LOG), help="Structured event log path"
@@ -995,7 +1028,7 @@ def main():
     # dashboard command
     dashboard_parser = subparsers.add_parser("dashboard", help="Render Markdown dashboard")
     dashboard_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
-    dashboard_parser.add_argument("--consistency", default=None)
+    dashboard_parser.add_argument("--consistency", default=str(DEFAULT_CONSISTENCY))
     dashboard_parser.add_argument("--gate-log", default=str(DEFAULT_EVENT_LOG))
     dashboard_parser.add_argument("--gaps", default=str(DEFAULT_GAPS))
     dashboard_parser.add_argument("--out", default=str(DEFAULT_DASHBOARD))
@@ -1010,6 +1043,21 @@ def main():
     acceptance_parser.add_argument("--stats", default=str(DEFAULT_STATS))
     acceptance_parser.add_argument("--gaps", default=str(DEFAULT_GAPS))
     acceptance_parser.set_defaults(func=cmd_acceptance)
+
+    # consistency-run command
+    consistency_run_parser = subparsers.add_parser(
+        "consistency-run", help="Run fixed three-model consistency sample set"
+    )
+    consistency_run_parser.add_argument("--fixtures", default=str(DEFAULT_FIXTURES))
+    consistency_run_parser.add_argument("--out", default=str(DEFAULT_CONSISTENCY))
+    consistency_run_parser.add_argument("--outputs", default=str(DEFAULT_CONSISTENCY_OUTPUTS))
+    consistency_run_parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY))
+    consistency_run_parser.add_argument("--rules", default=str(DEFAULT_RULES))
+    consistency_run_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    consistency_run_parser.add_argument(
+        "--bundle-root", default=None, help="Pinned version bundle root"
+    )
+    consistency_run_parser.set_defaults(func=cmd_consistency_run)
 
     # consistency command
     consistency_parser = subparsers.add_parser("consistency", help="Compute cross-model S")
@@ -1028,6 +1076,9 @@ def main():
     capture_parser.add_argument("--gaps", default=str(DEFAULT_GAPS), help="Gap pool JSONL path")
     capture_parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY))
     capture_parser.add_argument("--rules", default=str(DEFAULT_RULES))
+    capture_parser.add_argument(
+        "--events-dir", default=str(DEFAULT_OUTPUT_DIR), help="Accepted event directory for links"
+    )
     capture_parser.add_argument("--bundle-root", default=None, help="Pinned version bundle root")
     capture_parser.set_defaults(func=cmd_capture_gaps)
 

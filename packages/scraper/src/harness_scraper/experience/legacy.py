@@ -191,7 +191,20 @@ def auto_merge_priors(
             signals[signal] = {"aliases": []}
             nodes = ontology.get("nodes", {})
             conditions = nodes.get("conditions", {})
+            transmissions = nodes.setdefault("transmissions", {})
+            transmission = f"{signal}_transmission"
+            transmissions[transmission] = {
+                "chain": ["待复核", "价格传导"],
+                "logic": "历史报告先验合并信号，传导链待人工复核。",
+            }
             relations = ontology.setdefault("relations", [])
+            relations.append(
+                {
+                    "type": "transmits_via",
+                    "from": f"signal.{signal}",
+                    "to": f"transmission.{transmission}",
+                }
+            )
             for name, spec in sorted(conditions.items()):
                 if spec.get("kind") != "required_effective_date":
                     relations.append(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -41,9 +42,11 @@ class Ontology:
     signals: dict[str, SignalSpec]
     alias_index: dict[str, str]
     conditions: dict[str, ConditionSpec]
+    transmissions: dict[str, dict[str, Any]]
     invalidators: dict[str, dict[str, Any]]
     outcomes: dict[str, dict[str, Any]]
     requires_by_signal: dict[str, tuple[str, ...]]
+    transmits_via: dict[str, tuple[str, ...]]
     invalidated_by: dict[str, tuple[str, ...]]
     observed_in: dict[str, tuple[str, ...]]
     macro_caps: dict[str, float]
@@ -55,6 +58,7 @@ class Rules:
     version: int
     prompt: dict[str, str]
     examples: dict[str, list[str]]
+    experience: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -125,13 +129,20 @@ def _load_relations(
     data: dict[str, Any],
     signals: dict[str, SignalSpec],
     conditions: dict[str, ConditionSpec],
+    transmissions: dict[str, dict[str, Any]],
     invalidators: dict[str, dict[str, Any]],
     outcomes: dict[str, dict[str, Any]],
-) -> tuple[dict[str, tuple[str, ...]], dict[str, tuple[str, ...]], dict[str, tuple[str, ...]]]:
+) -> tuple[
+    dict[str, tuple[str, ...]],
+    dict[str, tuple[str, ...]],
+    dict[str, tuple[str, ...]],
+    dict[str, tuple[str, ...]],
+]:
     raw_relations = data.get("relations")
     if not isinstance(raw_relations, list):
         raise AssetError("ontology_missing_relations")
     requires: dict[str, list[str]] = {}
+    transmits: dict[str, list[str]] = {}
     invalidated: dict[str, list[str]] = {}
     observed: dict[str, list[str]] = {}
     for item in raw_relations:
@@ -158,6 +169,13 @@ def _load_relations(
             if condition not in conditions:
                 raise AssetError(f"relation_unknown_condition: {condition}")
             requires.setdefault(signal, []).append(condition)
+        elif relation_type == "transmits_via":
+            if not target.startswith("transmission."):
+                raise AssetError(f"relation_target_not_transmission: {target}")
+            name = target.split(".", 1)[1]
+            if name not in transmissions:
+                raise AssetError(f"relation_unknown_transmission: {name}")
+            transmits.setdefault(signal, []).append(name)
         elif relation_type == "invalidated_by":
             if not target.startswith("invalidator."):
                 raise AssetError(f"relation_target_not_invalidator: {target}")
@@ -177,8 +195,11 @@ def _load_relations(
     for signal in signals:
         if signal not in requires:
             raise AssetError(f"signal_missing_requires: {signal}")
+        if signal not in transmits:
+            raise AssetError(f"signal_missing_transmission: {signal}")
     return (
         {key: tuple(value) for key, value in requires.items()},
+        {key: tuple(value) for key, value in transmits.items()},
         {key: tuple(value) for key, value in invalidated.items()},
         {key: tuple(value) for key, value in observed.items()},
     )
@@ -219,10 +240,22 @@ def _load_ontology(path: Path) -> Ontology:
         raise AssetError("ontology_missing_macro_caps")
 
     conditions = _load_conditions(raw_nodes)
+    transmissions = _parse_node_map(raw_nodes, "transmissions")
+    for name, spec in sorted(transmissions.items()):
+        chain = spec.get("chain")
+        if (
+            not isinstance(chain, list)
+            or len(chain) < 2
+            or not all(isinstance(item, str) and item for item in chain)
+        ):
+            raise AssetError(f"transmission_invalid_chain: {name}")
+        logic = spec.get("logic")
+        if not isinstance(logic, str) or not logic:
+            raise AssetError(f"transmission_invalid_logic: {name}")
     invalidators = _parse_node_map(raw_nodes, "invalidators")
     outcomes = _parse_node_map(raw_nodes, "outcomes")
-    requires, invalidated, observed = _load_relations(
-        data, signals, conditions, invalidators, outcomes
+    requires, transmits, invalidated, observed = _load_relations(
+        data, signals, conditions, transmissions, invalidators, outcomes
     )
     effective_date_signals = frozenset(
         signal
@@ -234,9 +267,11 @@ def _load_ontology(path: Path) -> Ontology:
         signals=signals,
         alias_index=alias_owner,
         conditions=conditions,
+        transmissions=transmissions,
         invalidators=invalidators,
         outcomes=outcomes,
         requires_by_signal=requires,
+        transmits_via=transmits,
         invalidated_by=invalidated,
         observed_in=observed,
         macro_caps=caps,
@@ -269,6 +304,34 @@ def _load_rules(path: Path) -> Rules:
     negative = _require_list(examples, "negative")
     if not positive or not negative:
         raise AssetError("rules_missing_examples")
+    experience = _require_block(data, "experience")
+    window = experience.get("sample_window")
+    if (
+        not isinstance(window, list)
+        or len(window) != 2
+        or not all(isinstance(item, (str, date)) for item in window)
+        or any(isinstance(item, date) and type(item) is not date for item in window)
+    ):
+        raise AssetError("rules_invalid_experience_sample_window")
+    try:
+        start, end = (
+            date.fromisoformat(item) if isinstance(item, str) else item for item in window
+        )
+    except ValueError:
+        raise AssetError("rules_invalid_experience_sample_window") from None
+    if start > end:
+        raise AssetError("rules_invalid_experience_sample_window")
+    count = experience.get("sample_count")
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise AssetError("rules_invalid_experience_sample_count")
+    for key in ("source", "metric_spec"):
+        value = experience.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise AssetError(f"rules_invalid_experience_{key}")
+    if "status" in experience and (
+        not isinstance(experience["status"], str) or not experience["status"].strip()
+    ):
+        raise AssetError("rules_invalid_experience_status")
     return Rules(
         version=int(data.get("version", 0)),
         prompt={key: str(prompt[key]) for key in ("observed", "false_positive", "check")},
@@ -276,6 +339,7 @@ def _load_rules(path: Path) -> Rules:
             "positive": [str(item) for item in positive],
             "negative": [str(item) for item in negative],
         },
+        experience=dict(experience),
     )
 
 

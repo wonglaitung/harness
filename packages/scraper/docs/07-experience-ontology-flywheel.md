@@ -169,15 +169,16 @@ sequenceDiagram
 | `Outcome` | `decision_validity` / `forecast_hit` / `adverse_move` / `excess` / invalid 原因 | 代码按 §5.5 计算 |
 | `Experience` | 样本区间、样本数、A/F/R、置信区间、权重 | 运行时 `stats.json` |
 
-当前 `ontology/experience.yaml` 已显式包含 `signals`（节点身份与别名）、`nodes.conditions/invalidators/outcomes`、`relations`（`type/from/to`）与 `macro_caps`；`rules/experience_rules.yaml` 只保留 `prompt` 与 `examples`。
+当前 `ontology/experience.yaml` 已显式包含 `signals`（节点身份与别名）、`nodes.transmissions/conditions/invalidators/outcomes`、`relations`（`type/from/to`）与 `macro_caps`；`rules/experience_rules.yaml` 只保留 `prompt` 与 `examples`。
 
 ```
 Signal --requires--> Condition      # macro_veto / source_grade / executability / position_cap / conflict_gate / effective_date
+Signal --transmits_via--> Transmission   # chain + logic 仅做结构完整性校验
 Signal --invalidated_by--> Invalidator   # adverse_move（10 交易日、超额 -8%）
 Signal --observed_in--> Outcome     # price_window（forecast_hit / adverse_move / excess）
 ```
 
-`relations` 是声明式 YAML；gate 按 `signal → requires → condition.kind` 逐条求值，不再读取规则文件里的硬编码约束字段。别名唯一、关系目标存在（Condition/Invalidator/Outcome）、约束参数类型在加载时硬失败。`Transmission` 与 `Experience` 仍在设计/运行时统计中，尚未进入 YAML（Phase 3 处理）。
+`relations` 是声明式 YAML；gate 按 `signal → requires → condition.kind` 逐条求值，不再读取规则文件里的硬编码约束字段。别名唯一、关系目标存在（Transmission/Condition/Invalidator/Outcome）、每个信号都有 requires 与 transmits_via、约束参数类型与传导 `chain/logic` 在加载时硬失败。`Experience` 仍由运行时 `stats.json` 承载，不进 YAML；主体间/实体图谱不在原设计范围。
 
 ### 5.2 规则形态
 
@@ -207,7 +208,7 @@ experience:
   weight: 0.83
 ```
 
-新规则缺负例、缺经验四要素或别名冲突 → 编译期失败，不进评测。
+规则资产必须带 `prompt`、`examples.positive/negative` 与 `experience`（`sample_window`、`sample_count`、`source`、`metric_spec`）；缺负例、缺经验四要素、别名冲突或结构不合法都在加载期硬失败，不进评测。当前 `rules/experience_rules.yaml` 为全局规则，`experience.status` 标注 `unverified` 直到飞轮真实样本积累。
 
 ### 5.3 事件 JSON 契约
 
@@ -250,7 +251,7 @@ experience:
 1. 每条事件必须有冻结原文：`experience/snapshots/<id>/snapshot.txt` + `snapshot.meta.json`（URL、抓取时间、SHA-256、编码、字符数）。
 2. `evidence` 带 `locator` 与 `snapshot_id`；gate 校验 `quote == snapshot[char_start:char_end]`，逐字相等。
 3. 数值/日期字段由确定性 parser 从该 span 解析 `parsed_value`，再与 `facts` 比对；一条 quote 不支撑多个无关字段，未映射字段进 `unmapped`。
-4. 多来源冲突写入 `conflicts`，按来源等级优先；同级冲突降级为「待验证」。
+4. 多来源冲突写入 `conflicts`（`values` 与 `source_grades` 等长且 ≥2）；唯一最高来源等级优先并要求 `facts.source_grade` 与其一致；同级最高来源冲突由代码降级为「待验证」并写 `abstain_reason`。`links` 必须引用已存在且非自身的 `event_id`（引用闭合）。
 5. 评测集即使由 LLM 起草，也必须满足 1–4，并由独立审查模型复核（§7）。
 
 ### 5.5 标签与可复算口径
@@ -307,7 +308,7 @@ experience:
 - 自动晋升要求 **≥30 个 `valid` 方向样本**；低频信号不足只标观察，允许显式 `pool_key` 合并后仍须 ≥30。
 - 配对 bootstrap 1000 次（固定种子）取 95% 区间；`ΔQ` 下界 > 0 且 `ΔF` 上界 ≤ 0 才允许晋升。
 - 滚动前向：训练集 `as_of < c`，验证集 `[c, c+30天]`；因 `H=10` 交易日，验证集末尾 10 个交易日样本清除，避免结果跨边界。
-- 最终审计集永不参与提案/训练/晋升，只出报告；连续 3 次晋升后若审计集显著退化（bootstrap 下界 < 0），写 `frozen.json` 冻结自动晋升。
+- 最终审计集永不参与提案/训练/晋升，只出报告；每次晋升后对审计集做配对 bootstrap，连续 3 次（`audit_degradation_runs`）退化（下界 < 0）写 `frozen.json` 冻结后续晋升，历史写入 `audit_history.json`。
 
 ### 6.4 gate 硬条件
 
@@ -392,14 +393,15 @@ packages/scraper/experience/gaps.jsonl
 | Phase 3 抽取韧性与 Manifest | `2466a6e` | JSON 数组解析失败带错误反馈重试；`stats.json` 增加三类计数/Wilson 区间/半衰期权重/input digest；run manifest + `replay`；版本目录纳入 `fixtures.jsonl`、新增 `rollback` CLI |
 | Phase 4 验收观测 | `8955246` + `fc22441` | `run_metrics.jsonl`（extract/report-ingest/label-pending 的候选/接受/打标/晋升/错误码）；`acceptance` 摘要与看板「运行验收」；`consistency --out` 与 `label-pending --consistency-file` 注入真实 `S` |
 | 技能重写 | `5822f443` | `hk-stocks-alpha.md` 精简为 SOP：去重判断标准、保留治理 frontmatter/workflow/报告骨架，资产单一来源 |
+| 设计收口 | 本轮 | `Transmission` 节点与 `transmits_via`；冲突按来源等级裁决/同级降级；`links` 引用闭合；审计连续 3 次退化冻结；规则经验四要素校验；`consistency-run` 按冻结夹具 ID 跑三模型并回传晋升 |
 
-**验证基线**：`pytest packages/scraper/tests -q` 71/71 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
+**验证基线**：`pytest packages/scraper/tests -q` 79/79 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 
 **边界与残余风险**：
 
 - 静态看板已做，实时流式看板未做；看板只读不裁决。
-- `S` 需三模型先产出事件 JSON，CLI 只消费产物，不自动跑三模型。
-- 审计集切分与阈值由配置冻结；统计功效尚未用真实长周期数据验证。
+- `consistency-run` 按 `eval/gate.yaml` 的 `metrics.consistency_fixture_ids` 冻结样本跑三模型并写 `experience/consistency.json`，按需在发布/晋升前手动运行（不进每日 Action）；真实网关运行结果仍待首次执行验证。
+- 审计集切分与阈值由配置冻结；审计退化冻结已按连续 3 次晋升实现；统计功效尚未用真实长周期数据验证。
 - 历史报告严格样本几乎为空（A 级来源 + 单一代码仅 1 份且信号归类有噪声），legacy 实际只提供先验；已验证经验需靠每日流水线积累。
 - 低频信号样本不足 30 时只标观察；golden 仍由 LLM 起草，靠双锚与独立审查约束偏差。
 - Phase 0 已落地：自动晋升默认关闭（`--auto-promote` 才触发），晋升异常写入 `promotion_error` 缺口；工具快照改为原始内容，交易日按 `^HSI` 日历计算。

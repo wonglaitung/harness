@@ -14,7 +14,7 @@ from harness_scraper.experience.assets import AssetError, load_assets
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.fixtures import evaluate_fixtures
-from harness_scraper.experience.gate import validate_event
+from harness_scraper.experience.gate import collect_related_event_ids, validate_event
 from harness_scraper.experience.ledger import LabelRecord, load_ledger
 from harness_scraper.experience.metrics import bootstrap_delta, compute_metrics
 from harness_scraper.experience.models import GateCheck
@@ -101,6 +101,39 @@ def rollback(root: Path, version: int) -> None:
     _switch_current(root, target)
 
 
+def _record_audit_result(
+    root: Path, version: int, degraded: bool, degradation_runs: int
+) -> str:
+    history_path = root / "audit_history.json"
+    history: dict = {"degraded_streak": 0, "versions": []}
+    if history_path.exists():
+        history = json.loads(history_path.read_text(encoding="utf-8"))
+    streak = int(history.get("degraded_streak", 0)) + 1 if degraded else 0
+    history["degraded_streak"] = streak
+    versions = history.setdefault("versions", [])
+    versions.append({"version": version, "degraded": degraded, "degraded_streak": streak})
+    history["versions"] = versions[-10:]
+    temp = root / ".audit_history.tmp"
+    temp.write_text(json.dumps(history, sort_keys=True), encoding="utf-8")
+    os.replace(temp, history_path)
+    if streak >= degradation_runs:
+        frozen_path = root / "frozen.json"
+        temp_frozen = root / ".frozen.tmp"
+        temp_frozen.write_text(
+            json.dumps(
+                {
+                    "reason": "audit_degraded",
+                    "version": version,
+                    "degraded_streak": streak,
+                },
+                sort_keys=True,
+            ),
+            encoding="utf-8",
+        )
+        os.replace(temp_frozen, frozen_path)
+    return "degraded" if degraded else "ok"
+
+
 def _next_version(root: Path) -> int:
     versions = [int(path.name) for path in (root / "v").glob("*") if path.name.isdigit()]
     return max(versions, default=0) + 1
@@ -133,7 +166,12 @@ def run_promotion(job: PromotionJob, apply: bool) -> PromotionReport:
     event_path = Path(job.event)
     snapshots = Path(job.snapshots)
     if candidate_ontology.is_file() and candidate_rules.is_file():
-        event_report = validate_event(event_path, snapshots, candidate_ontology, candidate_rules)
+        known_event_ids = collect_related_event_ids(
+            [event_path, *(Path(item) for item in job.negative_events)]
+        )
+        event_report = validate_event(
+            event_path, snapshots, candidate_ontology, candidate_rules, known_event_ids
+        )
         checks.append(
             _check("GAP_RESOLVED", event_report.ok, ",".join(event_report.errors) or "ok")
         )
@@ -142,7 +180,11 @@ def run_promotion(job: PromotionJob, apply: bool) -> PromotionReport:
         negative_failures = 0
         for negative in job.negative_events:
             negative_report = validate_event(
-                Path(negative), snapshots, candidate_ontology, candidate_rules
+                Path(negative),
+                snapshots,
+                candidate_ontology,
+                candidate_rules,
+                known_event_ids,
             )
             if not negative_report.ok:
                 negative_failures += 1
@@ -247,7 +289,7 @@ def run_promotion(job: PromotionJob, apply: bool) -> PromotionReport:
     )
     _switch_current(root, version_dir)
 
-    audit_health = "ok"
+    audit_health = "not_evaluated"
     if job.fixtures:
         audit_before = baseline_audit_records
         audit_after = candidate_audit_records
@@ -259,19 +301,23 @@ def run_promotion(job: PromotionJob, apply: bool) -> PromotionReport:
         audit_ids = set(split_eval_sets(samples, config).audit_ids)
         audit_before = [item for item in baseline_records if item.event_id in audit_ids]
         audit_after = [item for item in candidates if item.event_id in audit_ids]
-    if audit_before:
-        before_score = compute_metrics(audit_before, config, consistency=job.consistency).score
-        after_score = compute_metrics(audit_after, config, consistency=job.consistency).score
-        degraded = (
-            before_score is not None
-            and after_score is not None
-            and after_score < before_score - 0.05
-        )
-        if degraded:
-            audit_health = "degraded"
-            (root / "frozen.json").write_text(
-                json.dumps({"reason": "audit_degraded", "version": version}, sort_keys=True),
-                encoding="utf-8",
+    if audit_before and audit_after:
+        try:
+            ci = bootstrap_delta(
+                audit_after,
+                audit_before,
+                config,
+                job.consistency,
+                job.consistency,
+            )
+        except ValueError:
+            audit_health = "not_evaluated"
+        else:
+            audit_health = _record_audit_result(
+                root,
+                version,
+                ci.lower < 0,
+                config.metrics.audit_degradation_runs,
             )
     return PromotionReport(
         ok=True,

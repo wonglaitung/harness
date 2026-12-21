@@ -16,7 +16,13 @@ from pydantic import ValidationError
 from harness_scraper.experience.agents import _client, call_llm
 from harness_scraper.experience.assets import directional_grades, load_assets
 from harness_scraper.experience.capture import capture_gaps
-from harness_scraper.experience.gate import _parse_amount, _parse_date, validate_event
+from harness_scraper.experience.gate import (
+    _parse_amount,
+    _parse_date,
+    collect_event_ids,
+    conflict_requires_abstain,
+    validate_event,
+)
 from harness_scraper.experience.models import EventDocument
 
 SYSTEM_PROMPT = (
@@ -41,6 +47,8 @@ SYSTEM_PROMPT = (
     "parser 只能是 amount_regex_v1/date_iso_v1。"
     "quote 必须从原文逐字复制。原文含可核验数字和时间就输出事件；"
     "缺少证券代码时 code 可留空，不要因此拒绝。"
+    "conflicts 每条必须含 {field,values,source_grades}，values/source_grades 长度一致且至少 2 项；"
+    "同级最高来源冲突由代码降级为待验证，links 只能引用已存在的 event_id。"
     "没有充分证据时不要输出事件，宁缺毋滥。"
 )
 
@@ -281,7 +289,7 @@ def _build_event(
     event_key = f"{signal}|{subject['code']}|{day.isoformat()}|{source_url}"
     digest = hashlib.sha256(event_key.encode("utf-8")).hexdigest()[:8]
     event_id = f"{signal}|{subject['code']}|{day.strftime('%Y%m%d')}|{digest}"
-    return EventDocument.model_validate(
+    event = EventDocument.model_validate(
         {
             "event_id": event_id,
             "signal": signal,
@@ -302,6 +310,21 @@ def _build_event(
             },
         }
     )
+    if conflict_requires_abstain(event.conflicts):
+        fields = ", ".join(sorted({item.field for item in event.conflicts}))
+        event = event.model_copy(
+            update={
+                "judgment": event.judgment.model_copy(
+                    update={
+                        "direction": "待验证",
+                        "position_cap": 0.0,
+                        "abstain_reason": event.judgment.abstain_reason
+                        or f"来源等级相同的冲突待验证：{fields}",
+                    }
+                )
+            }
+        )
+    return event
 
 
 async def extract_events(
@@ -328,6 +351,7 @@ async def extract_events(
     written: list[str] = []
     errors: list[str] = []
     rejected = 0
+    known_event_ids = set(collect_event_ids(output_dir))
 
     for item in items:
         try:
@@ -353,7 +377,9 @@ async def extract_events(
         if event_path.exists():
             continue
         temp_path = _temp_event(target, event)
-        report = validate_event(temp_path, snapshot_dir, ontology_path, rules_path)
+        report = validate_event(
+            temp_path, snapshot_dir, ontology_path, rules_path, known_event_ids
+        )
         if not report.ok:
             rejected += 1
             errors.extend(report.errors)
@@ -366,6 +392,7 @@ async def extract_events(
                 capture_gaps(rejected_path, report, gaps_path)
             continue
         os.replace(temp_path, event_path)
+        known_event_ids.add(event.event_id)
         written.append(str(event_path))
 
     return ExtractionReport(

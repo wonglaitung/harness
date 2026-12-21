@@ -81,3 +81,72 @@ def test_consistency_cli_outputs_report(tmp_path, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["S"] == 1.0
     assert payload["matched"] == 1
+
+
+def test_consistency_run_regenerates_outputs_from_fixed_samples(tmp_path, monkeypatch):
+    import asyncio
+
+    from harness_scraper.cli import (
+        DEFAULT_FIXTURES,
+        DEFAULT_ONTOLOGY,
+        DEFAULT_RULES,
+    )
+    from harness_scraper.experience import agents as agents_module
+    from harness_scraper.experience import consistency as consistency_module
+    from harness_scraper.experience import extract as extract_module
+    from harness_scraper.experience.fixtures import load_fixtures
+
+    record = next(
+        item
+        for item in load_fixtures(DEFAULT_FIXTURES)
+        if item.expected_pass
+        and item.label is not None
+        and item.event.signal == "hk_stock_connect_inflow"
+        and item.event.facts.event_date < "2026-06-01"
+    )
+    import yaml
+
+    fixtures_path = tmp_path / "fixtures.jsonl"
+    fixtures_path.write_text(record.model_dump_json() + "\n", encoding="utf-8")
+    config_data = yaml.safe_load(DEFAULT_GATE_CONFIG.read_text(encoding="utf-8"))
+    config_data["metrics"]["consistency_fixture_ids"] = [record.fixture_id]
+    config_path = tmp_path / "gate.yaml"
+    config_path.write_text(
+        yaml.safe_dump(config_data, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+    payload = record.event.model_dump(mode="json")
+
+    monkeypatch.setattr(agents_module, "_client", lambda model: object())
+
+    async def fake_call(client, prompt, system, attempts=2):
+        return [payload]
+
+    monkeypatch.setattr(extract_module, "call_json_array", fake_call)
+    outputs_path = tmp_path / "outputs.json"
+    report_path = tmp_path / "consistency.json"
+    report = asyncio.run(
+        consistency_module.run_consistency(
+            fixtures_path,
+            DEFAULT_ONTOLOGY,
+            DEFAULT_RULES,
+            config_path,
+            outputs_path,
+            report_path,
+        )
+    )
+    assert report["S"] == 1.0
+    assert report["fixtures"] == 1
+    assert report["matched"] == 1
+    assert report["errors"] == []
+    assert len(json.loads(outputs_path.read_text(encoding="utf-8"))) == 3
+    assert json.loads(report_path.read_text(encoding="utf-8"))["S"] == 1.0
+
+
+def test_default_config_freezes_consistency_samples():
+    config = load_gate_config(DEFAULT_GATE_CONFIG)
+    assert config.metrics.consistency_fixture_ids == [
+        "pos-hk_stock_connect_inflow-00",
+        "pos-buyback_wave-00",
+        "pos-ipo_supply_expansion-00",
+        "pos-policy_regulatory_easing-00",
+    ]

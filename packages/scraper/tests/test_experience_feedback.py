@@ -160,6 +160,9 @@ def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
         return PromotionReport(ok=True, version=2, checks=[], errors=[], audit_health="ok")
 
     monkeypatch.setattr(cli_module, "run_flywheel", fake_flywheel)
+    consistency_path = tmp_path / "consistency.json"
+    consistency_path.write_text(json.dumps({"S": 0.92}), encoding="utf-8")
+    monkeypatch.setattr(cli_module, "DEFAULT_CONSISTENCY", consistency_path)
     stats_path = tmp_path / "stats.json"
     args = Namespace(
         events_dir=str(events_dir),
@@ -183,5 +186,6 @@ def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
     assert payload["labeled"] == 1
     assert payload["promotion_drafts"] == 1
     assert len(calls) == 1 and calls[0][1] is True
+    assert calls[0][0].consistency == 0.92
     assert payload["promotions"][0]["ok"] is True
     assert stats_path.exists()

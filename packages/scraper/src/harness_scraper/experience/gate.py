@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Collection, Iterable
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,13 @@ from typing import Any
 from pydantic import ValidationError
 
 from harness_scraper.experience.assets import AssetError, Assets, ConditionSpec, load_assets
-from harness_scraper.experience.models import EventDocument, GateCheck, GateReport, SnapshotMeta
+from harness_scraper.experience.models import (
+    Conflict,
+    EventDocument,
+    GateCheck,
+    GateReport,
+    SnapshotMeta,
+)
 
 _AMOUNT_PATTERN = re.compile(r"(\d+(?:\.\d+)?)\s*(亿|万)?港元")
 _DATE_PATTERN = re.compile(r"(\d{4})-(\d{2})-(\d{2})|(?:(\d{4})年(\d{1,2})月(\d{1,2})日)")
@@ -25,6 +32,58 @@ _FACT_FIELDS = (
     "source_url",
     "as_of",
 )
+
+
+_GRADE_RANK = {"A": 3, "B": 2, "C": 1}
+
+
+def conflict_top_grade(conflicts: list[Conflict]) -> str | None:
+    if not conflicts:
+        return None
+    return max(
+        (grade for item in conflicts for grade in item.source_grades),
+        key=lambda grade: _GRADE_RANK[grade],
+    )
+
+
+def conflict_requires_abstain(conflicts: list[Conflict]) -> bool:
+    for item in conflicts:
+        top = max(item.source_grades, key=lambda grade: _GRADE_RANK[grade])
+        if sum(1 for grade in item.source_grades if grade == top) > 1:
+            return True
+    return False
+
+
+def collect_event_ids(root: Path) -> frozenset[str]:
+    """收集已接受事件 ID；跳过 rejected 与临时文件。"""
+    if not root.is_dir():
+        return frozenset()
+    ids: set[str] = set()
+    for path in sorted(root.rglob("*.json")):
+        relative = path.relative_to(root)
+        if any(part == "rejected" or part.startswith(".") for part in relative.parts):
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if isinstance(payload, dict) and isinstance(payload.get("event_id"), str):
+            ids.add(payload["event_id"])
+    return frozenset(ids)
+
+
+def collect_related_event_ids(paths: Iterable[Path]) -> frozenset[str]:
+    """从事件路径推断已接受事件目录并收集 ID，供 links 引用闭合校验。"""
+    roots: set[Path] = set()
+    for path in paths:
+        parent = path.parent
+        roots.add(parent)
+        if parent.name in {"stocks", "reports"}:
+            roots.add(parent.parent.parent)
+    ids: set[str] = set()
+    for root in roots:
+        ids.update(collect_event_ids(root))
+    return frozenset(ids)
 
 
 def _check(check_id: str, passed: bool, detail: str) -> GateCheck:
@@ -176,7 +235,9 @@ def _eval_condition(condition: ConditionSpec, event: EventDocument, assets: Asse
             if cap is not None and event.judgment.position_cap > cap:
                 errors.append("position_cap_exceeded")
     elif condition.kind == "conflict":
-        if event.conflicts and direction in _str_set(params["forbid_directions"]):
+        if conflict_requires_abstain(event.conflicts) and direction in _str_set(
+            params["forbid_directions"]
+        ):
             errors.append("unresolved_conflict")
     elif (
         condition.kind == "required_effective_date"
@@ -187,7 +248,11 @@ def _eval_condition(condition: ConditionSpec, event: EventDocument, assets: Asse
     return errors
 
 
-def _check_logic(event: EventDocument, assets: Assets) -> GateCheck:
+def _check_logic(
+    event: EventDocument,
+    assets: Assets,
+    known_event_ids: Collection[str],
+) -> GateCheck:
     errors: list[str] = []
     canonical = assets.ontology.alias_index.get(event.signal, event.signal)
     if canonical not in assets.ontology.signals:
@@ -200,6 +265,21 @@ def _check_logic(event: EventDocument, assets: Assets) -> GateCheck:
         errors.append("abstain_reason_missing")
     if len(set(event.links)) != len(event.links) or any(not link for link in event.links):
         errors.append("invalid_links")
+    for link in event.links:
+        if not link:
+            continue
+        if link == event.event_id:
+            errors.append("self_link")
+        elif link not in known_event_ids:
+            errors.append("link_not_found")
+    if event.conflicts:
+        if conflict_requires_abstain(event.conflicts):
+            if event.judgment.direction not in abstaining:
+                errors.append("unresolved_conflict")
+        else:
+            top_grade = conflict_top_grade(event.conflicts)
+            if top_grade is not None and event.facts.source_grade != top_grade:
+                errors.append("conflict_grade_mismatch")
     if errors:
         return _check("LOGIC_RULES", False, ",".join(sorted(set(errors))))
     return _check("LOGIC_RULES", True, "ok")
@@ -210,6 +290,7 @@ def validate_event(
     snapshot_dir: Path,
     ontology_path: Path,
     rules_path: Path,
+    known_event_ids: Collection[str],
 ) -> GateReport:
     """校验一份事件 JSON；相同输入恒返回相同报告。"""
     try:
@@ -236,7 +317,7 @@ def validate_event(
     if snapshot is None:
         return _failed(checks, [])
     checks.extend(_check_evidence(event, snapshot, snapshot_id))
-    checks.append(_check_logic(event, assets))
+    checks.append(_check_logic(event, assets, known_event_ids))
 
     warnings = []
     if event.unmapped:

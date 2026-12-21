@@ -30,7 +30,7 @@ def test_gate_rejection_is_captured_idempotently(tmp_path):
         data["unmapped"] = ["amount"]
 
     _rewrite(event_path, mutate)
-    report = validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    report = validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES, frozenset())
     assert not report.ok
 
     gaps_path = tmp_path / "gaps.jsonl"
@@ -48,7 +48,7 @@ def test_flywheel_chains_proposal_review_and_promotion(tmp_path, monkeypatch):
         or data["provenance"].update(suggested_signal="hk_stock_connect_inflow"),
     )
     gaps_path = tmp_path / "gaps.jsonl"
-    report = validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    report = validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES, frozenset())
     capture_gaps(event_path, report, gaps_path)
     gap = next(item for item in load_gaps(gaps_path) if item.gap_type == "alias_unmapped")
 

@@ -17,7 +17,9 @@ def build_asset_prompt(ontology_path: Path, rules_path: Path) -> tuple[str, dict
     ontology = yaml.safe_load(ontology_path.read_text(encoding="utf-8"))
     rules = yaml.safe_load(rules_path.read_text(encoding="utf-8"))
 
-    conditions = ontology.get("nodes", {}).get("conditions", {})
+    nodes = ontology.get("nodes", {})
+    conditions = nodes.get("conditions", {})
+    transmissions = nodes.get("transmissions", {})
     effective_conditions = {
         name for name, spec in conditions.items() if spec.get("kind") == "required_effective_date"
     }
@@ -27,10 +29,23 @@ def build_asset_prompt(ontology_path: Path, rules_path: Path) -> tuple[str, dict
         if rel.get("type") == "requires"
         and rel.get("to", "").split(".", 1)[-1] in effective_conditions
     }
+    transmission_by_signal: dict[str, list[str]] = {}
+    for rel in ontology.get("relations", []):
+        if rel.get("type") != "transmits_via":
+            continue
+        signal = rel.get("from", "").split(".", 1)[-1]
+        name = rel.get("to", "").split(".", 1)[-1]
+        transmission_by_signal.setdefault(signal, []).append(name)
     lines = ["## 本体与规则资产（必须遵守）", "信号及别名："]
     for signal, spec in sorted(ontology.get("signals", {}).items()):
         aliases = ", ".join(spec.get("aliases", []))
         suffix = " [需生效日]" if signal in effective_signals else ""
+        chains = [
+            "→".join(transmissions.get(name, {}).get("chain", []))
+            for name in transmission_by_signal.get(signal, [])
+        ]
+        if chains:
+            suffix += f" [传导: {'; '.join(chains)}]"
         lines.append(f"- {signal}: {aliases}{suffix}")
     caps = ", ".join(
         f"{key}={value}" for key, value in sorted(ontology.get("macro_caps", {}).items())

@@ -121,3 +121,23 @@ def test_promotion_fixture_mode_requires_candidate_to_resolve_golden(tmp_path):
     version_dir = tmp_path / "bundle" / "v" / "000001"
     assert (version_dir / "fixtures.jsonl").exists()
     assert (tmp_path / "bundle" / "current").resolve() == version_dir.resolve()
+
+
+def test_audit_degradation_requires_three_consecutive_promotions(tmp_path):
+    from harness_scraper.experience.promotion import _record_audit_result
+
+    root = tmp_path / "bundle"
+    root.mkdir()
+    assert _record_audit_result(root, 2, True, 3) == "degraded"
+    assert not (root / "frozen.json").exists()
+    assert _record_audit_result(root, 3, True, 3) == "degraded"
+    assert not (root / "frozen.json").exists()
+    assert _record_audit_result(root, 4, False, 3) == "ok"
+    assert not (root / "frozen.json").exists()
+    assert _record_audit_result(root, 5, True, 3) == "degraded"
+    assert _record_audit_result(root, 6, True, 3) == "degraded"
+    assert not (root / "frozen.json").exists()
+    assert _record_audit_result(root, 7, True, 3) == "degraded"
+    frozen = json.loads((root / "frozen.json").read_text(encoding="utf-8"))
+    assert frozen["reason"] == "audit_degraded"
+    assert frozen["degraded_streak"] == 3

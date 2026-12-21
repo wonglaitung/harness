@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+import os
+from dataclasses import asdict, dataclass
+from datetime import date
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from harness_scraper.experience.config import GateConfig
+from harness_scraper.experience.config import GateConfig, load_gate_config
 from harness_scraper.experience.models import EventDocument
 
 FIELDS = (
@@ -23,9 +26,11 @@ FIELDS = (
     "facts.source_url",
     "facts.as_of",
     "judgment.direction",
+    "judgment.abstain_reason",
     "judgment.position_cap",
     "judgment.horizon",
     "links",
+    "conflicts",
 )
 
 
@@ -99,3 +104,94 @@ def compute_consistency(outputs: list[ModelOutput], config: GateConfig) -> Consi
         mismatches=sorted(mismatches),
         missing=sorted(missing),
     )
+
+
+async def run_consistency(
+    fixtures_path: Path,
+    ontology_path: Path,
+    rules_path: Path,
+    config_path: Path,
+    outputs_path: Path,
+    report_path: Path,
+) -> dict:
+    """按 gate.yaml 冻结夹具 ID 自动跑三模型并落盘输出与 S 报告。"""
+    from harness_scraper.experience.agents import _client
+    from harness_scraper.experience.assets import directional_grades, load_assets
+    from harness_scraper.experience.extract import (
+        SYSTEM_PROMPT,
+        _build_event,
+        call_json_array,
+    )
+    from harness_scraper.experience.fixtures import load_fixtures
+    from harness_scraper.experience.injection import build_asset_prompt
+
+    config = load_gate_config(config_path)
+    assets = load_assets(ontology_path, rules_path)
+    allowed = set(assets.ontology.signals) | set(assets.ontology.alias_index)
+    grade_set = directional_grades(assets.ontology)
+    asset_prompt, _ = build_asset_prompt(ontology_path, rules_path)
+    records = {item.fixture_id: item for item in load_fixtures(fixtures_path)}
+    samples = []
+    for fixture_id in config.metrics.consistency_fixture_ids:
+        record = records.get(fixture_id)
+        if record is None:
+            raise ValueError(f"consistency_fixture_missing: {fixture_id}")
+        if not record.expected_pass or record.label is None:
+            raise ValueError(f"consistency_fixture_invalid: {fixture_id}")
+        if date.fromisoformat(record.event.facts.event_date) >= config.eval_sets.audit_start:
+            raise ValueError(f"consistency_fixture_in_audit: {fixture_id}")
+        samples.append(record)
+
+    outputs: list[ModelOutput] = []
+    errors: list[str] = []
+    for record in samples:
+        day = date.fromisoformat(record.event.facts.event_date)
+        for model in config.metrics.consistency_models:
+            try:
+                client = _client(model)
+                items = await call_json_array(
+                    client,
+                    f"fixture_id={record.fixture_id}\n{record.snapshot_text}",
+                    f"{SYSTEM_PROMPT}\n{asset_prompt}",
+                )
+                if not items:
+                    raise ValueError("llm_response_empty")
+                event = _build_event(
+                    items[0],
+                    record.snapshot_id,
+                    record.snapshot_text,
+                    day,
+                    record.source_url,
+                    model,
+                    f"consistency-{record.fixture_id}",
+                    allowed,
+                    grade_set,
+                    assets.ontology.effective_date_signals,
+                )
+            except Exception as exc:
+                errors.append(f"{record.fixture_id}|{model}|{type(exc).__name__}")
+                continue
+            outputs.append(ModelOutput(model=model, fixture_id=record.fixture_id, event=event))
+
+    outputs_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_outputs = outputs_path.with_name(f".{outputs_path.name}.tmp")
+    temp_outputs.write_text(
+        json.dumps(
+            [item.model_dump(mode="json") for item in outputs],
+            sort_keys=True,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    os.replace(temp_outputs, outputs_path)
+    report = compute_consistency(outputs, config)
+    payload = asdict(report)
+    payload["errors"] = sorted(errors)
+    payload["samples"] = [item.fixture_id for item in samples]
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_report = report_path.with_name(f".{report_path.name}.tmp")
+    temp_report.write_text(
+        json.dumps(payload, sort_keys=True, ensure_ascii=False), encoding="utf-8"
+    )
+    os.replace(temp_report, report_path)
+    return payload

@@ -259,7 +259,7 @@ harness-scraper extract --raw news.txt      # 用已有原文，跳过抓取
 harness-scraper label-pending               # 为已满 10 个交易日的事件回填价格标签
 ```
 
-`extract` 用 `opencode-go/hy4-flash` 产出事件 JSON，quote 由代码在原文中定位，只有过 gate 的事件写入 `output/<日期>/stocks/`，失败进缺口池；可识别 11 类信号（原技能 7 类 + 从历史报告提炼的政策/监管、IPO/制度红利、业绩/财报、减持/配售）。`--date` 可指定日期，`--max-events` 默认 5。`label-pending` 按 `eval/gate.yaml` 的基准用 yfinance 拉 T+1 开盘 / T+10 复权收盘，以 `event_id` 幂等写入账本；随后自动刷新 `experience/stats.json` 经验统计，为「有新标签且仍有开放缺口」的事件生成 `experience/promotions/<日期>/<event>/job.json` 草稿；**默认不自动晋升**（Phase 0 暂停自动 `flywheel --apply`），需要自动执行时加 `--auto-promote`，晋升失败会写 `promotion_error` 缺口而不静默成功。`--today` 可指定日期便于回放；`refresh-experience` 可只刷新统计。cron 每天跑 extract + label-pending 即可：标签天然滞后 10 个交易日。`.github/workflows/daily-intelligence.yml` 在原有的 `run_goal.py --skill hk-stocks-alpha` 之后新增一步跑这三条命令（使用 Go 网关端点，可用 `LLM_GO_BASE_URL` / `LLM_GO_API_KEY` 覆盖），失败不阻断邮件与原有报告。
+`extract` 用 `opencode-go/hy4-flash` 产出事件 JSON，quote 由代码在原文中定位，只有过 gate 的事件写入 `output/<日期>/stocks/`，失败进缺口池；可识别 11 类信号（原技能 7 类 + 从历史报告提炼的政策/监管、IPO/制度红利、业绩/财报、减持/配售）。`--date` 可指定日期，`--max-events` 默认 5。`label-pending` 按 `eval/gate.yaml` 的基准用 yfinance 拉 T+1 开盘 / T+10 复权收盘，以 `event_id` 幂等写入账本；随后自动刷新 `experience/stats.json` 经验统计，为「有新标签且仍有开放缺口」的事件生成 `experience/promotions/<日期>/<event>/job.json` 草稿，`S` 默认读取 `experience/consistency.json`（缺失或无法读取按 0.0 fail-closed）；**默认不自动晋升**（Phase 0 暂停自动 `flywheel --apply`），需要自动执行时加 `--auto-promote`，晋升失败会写 `promotion_error` 缺口而不静默成功。`--today` 可指定日期便于回放；`refresh-experience` 可只刷新统计。`.github/workflows/daily-intelligence.yml` 在抓取 job 后独立运行飞轮 job：`report-ingest` / `extract` → `label-pending` → `dashboard`；`consistency-run` 不进每日 Action，在发布/晋升前按需手动运行并落盘 `experience/consistency.json`，`label-pending` 有则读取、无则按 0.0 fail-closed。
 
 ### eval-fixtures 命令（Phase 2 夹具评测）
 
@@ -297,16 +297,17 @@ harness-scraper flywheel job.json --apply
 
 `capture-gaps` 把 gate 的 `unknown_signal` / `unmapped` 自动写成缺口池记录（别名缺口需要事件 `provenance.suggested_signal` 给出目标信号）。`flywheel` 用一份 job JSON 串起「提案 → 独立审查 → 晋升裁决 → 版本原子切换」，任一步失败都不晋升。
 
-### consistency 命令（S 自动计算）
+### consistency / consistency-run 命令（S 自动计算）
 
 ```bash
 harness-scraper consistency outputs.json --out consistency.json
+harness-scraper consistency-run          # 按 gate.yaml 冻结夹具 ID 跑三模型
 harness-scraper experience-report --ledger experience/ledger.jsonl \
   --consistency-file consistency.json
-harness-scraper label-pending --consistency-file consistency.json
+harness-scraper label-pending             # 默认读取 experience/consistency.json 的 S
 ```
 
-`outputs.json` 是 `{model, fixture_id, event}` 数组；`eval/gate.yaml` 的 `metrics.consistency_models` 锁定固定模型集，只有三个模型都在且固定字段完全一致、理由非空且 ≥20 字的样本才计为一致。`--out` 写一致性报告；`experience-report` / `label-pending` 用 `--consistency-file` 读取报告的 `S` 注入晋升草稿，缺失时按 0.0 fail-closed。
+`outputs.json` 是 `{model, fixture_id, event}` 数组；`eval/gate.yaml` 的 `metrics.consistency_models` 锁定固定模型集，只有三个模型都在且固定字段（含 `abstain_reason`、`links`、`conflicts`）完全一致、理由非空且 ≥20 字的样本才计为一致。`consistency-run` 按 `metrics.consistency_fixture_ids` 冻结的非审计正例 ID 调三模型并经同一抽取归一化后写 `experience/consistency_outputs.json` 与 `experience/consistency.json`；`label-pending` 默认读取后者（可用 `--consistency-file` 覆盖），缺失时按 0.0 fail-closed，`--consistency` 仅作显式覆盖。
 
 ### dashboard 命令（只读看板）
 
