@@ -145,6 +145,7 @@ def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
         events_dir=str(events_dir),
         ledger=str(tmp_path / "ledger.jsonl"),
         legacy_ledger=str(tmp_path / "legacy_ledger.jsonl"),
+        report_events=str(tmp_path / "report_events"),
         today="2026-07-15",
         bundle_root=None,
         gaps=str(gaps),

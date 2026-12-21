@@ -15,7 +15,10 @@ from harness_scraper.experience import (
     ingest_reports,
     load_ledger,
 )
+from harness_scraper.experience import prices as prices_module
 from harness_scraper.experience import report as report_module
+from harness_scraper.experience.extract import _build_event
+from harness_scraper.experience.prices import label_pending
 from harness_scraper.experience.tool_snapshots import save_tool_snapshot
 
 SNAPSHOT_TEXT = "港交所公告 2026-04-05：腾讯控股大额回购 1.5亿港元，回购计划已生效。"
@@ -37,6 +40,7 @@ def test_tool_snapshot_requires_env(monkeypatch, tmp_path):
     assert snapshot_id
     meta = json.loads((tmp_path / "snapshots" / snapshot_id / "snapshot.meta.json").read_text())
     assert meta["char_count"] == len(SNAPSHOT_TEXT)
+    assert meta["fetched_at"]
 
 
 async def test_goald_agent_accepts_asset_prompt(monkeypatch):
@@ -70,6 +74,62 @@ async def test_call_llm_retries_with_backoff(monkeypatch):
     response = await agents_module.call_llm(FlakyClient(), [{"role": "user", "content": "x"}])
     assert response.content == "ok"
     assert len(calls) == 3
+
+
+def test_non_a_source_is_downgraded_to_abstain():
+    payload = {
+        "signal": "buyback_wave",
+        "subject": {"type": "stock", "code": "00700"},
+        "facts": {
+            "event_date": "2026-04-05",
+            "source_grade": "B",
+            "amount": 150000000,
+            "unit": "HKD",
+        },
+        "judgment": {
+            "direction": "看多",
+            "macro_direction": "pause",
+            "position_cap": 0.3,
+            "horizon": 10,
+            "rationale": "媒体转述回购金额，缺少港交所原文，只能作为线索。",
+        },
+        "evidence": [],
+    }
+    event = _build_event(
+        payload,
+        "snap-1",
+        "2026-04-05 回购 1.5亿港元",
+        date(2026, 4, 5),
+        "url",
+        "model",
+        "run",
+        {"buyback_wave"},
+    )
+    assert event.judgment.direction == "待验证"
+    assert event.judgment.position_cap == 0
+    assert event.judgment.abstain_reason
+
+
+def test_label_pending_covers_report_events(tmp_path, monkeypatch):
+    from test_experience_gate import _event_fixture
+
+    source, _ = _event_fixture(tmp_path)
+    target = tmp_path / "report_events" / "2026-06-13" / "reports"
+    target.mkdir(parents=True)
+    (target / "event.json").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(
+        prices_module, "fetch_prices", lambda *args: (100.0, 112.0, 1000.0, 1050.0)
+    )
+    ledger = tmp_path / "ledger.jsonl"
+    result = label_pending(
+        tmp_path / "output",
+        ledger,
+        DEFAULT_GATE_CONFIG,
+        date(2026, 7, 15),
+        report_events_dir=tmp_path / "report_events",
+    )
+    assert result.labeled == 1
+    assert load_ledger(ledger)[0].source == "run_goal_report"
 
 
 async def test_report_ingest_writes_isolated_ledger(tmp_path, monkeypatch):

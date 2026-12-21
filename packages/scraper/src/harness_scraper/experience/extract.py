@@ -107,6 +107,12 @@ _DIRECTIONS = {"看多", "看空", "观望", "待验证"}
 _MACRO = {"hike_unended", "pause", "cut_cycle"}
 _SUBJECT_TYPES = {"stock", "index", "sector", "policy", "institution"}
 _EVIDENCE_FIELDS = {"event_date", "effective_date", "amount"}
+_EFFECTIVE_DATE_SIGNALS = {
+    "game_license",
+    "index_inclusion",
+    "policy_regulatory_easing",
+    "share_reduction_placement",
+}
 
 
 def _normalize_signal(raw_text: str, payload: dict[str, Any], allowed: set[str]) -> str:
@@ -238,6 +244,15 @@ def _build_event(
         raise ValueError("signal_unmapped")
     facts = _normalize_facts(dict(data.get("facts") or {}), source_url, day)
     judgment = _normalize_judgment(dict(data.get("judgment") or {}))
+    insufficient = facts["source_grade"] != "A" or (
+        signal in _EFFECTIVE_DATE_SIGNALS and not facts.get("effective_date")
+    )
+    if insufficient and judgment["direction"] in {"看多", "看空"}:
+        judgment["direction"] = "待验证"
+        judgment["abstain_reason"] = (
+            judgment.get("abstain_reason") or "来源或生效日不足，降级待验证"
+        )
+        judgment["position_cap"] = 0.0
     event_key = f"{signal}|{subject['code']}|{day.isoformat()}|{source_url}"
     digest = hashlib.sha256(event_key.encode("utf-8")).hexdigest()[:8]
     event_id = f"{signal}|{subject['code']}|{day.strftime('%Y%m%d')}|{digest}"

@@ -123,7 +123,7 @@ async def test_extract_rejects_quote_not_in_snapshot(tmp_path, monkeypatch):
 
 async def test_extract_rejection_goes_to_gap_pool(tmp_path, monkeypatch):
     payload = _payload()
-    payload["facts"]["source_grade"] = "B"
+    payload["judgment"]["macro_direction"] = "hike_unended"
     payload["judgment"]["direction"] = "看多"
     _install_fake_llm(monkeypatch, payload)
     gaps_path = tmp_path / "gaps.jsonl"
@@ -141,7 +141,7 @@ async def test_extract_rejection_goes_to_gap_pool(tmp_path, monkeypatch):
     assert report.rejected == 1
     gaps = load_gaps(gaps_path)
     assert any(item.gap_type == "gate_rejection" for item in gaps)
-    assert any(item.detail == "source_grade_downgrade" for item in gaps)
+    assert any(item.detail == "macro_veto" for item in gaps)
 
 
 def test_mined_signals_resolve_and_are_gated(tmp_path):

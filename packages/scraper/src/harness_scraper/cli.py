@@ -482,6 +482,7 @@ def cmd_label_pending(args):
         ledger_path=ledger,
         config_path=Path(config_path),
         today=today,
+        report_events_dir=Path(args.report_events),
     )
     after = load_ledger(ledger)
     config = load_gate_config(Path(config_path))
@@ -755,6 +756,7 @@ def main():
     label_parser = subparsers.add_parser("label-pending", help="Backfill closed-window labels")
     label_parser.add_argument("--events-dir", default=str(DEFAULT_OUTPUT_DIR))
     label_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
+    label_parser.add_argument("--report-events", default=str(DEFAULT_REPORT_EVENTS))
     label_parser.add_argument("--legacy-ledger", default=str(DEFAULT_LEGACY_LEDGER))
     label_parser.add_argument("--today", default=None, help="ISO date (default: today)")
     label_parser.add_argument("--bundle-root", default=None)

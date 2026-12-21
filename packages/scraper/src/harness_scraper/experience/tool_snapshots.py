@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 
@@ -29,6 +29,7 @@ def save_tool_snapshot(text: str, tool_name: str, source_url: str, session_id: s
         snapshot_path.write_text(text, encoding="utf-8")
         meta = {
             "url": source_url,
+            "fetched_at": datetime.now().astimezone().isoformat(),
             "tool": tool_name,
             "session_id": session_id,
             "sha256": digest,

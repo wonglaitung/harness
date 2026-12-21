@@ -69,6 +69,7 @@ def label_pending(
     ledger_path: Path,
     config_path: Path,
     today: date,
+    report_events_dir: Path | None = None,
 ) -> LabelReport:
     """为结果窗口已满、尚未打标签的事件回填标签；重复执行幂等。"""
     config = load_gate_config(config_path)
@@ -81,7 +82,10 @@ def label_pending(
     failed = 0
     scanned = 0
 
-    for event_path in sorted(events_dir.glob("*/stocks/*.json")):
+    paths = list(events_dir.glob("*/stocks/*.json"))
+    if report_events_dir:
+        paths += list(report_events_dir.glob("*/reports/*.json"))
+    for event_path in sorted(paths):
         scanned += 1
         try:
             event = EventDocument.model_validate(
@@ -129,7 +133,9 @@ def label_pending(
             bench_entry=bench_entry,
             bench_exit=bench_exit,
         )
-        records.append(to_record(case, compute_label(case, config)))
+        source = "run_goal_report" if "report_events" in event_path.parts else "gate"
+        record = to_record(case, compute_label(case, config)).model_copy(update={"source": source})
+        records.append(record)
         written.append(event.event_id)
 
     if records:
