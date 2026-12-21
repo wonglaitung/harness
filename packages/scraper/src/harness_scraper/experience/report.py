@@ -12,7 +12,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from harness_scraper.experience.agents import _client, call_llm
-from harness_scraper.experience.assets import load_assets
+from harness_scraper.experience.assets import directional_grades, load_assets
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.extract import SYSTEM_PROMPT, _build_event, _parse_payload
@@ -97,6 +97,8 @@ async def ingest_reports(
     config = load_gate_config(config_path)
     assets = load_assets(ontology_path, rules_path)
     allowed = set(assets.ontology.signals) | set(assets.ontology.alias_index)
+    grade_set = directional_grades(assets.ontology)
+    effective_date_signals = assets.ontology.effective_date_signals
     asset_prompt, _ = build_asset_prompt(ontology_path, rules_path)
     snapshots = _snapshot_index(snapshots_dir)
     snapshot_context = _snapshot_context(snapshots)
@@ -152,7 +154,8 @@ async def ingest_reports(
             try:
                 event = _build_event(
                     item, snapshot_id, snapshot_text, day, source_url,
-                    model_identifier, run_id, allowed,
+                    model_identifier, run_id, allowed, grade_set,
+                    effective_date_signals,
                 )
             except (ValidationError, ValueError, TypeError) as exc:
                 rejected += 1

@@ -1,38 +1,139 @@
-version: 1
+version: 2
 signals:
   hk_stock_connect_inflow:
     aliases: [港股通大额流入, 南向资金净流入, 港股通流入]
-    requires_effective_date: false
   buyback_wave:
     aliases: [回购潮, 大额回购]
-    requires_effective_date: false
   game_license:
     aliases: [游戏版号, 版号获批]
-    requires_effective_date: true
   index_inclusion:
     aliases: [指数纳入, 指数扩容, 权重调整]
-    requires_effective_date: true
   sector_resonance:
     aliases: [板块全线共振]
-    requires_effective_date: false
   analyst_upgrade:
     aliases: [投行评级上调]
-    requires_effective_date: false
   bear_bull_cert:
     aliases: [牛熊证重货区]
-    requires_effective_date: false
   policy_regulatory_easing:
     aliases: [政策松绑, 监管放松, 监管政策, 融资新规, 行动方案, 政策利好]
-    requires_effective_date: true
   ipo_supply_expansion:
     aliases: [IPO, 港股IPO, 制度红利, 递表, 打新, 募资扩容]
-    requires_effective_date: false
   earnings_release:
     aliases: [业绩, 财报, 业绩预告, 营收, 利润]
-    requires_effective_date: false
   share_reduction_placement:
     aliases: [减持, 配售, 折让配售, 大股东减持]
-    requires_effective_date: true
+nodes:
+  conditions:
+    macro_veto:
+      kind: macro_veto
+      macro_directions: [hike_unended]
+      forbid_directions: [看多, 看空]
+    source_grade:
+      kind: source_grade
+      allowed_grades_for_directional: [A]
+    executability:
+      kind: required_fields
+      required_fields: [event_date, amount, source_url, as_of]
+      forbid_directions: [看多, 看空]
+    position_cap:
+      kind: position_cap
+      enforce: true
+    conflict_gate:
+      kind: conflict
+      forbid_directions: [看多]
+    effective_date:
+      kind: required_effective_date
+      forbid_directions: [看多, 看空]
+  invalidators:
+    adverse_move:
+      horizon_trading_days: 10
+      excess_threshold: -0.08
+  outcomes:
+    price_window:
+      measures: [forecast_hit, adverse_move, excess]
+      price_source: yfinance_adjusted
+relations:
+  - {type: requires, from: "signal.hk_stock_connect_inflow", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.hk_stock_connect_inflow", to: "condition.source_grade"}
+  - {type: requires, from: "signal.hk_stock_connect_inflow", to: "condition.executability"}
+  - {type: requires, from: "signal.hk_stock_connect_inflow", to: "condition.position_cap"}
+  - {type: requires, from: "signal.hk_stock_connect_inflow", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.hk_stock_connect_inflow", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.hk_stock_connect_inflow", to: "outcome.price_window"}
+  - {type: requires, from: "signal.buyback_wave", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.buyback_wave", to: "condition.source_grade"}
+  - {type: requires, from: "signal.buyback_wave", to: "condition.executability"}
+  - {type: requires, from: "signal.buyback_wave", to: "condition.position_cap"}
+  - {type: requires, from: "signal.buyback_wave", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.buyback_wave", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.buyback_wave", to: "outcome.price_window"}
+  - {type: requires, from: "signal.game_license", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.game_license", to: "condition.source_grade"}
+  - {type: requires, from: "signal.game_license", to: "condition.executability"}
+  - {type: requires, from: "signal.game_license", to: "condition.position_cap"}
+  - {type: requires, from: "signal.game_license", to: "condition.conflict_gate"}
+  - {type: requires, from: "signal.game_license", to: "condition.effective_date"}
+  - {type: invalidated_by, from: "signal.game_license", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.game_license", to: "outcome.price_window"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.source_grade"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.executability"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.position_cap"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.conflict_gate"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.effective_date"}
+  - {type: invalidated_by, from: "signal.index_inclusion", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.index_inclusion", to: "outcome.price_window"}
+  - {type: requires, from: "signal.sector_resonance", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.sector_resonance", to: "condition.source_grade"}
+  - {type: requires, from: "signal.sector_resonance", to: "condition.executability"}
+  - {type: requires, from: "signal.sector_resonance", to: "condition.position_cap"}
+  - {type: requires, from: "signal.sector_resonance", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.sector_resonance", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.sector_resonance", to: "outcome.price_window"}
+  - {type: requires, from: "signal.analyst_upgrade", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.analyst_upgrade", to: "condition.source_grade"}
+  - {type: requires, from: "signal.analyst_upgrade", to: "condition.executability"}
+  - {type: requires, from: "signal.analyst_upgrade", to: "condition.position_cap"}
+  - {type: requires, from: "signal.analyst_upgrade", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.analyst_upgrade", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.analyst_upgrade", to: "outcome.price_window"}
+  - {type: requires, from: "signal.bear_bull_cert", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.bear_bull_cert", to: "condition.source_grade"}
+  - {type: requires, from: "signal.bear_bull_cert", to: "condition.executability"}
+  - {type: requires, from: "signal.bear_bull_cert", to: "condition.position_cap"}
+  - {type: requires, from: "signal.bear_bull_cert", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.bear_bull_cert", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.bear_bull_cert", to: "outcome.price_window"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.source_grade"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.executability"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.position_cap"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.conflict_gate"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.effective_date"}
+  - {type: invalidated_by, from: "signal.policy_regulatory_easing", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.policy_regulatory_easing", to: "outcome.price_window"}
+  - {type: requires, from: "signal.ipo_supply_expansion", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.ipo_supply_expansion", to: "condition.source_grade"}
+  - {type: requires, from: "signal.ipo_supply_expansion", to: "condition.executability"}
+  - {type: requires, from: "signal.ipo_supply_expansion", to: "condition.position_cap"}
+  - {type: requires, from: "signal.ipo_supply_expansion", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.ipo_supply_expansion", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.ipo_supply_expansion", to: "outcome.price_window"}
+  - {type: requires, from: "signal.earnings_release", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.earnings_release", to: "condition.source_grade"}
+  - {type: requires, from: "signal.earnings_release", to: "condition.executability"}
+  - {type: requires, from: "signal.earnings_release", to: "condition.position_cap"}
+  - {type: requires, from: "signal.earnings_release", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.earnings_release", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.earnings_release", to: "outcome.price_window"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.source_grade"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.executability"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.position_cap"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.conflict_gate"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.effective_date"}
+  - {type: invalidated_by, from: "signal.share_reduction_placement", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.share_reduction_placement", to: "outcome.price_window"}
 macro_caps:
   hike_unended: 0.0
   pause: 0.3

@@ -17,19 +17,45 @@ def build_asset_prompt(ontology_path: Path, rules_path: Path) -> tuple[str, dict
     ontology = yaml.safe_load(ontology_path.read_text(encoding="utf-8"))
     rules = yaml.safe_load(rules_path.read_text(encoding="utf-8"))
 
+    conditions = ontology.get("nodes", {}).get("conditions", {})
+    effective_conditions = {
+        name for name, spec in conditions.items() if spec.get("kind") == "required_effective_date"
+    }
+    effective_signals = {
+        rel.get("from", "").split(".", 1)[-1]
+        for rel in ontology.get("relations", [])
+        if rel.get("type") == "requires"
+        and rel.get("to", "").split(".", 1)[-1] in effective_conditions
+    }
     lines = ["## 本体与规则资产（必须遵守）", "信号及别名："]
     for signal, spec in sorted(ontology.get("signals", {}).items()):
         aliases = ", ".join(spec.get("aliases", []))
-        suffix = " [需生效日]" if spec.get("requires_effective_date") else ""
+        suffix = " [需生效日]" if signal in effective_signals else ""
         lines.append(f"- {signal}: {aliases}{suffix}")
     caps = ", ".join(
         f"{key}={value}" for key, value in sorted(ontology.get("macro_caps", {}).items())
     )
     lines.append(f"宏观仓位上限：{caps}")
-    lines.append(
-        "约束：宏观否决命中不得看多；B/C 级来源必须降级待验证；仓位不得超过上限；"
-        "字段必须有原文证据；无证据不得输出事件。"
-    )
+    constraints: list[str] = []
+    for _name, spec in sorted(conditions.items()):
+        kind = spec.get("kind")
+        if kind == "macro_veto":
+            constraints.append(
+                f"宏观否决 {spec.get('macro_directions')} 禁止 {spec.get('forbid_directions')}"
+            )
+        elif kind == "source_grade":
+            constraints.append(
+                f"方向判断来源等级限 {spec.get('allowed_grades_for_directional')}"
+            )
+        elif kind == "required_fields":
+            constraints.append(f"方向判断需字段 {spec.get('required_fields')}")
+        elif kind == "position_cap":
+            constraints.append("仓位不得超过宏观上限")
+        elif kind == "conflict":
+            constraints.append(f"来源冲突时禁止 {spec.get('forbid_directions')}")
+        elif kind == "required_effective_date":
+            constraints.append(f"缺生效日禁止 {spec.get('forbid_directions')}")
+    lines.append("约束：" + "；".join(constraints) + "；字段必须有原文证据，无证据不得输出事件。")
     prompt = rules.get("prompt", {})
     lines.append(
         f"误报提示：{prompt.get('observed', '')} / "

@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from harness_scraper.experience.assets import AssetError, Assets, load_assets
+from harness_scraper.experience.assets import AssetError, Assets, ConditionSpec, load_assets
 from harness_scraper.experience.models import EventDocument, GateCheck, GateReport, SnapshotMeta
 
 _AMOUNT_PATTERN = re.compile(r"(\d+(?:\.\d+)?)\s*(亿|万)?港元")
@@ -140,35 +140,63 @@ def _check_evidence(event: EventDocument, snapshot: str, snapshot_id: str) -> li
     return [_check("FACT_EVIDENCE", True, "ok")]
 
 
+def _str_set(value: Any) -> set[str]:
+    if not isinstance(value, (list, tuple, set)):
+        return set()
+    return {str(item) for item in value}
+
+
+def _eval_condition(condition: ConditionSpec, event: EventDocument, assets: Assets) -> list[str]:
+    params = condition.params
+    direction = event.judgment.direction
+    errors: list[str] = []
+    if condition.kind == "macro_veto":
+        if (
+            event.judgment.macro_direction in _str_set(params["macro_directions"])
+            and direction in _str_set(params["forbid_directions"])
+        ):
+            errors.append("macro_veto")
+    elif condition.kind == "source_grade":
+        if direction in {"看多", "看空"} and event.facts.source_grade not in _str_set(
+            params["allowed_grades_for_directional"]
+        ):
+            errors.append("source_grade_downgrade")
+    elif condition.kind == "required_fields":
+        if direction in _str_set(params["forbid_directions"]):
+            missing = [
+                field
+                for field in params["required_fields"]
+                if _fact_value(event, field) in (None, "")
+            ]
+            if missing:
+                errors.append("executability_incomplete")
+    elif condition.kind == "position_cap":
+        if params.get("enforce"):
+            cap = assets.ontology.macro_caps.get(event.judgment.macro_direction)
+            if cap is not None and event.judgment.position_cap > cap:
+                errors.append("position_cap_exceeded")
+    elif condition.kind == "conflict":
+        if event.conflicts and direction in _str_set(params["forbid_directions"]):
+            errors.append("unresolved_conflict")
+    elif (
+        condition.kind == "required_effective_date"
+        and direction in _str_set(params["forbid_directions"])
+        and event.facts.effective_date is None
+    ):
+        errors.append("missing_effective_date")
+    return errors
+
+
 def _check_logic(event: EventDocument, assets: Assets) -> GateCheck:
     errors: list[str] = []
-    rules = assets.rules
     canonical = assets.ontology.alias_index.get(event.signal, event.signal)
-    spec = assets.ontology.signals.get(canonical)
-    if spec is None:
+    if canonical not in assets.ontology.signals:
         errors.append("unknown_signal")
-    elif spec.requires_effective_date and event.facts.effective_date is None:
-        errors.append("missing_effective_date")
-
-    direction = event.judgment.direction
-    macro = event.judgment.macro_direction
-    if macro in rules.macro_veto_directions and direction in rules.vetoed_directions:
-        errors.append("macro_veto")
-    if direction in {"看多", "看空"}:
-        if event.facts.source_grade not in rules.directional_grades:
-            errors.append("source_grade_downgrade")
-        missing = [
-            field for field in rules.required_fields if _fact_value(event, field) in (None, "")
-        ]
-        if missing and direction in rules.forbid_directional_when_incomplete:
-            errors.append("executability_incomplete")
-    cap = assets.ontology.macro_caps.get(macro)
-    if rules.enforce_position_cap and cap is not None and event.judgment.position_cap > cap:
-        errors.append("position_cap_exceeded")
-    if event.conflicts and direction in rules.conflict_forbidden:
-        errors.append("unresolved_conflict")
+    else:
+        for name in assets.ontology.requires_by_signal.get(canonical, ()):
+            errors.extend(_eval_condition(assets.ontology.conditions[name], event, assets))
     abstaining = {"观望", "待验证"}
-    if direction in abstaining and not event.judgment.abstain_reason:
+    if event.judgment.direction in abstaining and not event.judgment.abstain_reason:
         errors.append("abstain_reason_missing")
     if len(set(event.links)) != len(event.links) or any(not link for link in event.links):
         errors.append("invalid_links")

@@ -8,6 +8,7 @@ from argparse import Namespace
 from pathlib import Path
 
 import pytest
+import yaml
 from harness.tools import PermissionSet
 from harness.tools.base import ToolContext
 from harness_scraper.agent import IntelAgent
@@ -200,15 +201,63 @@ def test_temperature_is_passed_to_harness(monkeypatch):
 def test_alias_conflict_is_a_hard_failure(tmp_path):
     ontology = tmp_path / "ontology.yaml"
     ontology.write_text(
-        "version: 1\n"
+        "version: 2\n"
         "signals:\n"
-        "  a:\n    aliases: [重复别名]\n    requires_effective_date: false\n"
-        "  b:\n    aliases: [重复别名]\n    requires_effective_date: false\n"
+        "  a:\n    aliases: [重复别名]\n"
+        "  b:\n    aliases: [重复别名]\n"
+        "nodes: {}\n"
+        "relations: []\n"
         "macro_caps:\n  pause: 0.3\n",
         encoding="utf-8",
     )
     with pytest.raises(AssetError, match="alias_conflict"):
         load_assets(ontology, DEFAULT_RULES)
+
+
+def test_relations_are_loaded_and_gate_uses_them(tmp_path):
+    assets = load_assets(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    assert "source_grade" in assets.ontology.requires_by_signal["hk_stock_connect_inflow"]
+    assert "effective_date" in assets.ontology.requires_by_signal["game_license"]
+    assert "game_license" in assets.ontology.effective_date_signals
+    assert "hk_stock_connect_inflow" not in assets.ontology.effective_date_signals
+
+    ontology = yaml.safe_load(DEFAULT_ONTOLOGY.read_text(encoding="utf-8"))
+    ontology["relations"] = [
+        rel
+        for rel in ontology["relations"]
+        if not (
+            rel["from"] == "signal.hk_stock_connect_inflow"
+            and rel["to"] == "condition.source_grade"
+        )
+    ]
+    modified = tmp_path / "ontology.yaml"
+    modified.write_text(
+        yaml.safe_dump(ontology, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    _rewrite(event_path, lambda data: data["facts"].update(source_grade="B"))
+    default_report = validate_event(event_path, snapshot_dir, DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    assert "source_grade_downgrade" in default_report.errors
+    modified_report = validate_event(event_path, snapshot_dir, modified, DEFAULT_RULES)
+    assert modified_report.ok
+
+
+def test_relation_references_must_exist(tmp_path):
+    ontology = yaml.safe_load(DEFAULT_ONTOLOGY.read_text(encoding="utf-8"))
+    ontology["relations"].append(
+        {
+            "type": "requires",
+            "from": "signal.hk_stock_connect_inflow",
+            "to": "condition.nonexistent",
+        }
+    )
+    path = tmp_path / "ontology.yaml"
+    path.write_text(
+        yaml.safe_dump(ontology, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+    with pytest.raises(AssetError, match="relation_unknown_condition"):
+        load_assets(path, DEFAULT_RULES)
 
 
 async def test_one_pager_still_renders(tmp_path, monkeypatch):

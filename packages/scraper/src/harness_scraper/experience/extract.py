@@ -14,7 +14,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from harness_scraper.experience.agents import _client, call_llm
-from harness_scraper.experience.assets import load_assets
+from harness_scraper.experience.assets import directional_grades, load_assets
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.gate import _parse_amount, _parse_date, validate_event
 from harness_scraper.experience.models import EventDocument
@@ -107,12 +107,6 @@ _DIRECTIONS = {"看多", "看空", "观望", "待验证"}
 _MACRO = {"hike_unended", "pause", "cut_cycle"}
 _SUBJECT_TYPES = {"stock", "index", "sector", "policy", "institution"}
 _EVIDENCE_FIELDS = {"event_date", "effective_date", "amount"}
-_EFFECTIVE_DATE_SIGNALS = {
-    "game_license",
-    "index_inclusion",
-    "policy_regulatory_easing",
-    "share_reduction_placement",
-}
 
 
 def _normalize_signal(raw_text: str, payload: dict[str, Any], allowed: set[str]) -> str:
@@ -211,6 +205,8 @@ def _build_event(
     model: str,
     run_id: str,
     allowed_signals: set[str],
+    directional_grade_set: frozenset[str] = frozenset({"A"}),
+    effective_date_signals: frozenset[str] = frozenset(),
 ) -> EventDocument:
     evidence = []
     for item in data.get("evidence", []):
@@ -244,8 +240,8 @@ def _build_event(
         raise ValueError("signal_unmapped")
     facts = _normalize_facts(dict(data.get("facts") or {}), source_url, day)
     judgment = _normalize_judgment(dict(data.get("judgment") or {}))
-    insufficient = facts["source_grade"] != "A" or (
-        signal in _EFFECTIVE_DATE_SIGNALS and not facts.get("effective_date")
+    insufficient = facts["source_grade"] not in directional_grade_set or (
+        signal in effective_date_signals and not facts.get("effective_date")
     )
     if insufficient and judgment["direction"] in {"看多", "看空"}:
         judgment["direction"] = "待验证"
@@ -294,6 +290,8 @@ async def extract_events(
     """从原文抽取最多 max_events 条事件；只有过 gate 的事件才落盘。"""
     assets = load_assets(ontology_path, rules_path)
     allowed_signals = set(assets.ontology.signals) | set(assets.ontology.alias_index)
+    grade_set = directional_grades(assets.ontology)
+    effective_date_signals = assets.ontology.effective_date_signals
     snapshot_id, _ = _write_snapshot(snapshot_dir, raw_text, source_url, day)
     client = _client(model_identifier)
     response = await call_llm(
@@ -318,6 +316,8 @@ async def extract_events(
                 model_identifier,
                 run_id,
                 allowed_signals,
+                grade_set,
+                effective_date_signals,
             )
         except (ValidationError, ValueError, TypeError):
             rejected += 1

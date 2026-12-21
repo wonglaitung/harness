@@ -1,4 +1,4 @@
-"""冻结资产的加载与校验：本体别名唯一、规则字段齐备。"""
+"""冻结资产的加载与校验：节点、关系、约束、别名唯一。"""
 
 from __future__ import annotations
 
@@ -13,10 +13,26 @@ class AssetError(ValueError):
     """本体或规则文件不合法。"""
 
 
+_KIND_KEYS = {
+    "macro_veto": ("macro_directions", "forbid_directions"),
+    "source_grade": ("allowed_grades_for_directional",),
+    "required_fields": ("required_fields", "forbid_directions"),
+    "position_cap": ("enforce",),
+    "conflict": ("forbid_directions",),
+    "required_effective_date": ("forbid_directions",),
+}
+
+
+@dataclass(frozen=True)
+class ConditionSpec:
+    name: str
+    kind: str
+    params: dict[str, Any]
+
+
 @dataclass(frozen=True)
 class SignalSpec:
     aliases: tuple[str, ...]
-    requires_effective_date: bool
 
 
 @dataclass(frozen=True)
@@ -24,19 +40,21 @@ class Ontology:
     version: int
     signals: dict[str, SignalSpec]
     alias_index: dict[str, str]
+    conditions: dict[str, ConditionSpec]
+    invalidators: dict[str, dict[str, Any]]
+    outcomes: dict[str, dict[str, Any]]
+    requires_by_signal: dict[str, tuple[str, ...]]
+    invalidated_by: dict[str, tuple[str, ...]]
+    observed_in: dict[str, tuple[str, ...]]
     macro_caps: dict[str, float]
+    effective_date_signals: frozenset[str]
 
 
 @dataclass(frozen=True)
 class Rules:
     version: int
-    macro_veto_directions: frozenset[str]
-    vetoed_directions: frozenset[str]
-    directional_grades: frozenset[str]
-    required_fields: tuple[str, ...]
-    forbid_directional_when_incomplete: frozenset[str]
-    enforce_position_cap: bool
-    conflict_forbidden: frozenset[str]
+    prompt: dict[str, str]
+    examples: dict[str, list[str]]
 
 
 @dataclass(frozen=True)
@@ -57,12 +75,124 @@ def _read_yaml(path: Path) -> dict[str, Any]:
     return data
 
 
+def _load_conditions(raw_nodes: dict[str, Any]) -> dict[str, ConditionSpec]:
+    raw_conditions = raw_nodes.get("conditions")
+    if not isinstance(raw_conditions, dict):
+        raise AssetError("ontology_missing_conditions")
+    conditions: dict[str, ConditionSpec] = {}
+    for name, spec in sorted(raw_conditions.items()):
+        if not isinstance(spec, dict):
+            raise AssetError(f"invalid_condition: {name}")
+        kind = spec.get("kind")
+        if not isinstance(kind, str) or kind not in _KIND_KEYS:
+            raise AssetError(f"unknown_condition_kind: {name}:{kind}")
+        for key in _KIND_KEYS[kind]:
+            if key not in spec:
+                raise AssetError(f"condition_missing_{key}: {name}")
+        for key in (
+            "macro_directions",
+            "forbid_directions",
+            "allowed_grades_for_directional",
+            "required_fields",
+        ):
+            if key in spec:
+                value = spec[key]
+                if (
+                    not isinstance(value, list)
+                    or not value
+                    or not all(isinstance(item, str) and item for item in value)
+                ):
+                    raise AssetError(f"condition_invalid_{key}: {name}")
+        if "enforce" in spec and not isinstance(spec["enforce"], bool):
+            raise AssetError(f"condition_invalid_enforce: {name}")
+        conditions[name] = ConditionSpec(name=name, kind=str(kind), params=dict(spec))
+    return conditions
+
+
+def _parse_node_map(raw_nodes: dict[str, Any], key: str) -> dict[str, dict[str, Any]]:
+    value = raw_nodes.get(key)
+    if not isinstance(value, dict):
+        raise AssetError(f"ontology_missing_{key}")
+    result: dict[str, dict[str, Any]] = {}
+    for name, spec in sorted(value.items()):
+        if not isinstance(spec, dict):
+            raise AssetError(f"invalid_{key}: {name}")
+        result[name] = dict(spec)
+    return result
+
+
+def _load_relations(
+    data: dict[str, Any],
+    signals: dict[str, SignalSpec],
+    conditions: dict[str, ConditionSpec],
+    invalidators: dict[str, dict[str, Any]],
+    outcomes: dict[str, dict[str, Any]],
+) -> tuple[dict[str, tuple[str, ...]], dict[str, tuple[str, ...]], dict[str, tuple[str, ...]]]:
+    raw_relations = data.get("relations")
+    if not isinstance(raw_relations, list):
+        raise AssetError("ontology_missing_relations")
+    requires: dict[str, list[str]] = {}
+    invalidated: dict[str, list[str]] = {}
+    observed: dict[str, list[str]] = {}
+    for item in raw_relations:
+        if not isinstance(item, dict):
+            raise AssetError("invalid_relation")
+        relation_type = item.get("type")
+        source = item.get("from")
+        target = item.get("to")
+        if (
+            not isinstance(relation_type, str)
+            or not isinstance(source, str)
+            or not isinstance(target, str)
+        ):
+            raise AssetError("invalid_relation_fields")
+        if not source.startswith("signal."):
+            raise AssetError(f"relation_source_not_signal: {source}")
+        signal = source.split(".", 1)[1]
+        if signal not in signals:
+            raise AssetError(f"relation_unknown_signal: {signal}")
+        if relation_type == "requires":
+            if not target.startswith("condition."):
+                raise AssetError(f"relation_target_not_condition: {target}")
+            condition = target.split(".", 1)[1]
+            if condition not in conditions:
+                raise AssetError(f"relation_unknown_condition: {condition}")
+            requires.setdefault(signal, []).append(condition)
+        elif relation_type == "invalidated_by":
+            if not target.startswith("invalidator."):
+                raise AssetError(f"relation_target_not_invalidator: {target}")
+            name = target.split(".", 1)[1]
+            if name not in invalidators:
+                raise AssetError(f"relation_unknown_invalidator: {name}")
+            invalidated.setdefault(signal, []).append(name)
+        elif relation_type == "observed_in":
+            if not target.startswith("outcome."):
+                raise AssetError(f"relation_target_not_outcome: {target}")
+            name = target.split(".", 1)[1]
+            if name not in outcomes:
+                raise AssetError(f"relation_unknown_outcome: {name}")
+            observed.setdefault(signal, []).append(name)
+        else:
+            raise AssetError(f"unknown_relation_type: {relation_type}")
+    for signal in signals:
+        if signal not in requires:
+            raise AssetError(f"signal_missing_requires: {signal}")
+    return (
+        {key: tuple(value) for key, value in requires.items()},
+        {key: tuple(value) for key, value in invalidated.items()},
+        {key: tuple(value) for key, value in observed.items()},
+    )
+
+
 def _load_ontology(path: Path) -> Ontology:
     data = _read_yaml(path)
     raw_signals = data.get("signals")
     raw_caps = data.get("macro_caps")
+    raw_nodes = data.get("nodes")
     if not isinstance(raw_signals, dict) or not isinstance(raw_caps, dict):
         raise AssetError("ontology_missing_signals_or_caps")
+    if not isinstance(raw_nodes, dict):
+        raise AssetError("ontology_missing_nodes")
 
     signals: dict[str, SignalSpec] = {}
     alias_owner: dict[str, str] = {}
@@ -78,10 +208,7 @@ def _load_ontology(path: Path) -> Ontology:
             if alias in alias_owner:
                 raise AssetError(f"alias_conflict: {alias}")
             alias_owner[alias] = name
-        signals[name] = SignalSpec(
-            aliases=tuple(aliases),
-            requires_effective_date=bool(spec.get("requires_effective_date", False)),
-        )
+        signals[name] = SignalSpec(aliases=tuple(aliases))
 
     caps: dict[str, float] = {}
     for name, cap in sorted(raw_caps.items()):
@@ -91,11 +218,29 @@ def _load_ontology(path: Path) -> Ontology:
     if not caps:
         raise AssetError("ontology_missing_macro_caps")
 
+    conditions = _load_conditions(raw_nodes)
+    invalidators = _parse_node_map(raw_nodes, "invalidators")
+    outcomes = _parse_node_map(raw_nodes, "outcomes")
+    requires, invalidated, observed = _load_relations(
+        data, signals, conditions, invalidators, outcomes
+    )
+    effective_date_signals = frozenset(
+        signal
+        for signal, condition_names in requires.items()
+        if any(conditions[name].kind == "required_effective_date" for name in condition_names)
+    )
     return Ontology(
         version=int(data.get("version", 0)),
         signals=signals,
         alias_index=alias_owner,
+        conditions=conditions,
+        invalidators=invalidators,
+        outcomes=outcomes,
+        requires_by_signal=requires,
+        invalidated_by=invalidated,
+        observed_in=observed,
         macro_caps=caps,
+        effective_date_signals=effective_date_signals,
     )
 
 
@@ -115,36 +260,42 @@ def _require_list(block: dict[str, Any], key: str) -> list[Any]:
 
 def _load_rules(path: Path) -> Rules:
     data = _read_yaml(path)
-    veto = _require_block(data, "macro_veto")
-    grade = _require_block(data, "source_gate")
-    executable = _require_block(data, "executability")
-    cap = _require_block(data, "position_cap")
-    conflict = _require_block(data, "conflict_gate")
+    prompt = _require_block(data, "prompt")
+    for key in ("observed", "false_positive", "check"):
+        if not isinstance(prompt.get(key), str) or not prompt[key]:
+            raise AssetError(f"rules_invalid_prompt_{key}")
     examples = _require_block(data, "examples")
-    if not _require_list(examples, "negative") or not _require_list(examples, "positive"):
+    positive = _require_list(examples, "positive")
+    negative = _require_list(examples, "negative")
+    if not positive or not negative:
         raise AssetError("rules_missing_examples")
-
-    conflict_forbidden: frozenset[str] = frozenset()
-    if conflict.get("when_conflicts"):
-        conflict_forbidden = frozenset(_require_list(conflict, "forbid_directions"))
     return Rules(
         version=int(data.get("version", 0)),
-        macro_veto_directions=frozenset(_require_list(veto, "macro_directions")),
-        vetoed_directions=frozenset(_require_list(veto, "forbid_directions")),
-        directional_grades=frozenset(_require_list(grade, "allowed_grades_for_directional")),
-        required_fields=tuple(_require_list(executable, "required_fields")),
-        forbid_directional_when_incomplete=frozenset(
-            _require_list(executable, "forbid_directions")
-        ),
-        enforce_position_cap=bool(cap.get("enforce", False)),
-        conflict_forbidden=conflict_forbidden,
+        prompt={key: str(prompt[key]) for key in ("observed", "false_positive", "check")},
+        examples={
+            "positive": [str(item) for item in positive],
+            "negative": [str(item) for item in negative],
+        },
     )
 
 
+def directional_grades(ontology: Ontology) -> frozenset[str]:
+    """从本体 source_grade 条件汇总允许看多/看空的来源等级。"""
+    grades: set[str] = set()
+    for condition in ontology.conditions.values():
+        if condition.kind == "source_grade":
+            for grade in condition.params["allowed_grades_for_directional"]:
+                grades.add(str(grade))
+    return frozenset(grades)
+
+
 def load_assets(ontology_path: Path, rules_path: Path) -> Assets:
-    """加载并交叉校验本体与规则；别名冲突或字段缺失即硬失败。"""
-    assets = Assets(ontology=_load_ontology(ontology_path), rules=_load_rules(rules_path))
-    for cap_name in assets.rules.macro_veto_directions:
-        if cap_name not in assets.ontology.macro_caps:
-            raise AssetError(f"rule_macro_cap_missing: {cap_name}")
-    return assets
+    """加载并交叉校验本体与规则；关系引用、别名冲突或字段缺失即硬失败。"""
+    ontology = _load_ontology(ontology_path)
+    rules = _load_rules(rules_path)
+    for condition in ontology.conditions.values():
+        if condition.kind == "macro_veto":
+            for macro in condition.params["macro_directions"]:
+                if macro not in ontology.macro_caps:
+                    raise AssetError(f"rule_macro_cap_missing: {macro}")
+    return Assets(ontology=ontology, rules=rules)

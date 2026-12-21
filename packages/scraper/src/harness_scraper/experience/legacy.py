@@ -8,12 +8,14 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from pathlib import Path
+from typing import cast
 
 import yaml
 
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.labels import PriceCase, compute_label
 from harness_scraper.experience.ledger import LabelRecord, serialize_ledger
+from harness_scraper.experience.models import Direction
 from harness_scraper.experience.prices import _ticker, fetch_prices
 
 _CODE_PATTERN = re.compile(r"(?<!\d)(\d{5})\.HK", re.IGNORECASE)
@@ -186,7 +188,31 @@ def auto_merge_priors(
         if count < min_reports:
             continue
         if signal not in signals:
-            signals[signal] = {"aliases": [], "requires_effective_date": False}
+            signals[signal] = {"aliases": []}
+            nodes = ontology.get("nodes", {})
+            conditions = nodes.get("conditions", {})
+            relations = ontology.setdefault("relations", [])
+            for name, spec in sorted(conditions.items()):
+                if spec.get("kind") != "required_effective_date":
+                    relations.append(
+                        {"type": "requires", "from": f"signal.{signal}", "to": f"condition.{name}"}
+                    )
+            for name in sorted(nodes.get("invalidators", {})):
+                relations.append(
+                    {
+                        "type": "invalidated_by",
+                        "from": f"signal.{signal}",
+                        "to": f"invalidator.{name}",
+                    }
+                )
+            for name in sorted(nodes.get("outcomes", {})):
+                relations.append(
+                    {
+                        "type": "observed_in",
+                        "from": f"signal.{signal}",
+                        "to": f"outcome.{name}",
+                    }
+                )
             merged_signals += 1
         aliases = signals[signal].setdefault("aliases", [])
         for alias in priors.aliases.get(signal, []):
@@ -259,7 +285,7 @@ def import_legacy(
         case = PriceCase(
             event_id=f"legacy|{item.signal}|{item.codes[0]}|{item.day.isoformat()}",
             signal=item.signal,
-            direction=item.direction,
+            direction=cast(Direction, item.direction),
             decision_valid=True,
             adjusted=True,
             as_of=item.day,
