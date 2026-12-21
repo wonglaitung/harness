@@ -268,7 +268,7 @@ harness-scraper eval-fixtures
 harness-scraper eval-fixtures --write-baseline
 ```
 
-读取 `eval/fixtures.jsonl`（43 条：36 条 golden 正例 + 7 条负例），在临时目录生成冻结快照并逐条跑 gate；全部与 `expected_pass/expected_errors` 一致返回 0。`--write-baseline` 写 `eval/baseline.json`（含 fixtures digest、计数与逐例结果），重复运行输出一致。夹具同时供晋升的 fixture 模式使用。
+读取 `eval/fixtures.jsonl`（47 条：36 条 golden 正例 + 4 条最终审计正例 + 7 条负例），在临时目录生成冻结快照并逐条跑 gate；全部与 `expected_pass/expected_errors` 一致返回 0。`--write-baseline` 写 `eval/baseline.json`（含 fixtures digest、计数与逐例结果），重复运行输出一致。夹具同时供晋升的 fixture 模式使用；审计期夹具只用于晋升后的审计健康度判定。
 
 ### replay / rollback 命令（Phase 3）
 

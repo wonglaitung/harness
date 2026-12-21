@@ -156,6 +156,8 @@ def run_promotion(job: PromotionJob, apply: bool) -> PromotionReport:
         if negative_failures != len(job.negative_events):
             errors.append("negative_regression")
 
+    baseline_audit_records: list[LabelRecord] = []
+    candidate_audit_records: list[LabelRecord] = []
     if job.fixtures:
         baseline_ontology = Path(job.baseline_ontology or "")
         baseline_rules = Path(job.baseline_rules or "")
@@ -182,6 +184,8 @@ def run_promotion(job: PromotionJob, apply: bool) -> PromotionReport:
                 errors.append("fixture_regression")
             baseline_records = baseline_eval.records
             candidates = candidate_eval.records
+            baseline_audit_records = baseline_eval.audit_records
+            candidate_audit_records = candidate_eval.audit_records
         else:
             baseline_records = []
             candidates = []
@@ -244,13 +248,17 @@ def run_promotion(job: PromotionJob, apply: bool) -> PromotionReport:
     _switch_current(root, version_dir)
 
     audit_health = "ok"
-    samples = [
-        EvalSample(item.event_id, item.as_of, item.signal, item.source_grade)
-        for item in baseline_records
-    ]
-    audit_ids = set(split_eval_sets(samples, config).audit_ids)
-    audit_before = [item for item in baseline_records if item.event_id in audit_ids]
-    audit_after = [item for item in candidates if item.event_id in audit_ids]
+    if baseline_audit_records:
+        audit_before = baseline_audit_records
+        audit_after = candidate_audit_records
+    else:
+        samples = [
+            EvalSample(item.event_id, item.as_of, item.signal, item.source_grade)
+            for item in baseline_records
+        ]
+        audit_ids = set(split_eval_sets(samples, config).audit_ids)
+        audit_before = [item for item in baseline_records if item.event_id in audit_ids]
+        audit_after = [item for item in candidates if item.event_id in audit_ids]
     if audit_before:
         before_score = compute_metrics(audit_before, config, consistency=job.consistency).score
         after_score = compute_metrics(audit_after, config, consistency=job.consistency).score

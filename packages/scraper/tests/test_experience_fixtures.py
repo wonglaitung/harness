@@ -26,10 +26,10 @@ def test_fixture_corpus_all_matched_and_baseline_deterministic(tmp_path):
         DEFAULT_FIXTURES, DEFAULT_ONTOLOGY, DEFAULT_RULES, DEFAULT_GATE_CONFIG
     )
     assert report.all_matched is True
-    assert report.passed == 36
+    assert report.passed == 40
     assert report.failed == 7
     assert len(report.records) == 36
-    assert report.audit_records == []
+    assert len(report.audit_records) == 4
 
     baseline = tmp_path / "baseline.json"
     write_fixture_baseline(baseline, DEFAULT_FIXTURES, report)
@@ -38,7 +38,8 @@ def test_fixture_corpus_all_matched_and_baseline_deterministic(tmp_path):
     assert baseline.read_text(encoding="utf-8") == first
     payload = json.loads(first)
     assert payload["all_matched"] is True
-    assert payload["fixture_count"] == 43
+    assert payload["fixture_count"] == 47
+    assert payload["audit_records"] == 4
 
 
 def test_audit_fixtures_are_isolated(tmp_path):
@@ -66,6 +67,7 @@ def test_promotion_fixture_mode_requires_candidate_to_resolve_golden(tmp_path):
         if item.expected_pass
         and item.label is not None
         and item.event.signal == "hk_stock_connect_inflow"
+        and item.event.facts.event_date < "2026-06-01"
     ]
     record = records[0].model_copy(deep=True)
     record.event.signal = "南向净流入放大"

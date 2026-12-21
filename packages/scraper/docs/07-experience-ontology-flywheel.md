@@ -386,14 +386,14 @@ packages/scraper/experience/gaps.jsonl
 | CI / 双模型 | `c5fe3a71` | workflow 新增飞轮步骤，URL/Key/双模型全用 Secrets |
 | 历史报告导入 | `4b09696a` | 先验自动合并、legacy 账本物理隔离、分层统计 |
 | 图表 | `bf03a83f` | 本文 §4 三张图 |
-| 报告资产化 | 待提交 | 生成前 YAML 投影注入、工具层快照落盘、`report-ingest` 处理 alphaN 报告并写入隔离账本 |
-| Phase 1 关系资产化 | 待提交 | 本体新增 `nodes.conditions/invalidators/outcomes` 与显式 `relations`；gate 按关系逐条求值 |
-| Phase 2 夹具与基线 | 待提交 | `eval/fixtures.jsonl`（36 正例 + 7 负例）、`eval/baseline.json`、`eval-fixtures` 命令；晋升支持 fixture 模式（负例与 ΔQ 基于夹具） |
-| Phase 3 抽取韧性与 Manifest | 待提交 | JSON 数组解析失败带错误反馈重试；`stats.json` 增加三类计数/Wilson 区间/半衰期权重/input digest；run manifest + `replay`；版本目录纳入 `fixtures.jsonl`、新增 `rollback` CLI |
-| Phase 4 验收观测 | 待提交 | `run_metrics.jsonl`（extract/report-ingest/label-pending 的候选/接受/打标/晋升/错误码）；`acceptance` 摘要与看板「运行验收」；错误趋势与统计非空可查 |
-| 技能重写 | 待提交 | `hk-stocks-alpha.md` 精简为 SOP：去重判断标准、保留治理 frontmatter/workflow/报告骨架，资产单一来源 |
+| 报告资产化 | `5822f443` | 生成前 YAML 投影注入、工具层快照落盘、`report-ingest` 处理 alphaN 报告并写入隔离账本 |
+| Phase 1 关系资产化 | `82803e7` | 本体新增 `nodes.conditions/invalidators/outcomes` 与显式 `relations`；gate 按关系逐条求值 |
+| Phase 2 夹具与基线 | `1fbeae9` | `eval/fixtures.jsonl`（40 正例含 4 条最终审计 + 7 负例）、`eval/baseline.json`、`eval-fixtures` 命令；晋升支持 fixture 模式（负例与 ΔQ 基于夹具，审计集独立裁决健康度） |
+| Phase 3 抽取韧性与 Manifest | `2466a6e` | JSON 数组解析失败带错误反馈重试；`stats.json` 增加三类计数/Wilson 区间/半衰期权重/input digest；run manifest + `replay`；版本目录纳入 `fixtures.jsonl`、新增 `rollback` CLI |
+| Phase 4 验收观测 | `8955246` + `fc22441` | `run_metrics.jsonl`（extract/report-ingest/label-pending 的候选/接受/打标/晋升/错误码）；`acceptance` 摘要与看板「运行验收」；`consistency --out` 与 `label-pending --consistency-file` 注入真实 `S` |
+| 技能重写 | `5822f443` | `hk-stocks-alpha.md` 精简为 SOP：去重判断标准、保留治理 frontmatter/workflow/报告骨架，资产单一来源 |
 
-**验证基线**：`pytest packages/scraper/tests -q` 53/53 通过；ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
+**验证基线**：`pytest packages/scraper/tests -q` 71/71 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 
 **边界与残余风险**：
 
@@ -402,7 +402,7 @@ packages/scraper/experience/gaps.jsonl
 - 审计集切分与阈值由配置冻结；统计功效尚未用真实长周期数据验证。
 - 历史报告严格样本几乎为空（A 级来源 + 单一代码仅 1 份且信号归类有噪声），legacy 实际只提供先验；已验证经验需靠每日流水线积累。
 - 低频信号样本不足 30 时只标观察；golden 仍由 LLM 起草，靠双锚与独立审查约束偏差。
-- Phase 0 整改中：自动晋升默认关闭（`--auto-promote` 才触发），晋升异常写入 `promotion_error` 缺口；工具快照改为原始内容，交易日按 `^HSI` 日历计算。
+- Phase 0 已落地：自动晋升默认关闭（`--auto-promote` 才触发），晋升异常写入 `promotion_error` 缺口；工具快照改为原始内容，交易日按 `^HSI` 日历计算。
 - Go 网关不接受 `deepseek-flash`，冻结配置保留 `opencode-go/deepseek-v4.1-flash`；提案用 `opencode-go/hy4-flash`。
 
 ## 11. 技术规范符合性自检
