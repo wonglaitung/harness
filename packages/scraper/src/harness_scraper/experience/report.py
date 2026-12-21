@@ -11,11 +11,11 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from harness_scraper.experience.agents import _client, call_llm
+from harness_scraper.experience.agents import _client
 from harness_scraper.experience.assets import directional_grades, load_assets
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
-from harness_scraper.experience.extract import SYSTEM_PROMPT, _build_event, _parse_payload
+from harness_scraper.experience.extract import SYSTEM_PROMPT, _build_event, call_json_array
 from harness_scraper.experience.gate import validate_event
 from harness_scraper.experience.injection import build_asset_prompt
 from harness_scraper.experience.labels import PriceCase, compute_label
@@ -34,6 +34,7 @@ class ReportIngestResult:
     accepted: int
     rejected: int
     labeled: int
+    written: list[str]
     errors: list[str]
 
 
@@ -113,6 +114,7 @@ async def ingest_reports(
     rejected = 0
     errors: list[str] = []
     new_records: list[LabelRecord] = []
+    written: list[str] = []
     cutoff = today - timedelta(days=config.eval_sets.boundary_clear_days)
 
     for report_path in reports:
@@ -120,28 +122,18 @@ async def ingest_reports(
         if day is None:
             continue
         run_id = f"report-{day.strftime('%Y%m%d')}"
+        prompt = report_path.read_text(encoding="utf-8") + "\n\n" + snapshot_context
         try:
-            response = await call_llm(
+            items = (await call_json_array(
                 client,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": (
-                            report_path.read_text(encoding="utf-8")
-                            + "\n\n"
-                            + snapshot_context
-                        ),
-                    }
-                ],
-                system=f"{SYSTEM_PROMPT}\n{asset_prompt}",
-            )
-        except Exception:
-            errors.append("llm_call_failed")
-            continue
-        try:
-            items = _parse_payload(response.content)[:max_events_per_report]
+                prompt,
+                f"{SYSTEM_PROMPT}\n{asset_prompt}",
+            ))[:max_events_per_report]
         except (ValueError, json.JSONDecodeError):
             errors.append("llm_response_invalid")
+            continue
+        except Exception:
+            errors.append("llm_call_failed")
             continue
         candidates += len(items)
         for item in items:
@@ -178,6 +170,7 @@ async def ingest_reports(
                 continue
             temp_path.replace(event_path)
             accepted += 1
+            written.append(str(event_path))
 
             code = event.subject.code
             benchmark = config.label_spec.benchmark_by_signal.get(event.signal)
@@ -242,6 +235,7 @@ async def ingest_reports(
         accepted=accepted,
         rejected=rejected,
         labeled=len(new_records),
+        written=sorted(written),
         errors=sorted(set(errors)),
     )
 

@@ -60,6 +60,9 @@ def test_experience_stats_respect_sample_threshold(tmp_path):
     write_experience_stats(path, report)
     assert load_experience_stats(path) == json.loads(path.read_text(encoding="utf-8"))
     assert asdict(by_signal["buyback_wave"])["sample_count"] == 30
+    assert len(by_signal["buyback_wave"].a_ci) == 2
+    assert by_signal["buyback_wave"].invalid_count == 0
+    assert len(report.input_digest) == 64
 
 
 def test_promotion_job_is_drafted_only_for_open_gap_with_new_label(tmp_path):

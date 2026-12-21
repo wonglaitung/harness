@@ -270,6 +270,15 @@ harness-scraper eval-fixtures --write-baseline
 
 读取 `eval/fixtures.jsonl`（43 条：36 条 golden 正例 + 7 条负例），在临时目录生成冻结快照并逐条跑 gate；全部与 `expected_pass/expected_errors` 一致返回 0。`--write-baseline` 写 `eval/baseline.json`（含 fixtures digest、计数与逐例结果），重复运行输出一致。夹具同时供晋升的 fixture 模式使用。
 
+### replay / rollback 命令（Phase 3）
+
+```bash
+harness-scraper replay --manifest experience/manifest.json
+harness-scraper rollback 1 --bundle-root packages/scraper/assets/ontology
+```
+
+`extract` / `report-ingest` 每次运行写 `experience/manifest.json`（代码 commit、模型、prompt/skill 摘要、工具版本、快照 sha256、gate/本体/规则摘要与事件列表）。`replay` 只用冻结快照与资产重放 gate，不重跑 LLM，检测事件是否漂移；`rollback` 把 `current` 指回指定版本目录（版本不存在返回非 0）。
+
 ### capture-gaps / flywheel 命令
 
 ```bash

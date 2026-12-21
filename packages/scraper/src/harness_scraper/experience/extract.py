@@ -55,6 +55,35 @@ class ExtractionReport:
     errors: list[str]
 
 
+async def call_json_array(
+    client: Any,
+    prompt: str,
+    system: str,
+    attempts: int = 2,
+) -> list[dict[str, Any]]:
+    """调用模型并要求 JSON 数组；解析失败时带错误反馈再试一次。"""
+    current_prompt = prompt
+    last_error: Exception | None = None
+    for _attempt in range(attempts):
+        response = await call_llm(
+            client,
+            messages=[{"role": "user", "content": current_prompt}],
+            system=system,
+        )
+        try:
+            return _parse_payload(response.content)
+        except (ValueError, json.JSONDecodeError) as exc:
+            last_error = exc
+            current_prompt = (
+                prompt
+                + f"\n\n上次输出无法解析为 JSON 数组（{type(exc).__name__}: {exc}）。"
+                + "请严格只输出 JSON 数组，不要 Markdown 或解释。"
+            )
+    if last_error is not None:
+        raise last_error
+    raise ValueError("llm_response_invalid")
+
+
 def _parse_payload(content: str) -> list[dict[str, Any]]:
     try:
         data = json.loads(content)
@@ -294,12 +323,7 @@ async def extract_events(
     effective_date_signals = assets.ontology.effective_date_signals
     snapshot_id, _ = _write_snapshot(snapshot_dir, raw_text, source_url, day)
     client = _client(model_identifier)
-    response = await call_llm(
-        client,
-        messages=[{"role": "user", "content": raw_text}],
-        system=SYSTEM_PROMPT,
-    )
-    items = _parse_payload(response.content)[:max_events]
+    items = (await call_json_array(client, raw_text, SYSTEM_PROMPT))[:max_events]
     run_id = f"extract-{day.strftime('%Y%m%d')}"
     written: list[str] = []
     errors: list[str] = []

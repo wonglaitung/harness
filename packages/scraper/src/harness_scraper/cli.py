@@ -59,9 +59,14 @@ from harness_scraper.experience.gaps import GapRecord, load_gaps, upsert_gaps
 from harness_scraper.experience.labels import PriceCase, compute_labels
 from harness_scraper.experience.ledger import load_ledger, to_record, upsert_labels
 from harness_scraper.experience.legacy import ImportReport, import_legacy
+from harness_scraper.experience.manifest import (
+    build_manifest,
+    replay_manifest,
+    write_manifest,
+)
 from harness_scraper.experience.metrics import bootstrap_delta, compute_metrics
 from harness_scraper.experience.prices import label_pending
-from harness_scraper.experience.promotion import PromotionJob, run_promotion
+from harness_scraper.experience.promotion import PromotionJob, rollback, run_promotion
 from harness_scraper.experience.promotions import build_promotion_jobs
 from harness_scraper.experience.proposals import PatchArtifact
 from harness_scraper.experience.report import ReportIngestResult, ingest_reports
@@ -90,6 +95,7 @@ DEFAULT_REPORT_LEDGER = SCRAPER_ROOT / "experience" / "run_goal_ledger.jsonl"
 DEFAULT_REPORT_EVENTS = SCRAPER_ROOT / "experience" / "report_events"
 DEFAULT_FIXTURES = SCRAPER_ROOT / "eval" / "fixtures.jsonl"
 DEFAULT_EVAL_BASELINE = SCRAPER_ROOT / "eval" / "baseline.json"
+DEFAULT_MANIFEST = SCRAPER_ROOT / "experience" / "manifest.json"
 
 
 def _resolved_assets(args) -> tuple[str, str, str]:
@@ -396,6 +402,7 @@ def cmd_extract(args):
         if args.raw
         else asyncio.run(_fetch_news(args.keywords, args.limit))
     )
+    model = args.model or os.environ.get("HARNESS_LLM_MODEL") or "opencode-go/hy4-flash"
     report = asyncio.run(
         extract_events(
             raw_text=raw,
@@ -405,13 +412,21 @@ def cmd_extract(args):
             rules_path=Path(args.rules),
             snapshot_dir=Path(args.snapshots),
             output_dir=Path(args.output_dir),
-            model_identifier=(
-                args.model or os.environ.get("HARNESS_LLM_MODEL") or "opencode-go/hy4-flash"
-            ),
+            model_identifier=model,
             max_events=args.max_events,
             gaps_path=Path(args.gaps),
         )
     )
+    manifest = build_manifest(
+        run_id=f"extract-{day.isoformat()}",
+        model=model,
+        snapshot_dir=Path(args.snapshots),
+        event_paths=report.written,
+        ontology_path=Path(args.ontology),
+        rules_path=Path(args.rules),
+        config_path=Path(args.config),
+    )
+    write_manifest(Path(args.manifest), manifest)
     print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
     return 0
 
@@ -440,6 +455,16 @@ def cmd_report_ingest(args):
             max_reports=args.max_reports,
         )
     )
+    manifest = build_manifest(
+        run_id=f"report-{today.isoformat()}",
+        model=model,
+        snapshot_dir=Path(snapshots),
+        event_paths=report.written,
+        ontology_path=Path(ontology),
+        rules_path=Path(rules),
+        config_path=Path(config_path),
+    )
+    write_manifest(Path(args.manifest), manifest)
     print(json.dumps(asdict(report), sort_keys=True, ensure_ascii=False))
     return 0
 
@@ -465,6 +490,24 @@ def cmd_eval_fixtures(args):
     }
     print(json.dumps(summary, sort_keys=True, ensure_ascii=False))
     return 0 if report.all_matched else 1
+
+
+def cmd_replay(args):
+    """Replay deterministic gate checks recorded in a frozen manifest."""
+    result = replay_manifest(Path(args.manifest))
+    print(json.dumps(result, sort_keys=True, ensure_ascii=False))
+    return 0 if result["ok"] else 1
+
+
+def cmd_rollback(args):
+    """Switch the asset bundle current pointer back to a previous version."""
+    try:
+        rollback(Path(args.bundle_root), args.version)
+    except ValueError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, sort_keys=True))
+        return 1
+    print(json.dumps({"ok": True, "version": args.version}, sort_keys=True))
+    return 0
 
 
 def cmd_import_legacy(args):
@@ -794,6 +837,8 @@ def main():
     extract_parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
     extract_parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY))
     extract_parser.add_argument("--rules", default=str(DEFAULT_RULES))
+    extract_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    extract_parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
     extract_parser.add_argument(
         "--model", default=None, help="Proposer model (default: HARNESS_LLM_MODEL)"
     )
@@ -831,6 +876,7 @@ def main():
     report_parser.add_argument("--max-reports", type=int, default=5)
     report_parser.add_argument("--bundle-root", default=None)
     report_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    report_parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
     report_parser.set_defaults(func=cmd_report_ingest)
 
     # eval-fixtures command
@@ -841,6 +887,11 @@ def main():
     fixtures_parser.add_argument("--bundle-root", default=None)
     fixtures_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     fixtures_parser.set_defaults(func=cmd_eval_fixtures)
+
+    # replay command
+    replay_parser = subparsers.add_parser("replay", help="Replay gate from a frozen manifest")
+    replay_parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    replay_parser.set_defaults(func=cmd_replay)
 
     # import-legacy command
     legacy_parser = subparsers.add_parser("import-legacy", help="Import priors and legacy labels")
@@ -908,6 +959,13 @@ def main():
     promote_parser.add_argument("job", help="Path to a promotion job JSON")
     promote_parser.add_argument("--apply", action="store_true", help="Switch the version bundle")
     promote_parser.set_defaults(func=cmd_promote)
+
+    rollback_parser = subparsers.add_parser("rollback", help="Roll current to a version")
+    rollback_parser.add_argument("version", type=int)
+    rollback_parser.add_argument(
+        "--bundle-root", default=str(DEFAULT_BUNDLE_ROOT)
+    )
+    rollback_parser.set_defaults(func=cmd_rollback)
 
     # config command
     config_parser = subparsers.add_parser("config", help="Manage configuration")

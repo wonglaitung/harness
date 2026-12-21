@@ -17,7 +17,8 @@ from harness_scraper.experience import (
 )
 from harness_scraper.experience import prices as prices_module
 from harness_scraper.experience import report as report_module
-from harness_scraper.experience.extract import _build_event
+from harness_scraper.experience.extract import _build_event, call_json_array
+from harness_scraper.experience.manifest import build_manifest, replay_manifest, write_manifest
 from harness_scraper.experience.prices import label_pending
 from harness_scraper.experience.tool_snapshots import save_tool_snapshot
 
@@ -229,3 +230,49 @@ async def test_report_ingest_writes_isolated_ledger(tmp_path, monkeypatch):
     assert len(records) == 1
     assert records[0].source == "run_goal_report"
     assert list((tmp_path / "events" / "2026-04-05" / "reports").glob("*.json"))
+
+
+async def test_call_json_array_repairs_invalid_json_once():
+    responses = [
+        SimpleNamespace(content="not json"),
+        SimpleNamespace(content=json.dumps([{"signal": "buyback_wave"}])),
+    ]
+    calls: list[str] = []
+
+    class RepairClient:
+        async def call(self, messages, system=None, **kwargs):
+            calls.append(messages[0]["content"])
+            return responses.pop(0)
+
+    items = await call_json_array(RepairClient(), "原始提示", "系统提示")
+    assert items == [{"signal": "buyback_wave"}]
+    assert len(calls) == 2
+    assert "无法解析为 JSON 数组" in calls[1]
+
+
+def test_manifest_replay_detects_event_drift(tmp_path):
+    from test_experience_gate import _event_fixture
+
+    event_path, snapshot_dir = _event_fixture(tmp_path)
+    manifest = build_manifest(
+        run_id="test-run",
+        model="opencode-go/hy4-flash",
+        snapshot_dir=snapshot_dir,
+        event_paths=[str(event_path)],
+        ontology_path=DEFAULT_ONTOLOGY,
+        rules_path=DEFAULT_RULES,
+        config_path=DEFAULT_GATE_CONFIG,
+    )
+    manifest_path = tmp_path / "manifest.json"
+    write_manifest(manifest_path, manifest)
+    assert replay_manifest(manifest_path) == {
+        "events": 1,
+        "mismatches": [],
+        "ok": True,
+    }
+    data = json.loads(event_path.read_text(encoding="utf-8"))
+    data["signal"] = "unknown_signal"
+    event_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    replay = replay_manifest(manifest_path)
+    assert replay["ok"] is False
+    assert replay["mismatches"] == [str(event_path)]

@@ -112,6 +112,10 @@ def test_promotion_fixture_mode_requires_candidate_to_resolve_golden(tmp_path):
         baseline_ontology=str(DEFAULT_ONTOLOGY),
         baseline_rules=str(DEFAULT_RULES),
     )
-    report = run_promotion(job, apply=False)
+    report = run_promotion(job, apply=True)
     assert report.ok, report.errors
     assert any(check.id == "FIXTURE_GOLDEN" and check.passed for check in report.checks)
+    assert report.version == 1
+    version_dir = tmp_path / "bundle" / "v" / "000001"
+    assert (version_dir / "fixtures.jsonl").exists()
+    assert (tmp_path / "bundle" / "current").resolve() == version_dir.resolve()

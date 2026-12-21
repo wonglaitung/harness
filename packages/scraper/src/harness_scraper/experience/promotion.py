@@ -230,12 +230,16 @@ def run_promotion(job: PromotionJob, apply: bool) -> PromotionReport:
     version_dir.mkdir(parents=True, exist_ok=False)
     for name in ("ontology.yaml", "rules.yaml", "gate.yaml"):
         (version_dir / name).write_bytes((candidate_dir / name).read_bytes())
+    baseline_payload: dict[str, object] = {
+        "version": version,
+        "digest": _digest(list(version_dir.glob("*.yaml"))),
+    }
+    if job.fixtures and Path(job.fixtures).is_file():
+        fixtures_bytes = Path(job.fixtures).read_bytes()
+        (version_dir / "fixtures.jsonl").write_bytes(fixtures_bytes)
+        baseline_payload["fixtures_digest"] = hashlib.sha256(fixtures_bytes).hexdigest()
     (version_dir / "baseline.json").write_text(
-        json.dumps(
-            {"version": version, "digest": _digest(list(version_dir.glob("*.yaml")))},
-            sort_keys=True,
-        ),
-        encoding="utf-8",
+        json.dumps(baseline_payload, sort_keys=True), encoding="utf-8"
     )
     _switch_current(root, version_dir)
 
