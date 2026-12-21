@@ -180,6 +180,7 @@ def test_mined_signals_resolve_and_are_gated(tmp_path):
 def test_label_pending_is_idempotent(tmp_path, monkeypatch):
     from test_experience_gate import _event_fixture
 
+    monkeypatch.setattr(prices_module, "_trading_days_elapsed", lambda *args: 10)
     source, _ = _event_fixture(tmp_path)
     event = EventDocument.model_validate(json.loads(source.read_text(encoding="utf-8")))
     target = tmp_path / "output" / "2026-06-13" / "stocks"

@@ -144,7 +144,7 @@ sequenceDiagram
     LB->>YF: T+1 开盘 / T+10 复权收盘 + 基准
     YF-->>LB: 价格
     LB->>LB: 写 ledger、刷新 stats、生成 job.json
-    LB->>FL: 自动 flywheel --apply
+    LB->>FL: 默认只生成 job.json 草稿；--auto-promote 才 flywheel --apply
     FL->>PM: 生成 YAML 补丁
     FL->>RM: 独立审查
     RM-->>FL: approve / reject
@@ -331,7 +331,7 @@ experience:
 | 原文冻结 | 工具层 `save_tool_snapshot` | `fetch_hkex` / `fetch_financial_news` 输出 | `experience/snapshots/tool/` |
 | 报告摄取 | `report-ingest` | `alphaN` 报告 + 工具快照 | `report_events/`、`run_goal_ledger.jsonl` |
 | 缺口捕获 | `extract` / `capture_gaps` | 新闻原文、gate 拒绝 | 事件 JSON 或 `gaps.jsonl` |
-| 价格标签 | `label-pending` | 满 10 交易日的事件、yfinance | `ledger.jsonl`、`stats.json` |
+| 价格标签 | `label-pending` | 满 10 交易日的事件、yfinance | `ledger.jsonl`、`stats.json`、晋升草稿；默认不自动晋升 |
 | 任务生成 | `build_promotion_jobs` | 新标签 + 开放缺口 | `promotions/**/job.json` + 冻结基线 |
 | 提案 | `flywheel` → 提案模型 | 缺口 + 当前资产 | `PatchArtifact` |
 | 审查 | 审查模型 | 补丁 | `ReviewVerdict` |
@@ -384,7 +384,7 @@ packages/scraper/experience/gaps.jsonl
 | 看板 | `839e2aa7` | 只读 Markdown 看板 |
 | 每日端点 | `4d6977e4` | `extract` / `label-pending`，真实模型与 yfinance 联通验证 |
 | 节点扩充 | `3d221d28` | 从历史报告提炼 4 类信号，本体扩到 11 类 |
-| 反馈闭环 | `69e47cc7` | gate 拒绝自动入缺口、经验统计、`label-pending` 自动跑 `flywheel` |
+| 反馈闭环 | `69e47cc7` | gate 拒绝自动入缺口、经验统计、`label-pending` 生成晋升任务（自动晋升现已默认关闭） |
 | CI / 双模型 | `c5fe3a71` | workflow 新增飞轮步骤，URL/Key/双模型全用 Secrets |
 | 历史报告导入 | `4b09696a` | 先验自动合并、legacy 账本物理隔离、分层统计 |
 | 图表 | `bf03a83f` | 本文 §4 三张图 |
@@ -400,6 +400,7 @@ packages/scraper/experience/gaps.jsonl
 - 审计集切分与阈值由配置冻结；统计功效尚未用真实长周期数据验证。
 - 历史报告严格样本几乎为空（A 级来源 + 单一代码仅 1 份且信号归类有噪声），legacy 实际只提供先验；已验证经验需靠每日流水线积累。
 - 低频信号样本不足 30 时只标观察；golden 仍由 LLM 起草，靠双锚与独立审查约束偏差。
+- Phase 0 整改中：自动晋升默认关闭（`--auto-promote` 才触发），晋升异常写入 `promotion_error` 缺口；工具快照改为原始内容，交易日按 `^HSI` 日历计算。
 - Go 网关不接受 `deepseek-flash`，冻结配置保留 `opencode-go/deepseek-v4.1-flash`；提案用 `opencode-go/hy4-flash`。
 
 ## 11. 技术规范符合性自检

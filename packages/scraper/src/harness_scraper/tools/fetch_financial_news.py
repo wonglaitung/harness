@@ -92,8 +92,12 @@ class FetchFinancialNewsTool(Tool):
 
             # Format output
             content = self._format_news(all_news, source)
+            raw_text = "\n\n".join(
+                f"{item.get('title', '')}\n{item.get('content', '')}\n{item.get('url', '')}"
+                for item in all_news
+            )
             save_tool_snapshot(
-                content,
+                raw_text,
                 "fetch_financial_news",
                 "akshare:stock_news_em",
                 str(getattr(context, "session_id", "") or ""),
@@ -144,7 +148,7 @@ class FetchFinancialNewsTool(Tool):
                 news_items.append({
                     "source": f"东方财富-{source_name}",
                     "title": title,
-                    "content": content[:500],
+                    "content": content,
                     "time": time_str,
                     "url": url,
                     "level": "",

@@ -113,6 +113,7 @@ def test_non_a_source_is_downgraded_to_abstain():
 def test_label_pending_covers_report_events(tmp_path, monkeypatch):
     from test_experience_gate import _event_fixture
 
+    monkeypatch.setattr(prices_module, "_trading_days_elapsed", lambda *args: 10)
     source, _ = _event_fixture(tmp_path)
     target = tmp_path / "report_events" / "2026-06-13" / "reports"
     target.mkdir(parents=True)

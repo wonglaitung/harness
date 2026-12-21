@@ -259,7 +259,7 @@ harness-scraper extract --raw news.txt      # 用已有原文，跳过抓取
 harness-scraper label-pending               # 为已满 10 个交易日的事件回填价格标签
 ```
 
-`extract` 用 `opencode-go/hy4-flash` 产出事件 JSON，quote 由代码在原文中定位，只有过 gate 的事件写入 `output/<日期>/stocks/`，失败进缺口池；可识别 11 类信号（原技能 7 类 + 从历史报告提炼的政策/监管、IPO/制度红利、业绩/财报、减持/配售）。`--date` 可指定日期，`--max-events` 默认 5。`label-pending` 按 `eval/gate.yaml` 的基准用 yfinance 拉 T+1 开盘 / T+10 复权收盘，以 `event_id` 幂等写入账本；随后自动刷新 `experience/stats.json` 经验统计，为「有新标签且仍有开放缺口」的事件生成 `experience/promotions/<日期>/<event>/job.json`，并**自动执行 `flywheel --apply`**：过 gate 就整体版本切换，失败只记录结果、不影响标签写入。`--no-auto-promote` 可退回「只生成草稿、人工跑 flywheel」；`--today` 可指定日期便于回放；`refresh-experience` 可只刷新统计。cron 每天跑 extract + label-pending 即可：标签天然滞后 10 个交易日。`.github/workflows/daily-intelligence.yml` 在原有的 `run_goal.py --skill hk-stocks-alpha` 之后新增一步跑这三条命令（使用 Go 网关端点，可用 `LLM_GO_BASE_URL` / `LLM_GO_API_KEY` 覆盖），失败不阻断邮件与原有报告。
+`extract` 用 `opencode-go/hy4-flash` 产出事件 JSON，quote 由代码在原文中定位，只有过 gate 的事件写入 `output/<日期>/stocks/`，失败进缺口池；可识别 11 类信号（原技能 7 类 + 从历史报告提炼的政策/监管、IPO/制度红利、业绩/财报、减持/配售）。`--date` 可指定日期，`--max-events` 默认 5。`label-pending` 按 `eval/gate.yaml` 的基准用 yfinance 拉 T+1 开盘 / T+10 复权收盘，以 `event_id` 幂等写入账本；随后自动刷新 `experience/stats.json` 经验统计，为「有新标签且仍有开放缺口」的事件生成 `experience/promotions/<日期>/<event>/job.json` 草稿；**默认不自动晋升**（Phase 0 暂停自动 `flywheel --apply`），需要自动执行时加 `--auto-promote`，晋升失败会写 `promotion_error` 缺口而不静默成功。`--today` 可指定日期便于回放；`refresh-experience` 可只刷新统计。cron 每天跑 extract + label-pending 即可：标签天然滞后 10 个交易日。`.github/workflows/daily-intelligence.yml` 在原有的 `run_goal.py --skill hk-stocks-alpha` 之后新增一步跑这三条命令（使用 Go 网关端点，可用 `LLM_GO_BASE_URL` / `LLM_GO_API_KEY` 覆盖），失败不阻断邮件与原有报告。
 
 ### capture-gaps / flywheel 命令
 

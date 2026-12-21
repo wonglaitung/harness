@@ -29,6 +29,7 @@ Usage:
 
 import argparse
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -52,7 +53,7 @@ from harness_scraper.experience.dashboard import render_dashboard
 from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.extract import extract_events
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
-from harness_scraper.experience.gaps import load_gaps
+from harness_scraper.experience.gaps import GapRecord, load_gaps, upsert_gaps
 from harness_scraper.experience.labels import PriceCase, compute_labels
 from harness_scraper.experience.ledger import load_ledger, to_record, upsert_labels
 from harness_scraper.experience.legacy import ImportReport, import_legacy
@@ -471,6 +472,22 @@ def cmd_refresh_experience(args):
     return 0
 
 
+def _record_promotion_error(gaps_path: Path, event_id: str, detail: str) -> None:
+    digest = hashlib.sha256(f"{event_id}|{detail}".encode()).hexdigest()[:12]
+    upsert_gaps(
+        gaps_path,
+        [
+            GapRecord(
+                gap_id=f"promote-{digest}",
+                gap_type="promotion_error",
+                event_id=event_id,
+                target_signal="",
+                detail=detail,
+            )
+        ],
+    )
+
+
 def cmd_label_pending(args):
     """Backfill T+10 labels, refresh experience stats and draft promotion jobs."""
     ontology, rules, config_path = _resolved_assets(args)
@@ -505,23 +522,28 @@ def cmd_label_pending(args):
     payload = asdict(report)
     payload["promotion_drafts"] = len(drafts.jobs)
     promotions: list[dict] = []
-    if not args.no_auto_promote:
+    if args.auto_promote:
         for job_path in drafts.jobs:
             try:
                 job = FlywheelJob.model_validate(json.loads(job_path.read_text(encoding="utf-8")))
                 outcome = run_flywheel(job, apply=True)
-                promotions.append(
-                    {
-                        "job": str(job_path),
-                        "ok": outcome.ok,
-                        "version": outcome.version,
-                        "errors": outcome.errors,
-                    }
-                )
+                promotion = {
+                    "job": str(job_path),
+                    "ok": outcome.ok,
+                    "version": outcome.version,
+                    "errors": outcome.errors,
+                }
+                if not outcome.ok:
+                    _record_promotion_error(
+                        Path(args.gaps), job.gap_id, ",".join(outcome.errors)
+                    )
+                promotions.append(promotion)
             except Exception as exc:
+                detail = f"{type(exc).__name__}: {exc}"[:200]
                 promotions.append(
-                    {"job": str(job_path), "ok": False, "error": type(exc).__name__}
+                    {"job": str(job_path), "ok": False, "error": detail}
                 )
+                _record_promotion_error(Path(args.gaps), job_path.stem, detail)
     payload["promotions"] = promotions
     print(json.dumps(payload, sort_keys=True, ensure_ascii=False))
     return 0
@@ -765,7 +787,7 @@ def main():
     label_parser.add_argument("--promotions", default=str(DEFAULT_PROMOTIONS))
     label_parser.add_argument("--stats", default=str(DEFAULT_STATS))
     label_parser.add_argument(
-        "--no-auto-promote", action="store_true", help="Only draft promotion jobs"
+        "--auto-promote", action="store_true", help="Run flywheel immediately on drafts"
     )
     label_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
     label_parser.set_defaults(func=cmd_label_pending)

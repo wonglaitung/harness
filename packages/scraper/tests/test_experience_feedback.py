@@ -24,7 +24,7 @@ from harness_scraper.experience import (
 )
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.flywheel import FlywheelJob
-from harness_scraper.experience.gaps import GapRecord, alias_gap_id, upsert_gaps
+from harness_scraper.experience.gaps import GapRecord, alias_gap_id, load_gaps, upsert_gaps
 from harness_scraper.experience.ledger import serialize_ledger, upsert_labels
 
 EVENT_ID = "hkflow|00700|2026-06-13|cls-1"
@@ -108,10 +108,24 @@ def test_promotion_job_is_drafted_only_for_open_gap_with_new_label(tmp_path):
     assert serialize_ledger(before) in drafts.baselines[0].read_text(encoding="utf-8")
 
 
+def test_promotion_error_is_recorded_in_gap_pool(tmp_path):
+    from harness_scraper.cli import _record_promotion_error
+
+    gaps = tmp_path / "gaps.jsonl"
+    _record_promotion_error(gaps, "event-1", "no_paired_samples")
+    records = load_gaps(gaps)
+    assert len(records) == 1
+    assert records[0].gap_type == "promotion_error"
+    assert records[0].detail == "no_paired_samples"
+    _record_promotion_error(gaps, "event-1", "no_paired_samples")
+    assert load_gaps(gaps) == records
+
+
 def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
     from harness_scraper.experience import prices as prices_module
     from test_experience_gate import _event_fixture
 
+    monkeypatch.setattr(prices_module, "_trading_days_elapsed", lambda *args: 10)
     event_path, snapshot_dir = _event_fixture(tmp_path)
     events_dir = tmp_path / "output"
     target = events_dir / "2026-06-13" / "stocks"
@@ -152,7 +166,7 @@ def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
         snapshots=str(snapshot_dir),
         promotions=str(tmp_path / "promotions"),
         stats=str(stats_path),
-        no_auto_promote=False,
+        auto_promote=True,
         config=str(DEFAULT_GATE_CONFIG),
     )
     assert cmd_label_pending(args) == 0

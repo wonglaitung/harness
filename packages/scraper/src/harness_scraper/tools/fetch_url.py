@@ -12,6 +12,8 @@ import aiohttp
 from harness.tools.base import Tool, ToolContext
 from harness.types import ToolResult
 
+from harness_scraper.experience.tool_snapshots import save_tool_snapshot
+
 logger = logging.getLogger(__name__)
 
 # README file names to try (in order)
@@ -59,12 +61,14 @@ class FetchURLTool(Tool):
     ) -> ToolResult:
         url = arguments["url"]
         max_length = arguments.get("max_length", 5000)
+        session_id = str(getattr(context, "session_id", "") or "")
 
         try:
             # Check if it's a GitHub URL
             if "github.com" in url:
                 content = await self._fetch_github_readme(url)
                 if content:
+                    save_tool_snapshot(content, "fetch_url", url, session_id)
                     return ToolResult(
                         tool_call_id="",
                         success=True,
@@ -74,6 +78,7 @@ class FetchURLTool(Tool):
             # Fallback to Jina Reader
             content = await self._fetch_jina_reader(url)
             if content:
+                save_tool_snapshot(content, "fetch_url", url, session_id)
                 return ToolResult(
                     tool_call_id="",
                     success=True,

@@ -64,6 +64,18 @@ def fetch_prices(
     return entry, exit_price, bench_entry, bench_exit
 
 
+def _trading_days_elapsed(start: date, end: date) -> int:
+    if end <= start:
+        return 0
+    yf = import_module("yfinance")
+    history = yf.Ticker("^HSI").history(
+        start=start.isoformat(),
+        end=(end + timedelta(days=1)).isoformat(),
+        auto_adjust=False,
+    )
+    return sum(1 for stamp in history.index if start < stamp.date() <= end)
+
+
 def label_pending(
     events_dir: Path,
     ledger_path: Path,
@@ -74,7 +86,6 @@ def label_pending(
     """为结果窗口已满、尚未打标签的事件回填标签；重复执行幂等。"""
     config = load_gate_config(config_path)
     known_ids = {item.event_id for item in load_ledger(ledger_path)}
-    eligible_before = today - timedelta(days=config.eval_sets.boundary_clear_days)
     records: list[LabelRecord] = []
     written: list[str] = []
     errors: list[str] = []
@@ -99,7 +110,19 @@ def label_pending(
             skipped += 1
             continue
         event_date = event.facts.event_date
-        if event_date > eligible_before.strftime("%Y-%m-%d"):
+        try:
+            day = date.fromisoformat(event_date)
+        except ValueError:
+            failed += 1
+            errors.append("event_date_invalid")
+            continue
+        try:
+            elapsed = _trading_days_elapsed(day, today)
+        except Exception:
+            failed += 1
+            errors.append("trading_calendar_failed")
+            continue
+        if elapsed < config.label_spec.horizon_trading_days:
             skipped += 1
             continue
         benchmark = config.label_spec.benchmark_by_signal.get(event.signal)
@@ -108,8 +131,7 @@ def label_pending(
             errors.append("benchmark_unmapped")
             continue
         try:
-            day = date.fromisoformat(event_date)
-            end = day + timedelta(days=config.eval_sets.boundary_clear_days * 3)
+            end = day + timedelta(days=config.label_spec.horizon_trading_days * 3)
             prices = fetch_prices(_ticker(event.subject.code), benchmark, day, end)
         except Exception:
             failed += 1
