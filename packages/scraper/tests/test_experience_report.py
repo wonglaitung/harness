@@ -107,6 +107,7 @@ def test_non_a_source_is_downgraded_to_abstain():
         {"buyback_wave"},
         asset_version="test",
         rule_slices=(),
+        alias_index={},
     )
     assert event.judgment.direction == "待验证"
     assert event.judgment.position_cap == 0

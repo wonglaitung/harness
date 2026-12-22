@@ -30,7 +30,10 @@ SYSTEM_PROMPT = (
     "你是港股事件抽取助手。只输出 JSON 数组，不要 Markdown 或解释。"
     "字段名不加前缀：subject 用 {type,code}，"
     "facts 用 {event_date,effective_date,amount,unit,source_grade,source_url,as_of}，"
-    "evidence 用 {field,quote,parsed_value,parser}，field 只能是 event_date/effective_date/amount。"
+    "evidence 用 {field,quote,parsed_value,parser}，field 只能是 event_date/effective_date/amount；"
+    "amount 的 quote 只放一个可解析金额（如 8.5亿港元 / 850M / 850,000,000港元），"
+    "单位换算后写 facts.amount（整数港元）；不要把目标价区间或多个数字塞进同一 quote；"
+    "effective_date 为空时不要生成 effective_date 证据。"
     "示例：[{\"signal\":\"buyback_wave\",\"suggested_signal\":\"buyback_wave\","
     "\"subject\":{\"type\":\"stock\",\"code\":\"00700\"},"
     "\"facts\":{\"event_date\":\"2026-04-05\",\"effective_date\":null,\"amount\":150000000,"
@@ -178,11 +181,18 @@ def _normalize_facts(facts: dict[str, Any], source_url: str, day: date) -> dict[
     amount = normalized.get("amount")
     if amount is not None:
         try:
-            value = Decimal(str(amount))
-            if "亿" in unit:
+            value = Decimal(str(amount).replace(",", ""))
+            upper = unit.strip().upper()
+            if "亿" in upper or "億" in upper:
                 value *= 10**8
-            elif "万" in unit:
+            elif "万" in upper or "萬" in upper:
                 value *= 10**4
+            elif upper in {"B", "BILLION"}:
+                value *= 10**9
+            elif upper in {"M", "MILLION"}:
+                value *= 10**6
+            elif upper in {"K", "THOUSAND"}:
+                value *= 10**3
             normalized["amount"] = int(value)
         except (InvalidOperation, ValueError):
             normalized["amount"] = None
@@ -248,6 +258,7 @@ def _build_event(
     *,
     asset_version: str,
     rule_slices: tuple[dict[str, Any], ...],
+    alias_index: dict[str, str],
 ) -> EventDocument:
     evidence = []
     for item in data.get("evidence", []):
@@ -261,7 +272,7 @@ def _build_event(
         try:
             parsed_value = _parse_amount(quote) if field == "amount" else _parse_date(quote)
         except ValueError:
-            raise ValueError("quote_not_parseable") from None
+            raise ValueError(f"quote_not_parseable:{field}") from None
         evidence.append(
             {
                 "field": field,
@@ -283,6 +294,7 @@ def _build_event(
     signal = _normalize_signal(raw_text, data, allowed_signals)
     if not signal:
         raise ValueError("signal_unmapped")
+    signal = alias_index.get(signal, signal)
     facts = _normalize_facts(dict(data.get("facts") or {}), source_url, day)
     judgment = _normalize_judgment(dict(data.get("judgment") or {}))
     insufficient = facts["source_grade"] not in directional_grade_set or (
@@ -387,6 +399,7 @@ async def extract_events(
                 effective_date_signals,
                 asset_version=asset_version,
                 rule_slices=assets.rules.slices,
+                alias_index=assets.ontology.alias_index,
             )
         except (ValidationError, ValueError, TypeError) as exc:
             rejected += 1

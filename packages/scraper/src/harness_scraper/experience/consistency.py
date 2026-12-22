@@ -172,6 +172,7 @@ async def run_consistency(
                     assets.ontology.effective_date_signals,
                     asset_version=asset_version,
                     rule_slices=assets.rules.slices,
+                    alias_index=assets.ontology.alias_index,
                 )
             except Exception as exc:
                 errors.append(f"{record.fixture_id}|{model}|{type(exc).__name__}")

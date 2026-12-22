@@ -408,6 +408,7 @@ def test_extraction_downgrades_equal_grade_conflict(tmp_path):
         frozenset(),
         asset_version="test",
         rule_slices=(),
+        alias_index={},
     )
     assert event.judgment.direction == "待验证"
     assert event.judgment.position_cap == 0.0
@@ -460,17 +461,18 @@ def test_subject_type_and_code_are_strict(tmp_path):
 
     unknown = dict(base, subject={"type": "company", "code": "00700"})
     with pytest.raises(ValueError, match="subject_type_invalid"):
-        _build_event(unknown, *args, asset_version="test", rule_slices=())
+        _build_event(unknown, *args, asset_version="test", rule_slices=(), alias_index={})
 
     missing = dict(base, subject={"type": "stock", "code": "  "})
     with pytest.raises(ValueError, match="subject_code_missing"):
-        _build_event(missing, *args, asset_version="test", rule_slices=())
+        _build_event(missing, *args, asset_version="test", rule_slices=(), alias_index={})
 
     event = _build_event(
         dict(base, subject={"type": "stock", "code": " 00700 "}),
         *args,
         asset_version="test",
         rule_slices=(),
+        alias_index={},
     )
     assert event.subject.type == "stock"
     assert event.subject.code == "00700"
@@ -497,7 +499,116 @@ def test_rule_slice_and_asset_version_are_provenance(tmp_path):
         frozenset(),
         asset_version="v000001",
         rule_slices=assets.rules.slices,
+        alias_index=assets.ontology.alias_index,
     )
     assert event.provenance.asset_version == "v000001"
     assert event.provenance.rule_id == "hkflow_pause_a"
     assert event.provenance.effective_date_required is False
+
+
+def test_amount_and_date_parser_variants(tmp_path):
+    from datetime import date
+
+    from harness_scraper.experience.gate import _parse_amount, _parse_date
+
+    assert _parse_amount("8.5亿港元") == 850000000
+    assert _parse_amount("4.97亿") == 497000000
+    assert _parse_amount("314港元") == 314
+    assert _parse_amount("3,554.5M") == 3554500000
+    assert _parse_amount("1.2B") == 1200000000
+    assert _parse_date("2026/12/22") == "2026-12-22"
+    assert _parse_date("2026年4月5日") == "2026-04-05"
+
+    event_path, _ = _event_fixture(tmp_path)
+    data = json.loads(event_path.read_text(encoding="utf-8"))
+    data["facts"]["amount"] = 3554500000
+    data["facts"]["unit"] = "HKD"
+    data["evidence"][0].update(
+        quote="3554.5M",
+        parsed_value=3554500000,
+        parser="amount_regex_v1",
+    )
+    raw = SNAPSHOT_TEXT + " 成交额 3554.5M"
+    assets = load_assets(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    from harness_scraper.experience.extract import _build_event
+
+    event = _build_event(
+        data,
+        "snap-001",
+        raw,
+        date(2026, 6, 13),
+        "https://www.cls.cn/detail/1",
+        "test-model",
+        "run-1",
+        set(assets.ontology.signals),
+        {"A"},
+        frozenset(),
+        asset_version="test",
+        rule_slices=assets.rules.slices,
+        alias_index=assets.ontology.alias_index,
+    )
+    assert event.facts.amount == 3554500000
+    assert event.evidence[0].quote == "3554.5M"
+
+
+def test_rule_slices_validate_duplicate_and_unknown_signal(tmp_path):
+    rules = yaml.safe_load(DEFAULT_RULES.read_text(encoding="utf-8"))
+    rules["slices"].append(dict(rules["slices"][0]))
+    duplicate = tmp_path / "duplicate.yaml"
+    duplicate.write_text(
+        yaml.safe_dump(rules, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+    with pytest.raises(AssetError, match="rules_invalid_slice_id"):
+        load_assets(DEFAULT_ONTOLOGY, duplicate)
+
+    rules = yaml.safe_load(DEFAULT_RULES.read_text(encoding="utf-8"))
+    rules["slices"][0]["signal"] = "unknown_signal"
+    unknown = tmp_path / "unknown.yaml"
+    unknown.write_text(
+        yaml.safe_dump(rules, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+    with pytest.raises(AssetError, match="rule_slice_unknown_signal"):
+        load_assets(DEFAULT_ONTOLOGY, unknown)
+
+
+def test_signal_alias_is_canonicalized_before_rule_match(tmp_path):
+    from datetime import date
+
+    from harness_scraper.experience.extract import _build_event
+
+    assets = load_assets(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    data = {
+        "signal": "南向资金净流入",
+        "subject": {"type": "stock", "code": "00700"},
+        "facts": {
+            "event_date": "2026-06-13",
+            "source_grade": "A",
+            "amount": 850000000,
+            "unit": "HKD",
+        },
+        "judgment": {
+            "direction": "看多",
+            "macro_direction": "pause",
+            "position_cap": 0.3,
+            "horizon": 10,
+            "abstain_reason": None,
+            "rationale": "港股通净流入且来源等级为A，作为右侧确认信号观察。",
+        },
+    }
+    event = _build_event(
+        data,
+        "snap-001",
+        "公告 2026-06-13",
+        date(2026, 6, 13),
+        "https://www.cls.cn/detail/1",
+        "test-model",
+        "run-1",
+        set(assets.ontology.signals) | set(assets.ontology.alias_index),
+        {"A"},
+        frozenset(),
+        asset_version="test",
+        rule_slices=assets.rules.slices,
+        alias_index=assets.ontology.alias_index,
+    )
+    assert event.signal == "hk_stock_connect_inflow"
+    assert event.provenance.rule_id == "hkflow_pause_a"

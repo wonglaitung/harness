@@ -400,7 +400,7 @@ packages/scraper/experience/gaps.jsonl
 | 设计收口 | 本轮 | `Transmission` 节点与 `transmits_via`；冲突按来源等级裁决/同级降级；`links` 引用闭合；审计连续 3 次退化冻结；规则经验四要素校验；`consistency-run` 按冻结夹具 ID 跑三模型并回传晋升 |
 | 规则级基础 | 本轮 | 永久哈希审计队列 + 滚动验证窗；事件 provenance 冻结决策上下文、`rule_id`、资产版本；账本 `DecisionContext`；4 个预注册切片与 `observing` 统计/向父信号收缩 |
 
-**验证基线**：`pytest packages/scraper/tests -q` 84/84 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
+**验证基线**：`pytest packages/scraper/tests -q` 88/88 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 
 **边界与残余风险**：
 
@@ -547,4 +547,5 @@ packages/scraper/experience/gaps.jsonl
 - 已实现：事件 provenance 的 `asset_version` / `rule_id` / `effective_date_required`，标签账本 `DecisionContext`；
 - 已实现：规则资产 `slices` 预注册 4 个切片并校验，`rule_id` 抽取时冻结；
 - 已实现：`stats.json` 与看板规则切片 `observing` 统计及向父信号收缩，不参与晋升；
-- 待做/持续：真实 CI 首轮验证、`quote_not_parseable` 等样本产出改善、真实样本达到门槛后再接入规则级 ΔQ/双门槛。
+- 已补：金额解析支持 `亿/万/亿港元/HKD/千分位/M/B/K`，日期支持 `- / .` 与中文年月日；金额单位 `HKD/M/B/K` 明确换算；`quote_not_parseable` 带字段名；提示词要求单金额 quote、目标价区间不得混写；信号先规范化再匹配 `rule_id`；切片非法/重复与 dashboard 规则区已有单测。
+- 待做/持续：真实 CI 首轮验证、根据新错误分布继续改善有效样本产出、真实样本达到门槛后再接入规则级 ΔQ/双门槛。

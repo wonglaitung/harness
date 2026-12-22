@@ -153,6 +153,7 @@ async def ingest_reports(
                     effective_date_signals,
                     asset_version=asset_version,
                     rule_slices=assets.rules.slices,
+                    alias_index=assets.ontology.alias_index,
                 )
             except (ValidationError, ValueError, TypeError) as exc:
                 rejected += 1

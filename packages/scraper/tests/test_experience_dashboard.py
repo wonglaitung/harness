@@ -99,3 +99,53 @@ def test_dashboard_cli_writes_markdown(tmp_path, capsys):
     assert cmd_dashboard(args) == 0
     assert "# 经验飞轮看板" in out.read_text(encoding="utf-8")
     assert json.loads(capsys.readouterr().out)["dashboard"] == str(out)
+
+
+def test_dashboard_renders_rule_observing_section(tmp_path):
+    from harness_scraper.cli import DEFAULT_GATE_CONFIG
+    from harness_scraper.experience.dashboard import render_dashboard
+
+    stats = tmp_path / "stats.json"
+    stats.write_text(
+        json.dumps(
+            {
+                "input_digest": "x" * 64,
+                "signals": [],
+                "rules": [
+                    {
+                        "rule_id": "hkflow_pause_a",
+                        "signal": "hk_stock_connect_inflow",
+                        "source": "gate",
+                        "sample_window": ["2026-06-01", "2026-06-01"],
+                        "sample_count": 1,
+                        "valid_count": 1,
+                        "invalid_count": 0,
+                        "abstain_count": 0,
+                        "A": 1.0,
+                        "F": 0.0,
+                        "R": 0.05,
+                        "a_ci": [0.2, 1.0],
+                        "f_ci": [0.0, 0.8],
+                        "parent_a": 0.5,
+                        "parent_f": 0.1,
+                        "parent_r": 0.02,
+                        "shrink_weight": 0.032,
+                        "shrunk_a": 0.516,
+                        "shrunk_f": 0.097,
+                        "shrunk_r": 0.021,
+                        "status": "observation",
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    markdown = render_dashboard(
+        ledger_path=tmp_path / "missing-ledger.jsonl",
+        config_path=DEFAULT_GATE_CONFIG,
+        stats_path=stats,
+    )
+    assert "规则切片经验（observing，不参与裁决）" in markdown
+    assert "hkflow_pause_a" in markdown
+    assert "observation" in markdown

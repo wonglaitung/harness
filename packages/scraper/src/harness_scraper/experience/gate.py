@@ -21,8 +21,17 @@ from harness_scraper.experience.models import (
     SnapshotMeta,
 )
 
-_AMOUNT_PATTERN = re.compile(r"(\d+(?:\.\d+)?)\s*(亿|万)?港元")
-_DATE_PATTERN = re.compile(r"(\d{4})-(\d{2})-(\d{2})|(?:(\d{4})年(\d{1,2})月(\d{1,2})日)")
+_AMOUNT_PATTERN = re.compile(
+    r"(?<![\d.,])(?P<number>\d+(?:,\d{3})*(?:\.\d+)?)"
+    r"(?:\s*(?P<cn>亿|万|億|萬)\s*(?:港元|港币|港幣|HKD|HK\$)?"
+    r"|\s*(?:港元|港币|港幣|HKD|HK\$)"
+    r"|\s*(?P<latin>M|B|K)\b)",
+    re.IGNORECASE,
+)
+_DATE_PATTERN = re.compile(
+    r"(?P<year>\d{4})[-/.](?P<month>\d{1,2})[-/.](?P<day>\d{1,2})"
+    r"|(?P<cyear>\d{4})年(?P<cmonth>\d{1,2})月(?P<cday>\d{1,2})日"
+)
 _FACT_FIELDS = (
     "event_date",
     "effective_date",
@@ -116,8 +125,19 @@ def _parse_amount(text: str) -> int:
     match = _AMOUNT_PATTERN.search(text)
     if match is None:
         raise ValueError("amount_not_found")
-    value = Decimal(match.group(1))
-    multiplier = {"亿": 10**8, "万": 10**4, None: 1}[match.group(2)]
+    value = Decimal(match.group("number").replace(",", ""))
+    unit = match.group("cn")
+    latin = match.group("latin")
+    multiplier = {
+        "亿": 10**8,
+        "億": 10**8,
+        "万": 10**4,
+        "萬": 10**4,
+    }.get(unit or "")
+    if multiplier is None:
+        multiplier = {"M": 10**6, "B": 10**9, "K": 10**3}.get(
+            (latin or "").upper(), 1
+        )
     return int(value * multiplier)
 
 
@@ -125,9 +145,15 @@ def _parse_date(text: str) -> str:
     match = _DATE_PATTERN.search(text)
     if match is None:
         raise ValueError("date_not_found")
-    if match.group(1):
-        return f"{match.group(1)}-{match.group(2)}-{match.group(3)}"
-    return f"{int(match.group(4)):04d}-{int(match.group(5)):02d}-{int(match.group(6)):02d}"
+    if match.group("year"):
+        return (
+            f"{match.group('year')}-{int(match.group('month')):02d}-"
+            f"{int(match.group('day')):02d}"
+        )
+    return (
+        f"{int(match.group('cyear')):04d}-{int(match.group('cmonth')):02d}-"
+        f"{int(match.group('cday')):02d}"
+    )
 
 
 def _parse_text(text: str) -> str:
