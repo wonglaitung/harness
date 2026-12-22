@@ -37,8 +37,8 @@
 
 ## 缺口池
 
-- 未处理：5
-- 分类：{'field_unmapped/open': 1, 'gate_rejection/open': 4}
+- 未处理：6
+- 分类：{'field_unmapped/open': 2, 'gate_rejection/open': 4, 'gate_rejection/rejected': 7}
 
 ## 经验统计（可观测，不裁决）
 
@@ -50,11 +50,11 @@
 ## 运行验收（最近 3 次）
 
 - 状态：未达标
-- 候选 / 接受：15 / 1
+- 候选 / 接受：19 / 3
 - 打标签：0；晋升草稿：0；晋升 ok/failed：0 / 0
 - 统计非空：否（signals 0）
-- 错误码：{'event_schema_invalid': 2}
-- 缺口：{'field_unmapped/open': 1, 'gate_rejection/open': 4}
+- 错误码：{'event_schema_invalid': 1, 'snapshot_missing': 1, 'snapshot_unreadable': 1}
+- 缺口：{'field_unmapped/open': 2, 'gate_rejection/open': 4, 'gate_rejection/rejected': 7}
 
 ## 版本状态
 
