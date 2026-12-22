@@ -277,6 +277,24 @@
 ## 注意事项
 
 ### 港股分析
+- **2026-12-22 港股Alpha 收市终裁 v8（末次读数补验）— 10Y 5.03%回踩至5.01%（−2bp）· 2Y 4.33%持平 · 利差收窄至68bp（当日最窄）· 解锁条件反而远离 · 合格左侧=0**
+
+### 新范式/工具
+- **Rabbit-Hole Browser — Traversal-as-Artifact（浏览轨迹即制品 / 画布式 DAG 导航）** - https://news.ycombinator.com/item?id=50975131
+
+### 新范式/工具
+- **AAS Core — Agent-Owned Skill Selection + Plan Preview（Agent 自选技能 / 计划预览）** - https://aaskills.tech/core/
+
+### 新范式/工具
+- **dsh-plugins — Token-Free Polling + Session Handoff（零 token 轮询 / 会话交接）** - https://lukstei.com/dsh-plugins/
+
+### 新范式/工具
+- **Defense Access — Ownership-Proof-Gated Capability（自有资产证明即能力凭证）** - https://www.comentr.com/aiml/01MAE52ZVHW781P059B8JC3B27
+
+### 新范式/工具
+- **unrefuse — Refusal-as-Routing-Signal（拒绝即路由信号：安全停止成为跨厂商转发触发器）** - https://github.com/day50-dev/unrefuse
+
+### 港股分析
 - **2026-12-22 港股Alpha收市终裁 v7 — 工具恢复·10Y 5.03%否决维持·半导体→PCB→光通信14标全链加速下杀·海清智元+10.94%→-13.38%日内反转24.3pct（追高区首个收盘实证）·合格左侧=0**
 
 ### 港股分析
