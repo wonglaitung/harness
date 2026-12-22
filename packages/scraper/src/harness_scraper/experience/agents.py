@@ -59,7 +59,13 @@ async def call_llm(
 def _client(identifier: str) -> OpenAIClient | AnthropicClient:
     base_url = os.environ.get("HARNESS_LLM_BASE_URL") or os.environ.get("OPENAI_BASE_URL")
     provider = os.environ.get("HARNESS_LLM_PROVIDER", "")
-    config = LLMConfig(model=_model_id(identifier), temperature=0.1, timeout=120.0, retry_count=2)
+    config = LLMConfig(
+        model=_model_id(identifier),
+        temperature=0.1,
+        max_tokens=int(os.getenv("HARNESS_LLM_MAX_TOKENS", "8192")),
+        timeout=120.0,
+        retry_count=2,
+    )
     headers = extra_headers_from_env()
     if provider == "anthropic" or (base_url and "anthropic" in base_url):
         api_key = (

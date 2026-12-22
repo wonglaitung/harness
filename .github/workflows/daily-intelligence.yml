@@ -68,6 +68,7 @@ jobs:
         # 未配置 secret 时回退到 OpenCode Zen（OpenAI 兼容端点）
         echo "HARNESS_LLM_BASE_URL=${{ secrets.LLM_BASE_URL || 'https://opencode.ai/zen/v1' }}" >> $GITHUB_ENV
         echo "HARNESS_LLM_MODEL=${{ secrets.LLM_MODEL }}" >> $GITHUB_ENV
+        echo "HARNESS_LLM_MAX_TOKENS=${{ secrets.LLM_MAX_TOKENS || '16384' }}" >> $GITHUB_ENV
         # opencode zen/go 端点要求会话标识头（缺失返回 400 MissingSessionID）
         echo "HARNESS_LLM_SESSION_ID=${{ secrets.OPENCODE_SESSION_ID || format('harness-scraper-{0}', github.run_id) }}" >> $GITHUB_ENV
         echo "HARNESS_LLM_EXTRA_HEADERS=${{ secrets.LLM_EXTRA_HEADERS }}" >> $GITHUB_ENV
@@ -143,7 +144,7 @@ jobs:
       run: |
         echo "=== Running HK Stocks Alpha (Goal-Driven) ==="
         set +e
-        uv run python packages/scraper/scripts/run_goal.py --skill hk-stocks-alpha --max-iterations ${{ github.event.inputs.max_iterations || '30' }} --timeout 3600 --max-context-resets 1 > /tmp/hk_stocks.log 2>&1
+        uv run python packages/scraper/scripts/run_goal.py --skill hk-stocks-alpha --max-iterations ${{ github.event.inputs.max_iterations || '30' }} --timeout 3600 --max-context-resets 2 > /tmp/hk_stocks.log 2>&1
         rc=$?
         if [ "$rc" -ne 0 ]; then
           mkdir -p packages/scraper/output/diagnostics
@@ -226,6 +227,7 @@ jobs:
         echo "HARNESS_LLM_API_KEY=${{ secrets.LLM_API_KEY }}" >> $GITHUB_ENV
         echo "HARNESS_LLM_BASE_URL=${{ secrets.LLM_BASE_URL || 'https://opencode.ai/zen/v1' }}" >> $GITHUB_ENV
         echo "HARNESS_LLM_MODEL=${{ secrets.LLM_MODEL }}" >> $GITHUB_ENV
+        echo "HARNESS_LLM_MAX_TOKENS=${{ secrets.LLM_MAX_TOKENS || '16384' }}" >> $GITHUB_ENV
         echo "HARNESS_LLM_SESSION_ID=${{ secrets.OPENCODE_SESSION_ID || format('harness-scraper-flywheel-{0}', github.run_id) }}" >> $GITHUB_ENV
         echo "HARNESS_LLM_EXTRA_HEADERS=${{ secrets.LLM_EXTRA_HEADERS }}" >> $GITHUB_ENV
 
