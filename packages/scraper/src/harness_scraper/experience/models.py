@@ -120,6 +120,8 @@ class SnapshotMeta(BaseModel):
     sha256: str
     encoding: str
     char_count: int = Field(ge=0)
+    tool: str | None = None
+    session_id: str | None = None
 
 
 class GateCheck(BaseModel):

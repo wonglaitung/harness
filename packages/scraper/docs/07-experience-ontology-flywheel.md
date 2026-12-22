@@ -400,7 +400,7 @@ packages/scraper/experience/gaps.jsonl
 | 设计收口 | 本轮 | `Transmission` 节点与 `transmits_via`；冲突按来源等级裁决/同级降级；`links` 引用闭合；审计连续 3 次退化冻结；规则经验四要素校验；`consistency-run` 按冻结夹具 ID 跑三模型并回传晋升 |
 | 规则级基础 | 本轮 | 永久哈希审计队列 + 滚动验证窗；事件 provenance 冻结决策上下文、`rule_id`、资产版本；账本 `DecisionContext`；4 个预注册切片与 `observing` 统计/向父信号收缩 |
 
-**验证基线**：`pytest packages/scraper/tests -q` 90/90 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
+**验证基线**：`pytest packages/scraper/tests -q` 91/91 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 
 **边界与残余风险**：
 
@@ -550,4 +550,5 @@ packages/scraper/experience/gaps.jsonl
 - 已补：金额解析支持 `亿/万/亿港元/HKD/千分位/M/B/K`，日期支持 `- / .` 与中文年月日；金额单位 `HKD/M/B/K` 明确换算；`quote_not_parseable` 带字段名；提示词要求单金额 quote、目标价区间不得混写；信号先规范化再匹配 `rule_id`；切片非法/重复与 dashboard 规则区已有单测。
 - 已补：原文仅月-日（如 `12-22` / `12月22日`）的日期证据用 `date_month_day_v1` 按事件年份补全，gate 用 `facts.event_date` 年份复算，避免把四位年份缺失误判为不可解析。
 - 已补：stock 主体代码规范化为 5 位港股代码（`2513.HK` → `02513`，非数字/超长拒绝 `subject_code_invalid:stock`）；提示词要求 stock 缺码不输出，非 stock 用原文指数代码/固定简称；缺失错误带主体类型 `subject_code_missing:<type>`。
+- 已补：`SnapshotMeta` 接纳工具快照的 `tool/session_id` 元数据（修复 `snapshot_unreadable`）；报告摄取优先匹配包含全部 quote 的工具快照，提示词明确 evidence 只能逐字引用快照片段、不得引用报告正文。
 - 待做/持续：真实 CI 复验新错误分布、真实样本达到门槛后再接入规则级 ΔQ/双门槛。

@@ -66,7 +66,10 @@ def _match_snapshot(
         (sum(quote in entry[1] for quote in quotes), entry) for entry in snapshots
     ]
     best_score, best = max(scored, key=lambda item: item[0], default=(0, None))
-    return best if best_score else None
+    if best_score == 0:
+        return None
+    complete = [entry for _, entry in scored if all(quote in entry[1] for quote in quotes)]
+    return complete[0] if complete else best
 
 
 def _report_day(path: Path) -> date | None:
@@ -75,7 +78,11 @@ def _report_day(path: Path) -> date | None:
 
 
 def _snapshot_context(snapshots: list[tuple[str, str, str]]) -> str:
-    lines = ["可用的原文快照（只能从下面的文本逐字引用）："]
+    lines = [
+        "可用的原文快照（evidence.quote 必须逐字复制自下面的快照片段；"
+        "报告正文/汇总/表格中的转述不能作为 quote；"
+        "快照中没有逐字原文的事实请放入 findings/unmapped 或不输出事件）：",
+    ]
     for snapshot_id, text, url in snapshots[:_SNAPSHOT_PROMPT_LIMIT]:
         lines.append(f"- {snapshot_id} ({url}): {text[:_SNAPSHOT_CHARS]}")
     return "\n".join(lines)
@@ -130,7 +137,9 @@ async def ingest_reports(
             items = (await call_json_array(
                 client,
                 prompt,
-                f"{SYSTEM_PROMPT}\n{asset_prompt}",
+                f"{SYSTEM_PROMPT}\n{asset_prompt}\n"
+                "报告摄取额外约束：evidence 只能引用用户消息中“可用的原文快照”片段，"
+                "不得引用报告正文；quote 必须在所选快照中逐字存在。",
             ))[:max_events_per_report]
         except (ValueError, json.JSONDecodeError):
             errors.append("llm_response_invalid")

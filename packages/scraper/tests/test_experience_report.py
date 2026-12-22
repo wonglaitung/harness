@@ -285,3 +285,14 @@ def test_manifest_replay_detects_event_drift(tmp_path):
     replay = replay_manifest(manifest_path)
     assert replay["ok"] is False
     assert replay["mismatches"] == [str(event_path)]
+
+
+def test_tool_snapshot_meta_is_readable_by_gate(tmp_path, monkeypatch):
+    from harness_scraper.experience.gate import _load_snapshot
+
+    monkeypatch.setenv("HARNESS_SNAPSHOT_DIR", str(tmp_path / "snapshots"))
+    snapshot_id = save_tool_snapshot(SNAPSHOT_TEXT, "fetch_hkex", "url", "s1")
+    assert snapshot_id
+    text, check = _load_snapshot(snapshot_id, tmp_path / "snapshots")
+    assert check.passed
+    assert text == SNAPSHOT_TEXT
