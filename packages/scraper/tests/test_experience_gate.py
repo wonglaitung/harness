@@ -612,3 +612,71 @@ def test_signal_alias_is_canonicalized_before_rule_match(tmp_path):
     )
     assert event.signal == "hk_stock_connect_inflow"
     assert event.provenance.rule_id == "hkflow_pause_a"
+
+
+def test_month_day_evidence_uses_event_year_and_passes_gate(tmp_path):
+    from datetime import date
+
+    from harness_scraper.experience.extract import _build_event
+    from harness_scraper.experience.gate import _parse_month_day
+
+    assert _parse_month_day("12-22 快照") == "12-22"
+    assert _parse_month_day("12月22日") == "12-22"
+    snapshot_text = "公告 12-22：港股通今日净流入 8.5亿港元"
+    snap_dir = tmp_path / "snapshots" / "snap-001"
+    snap_dir.mkdir(parents=True)
+    (snap_dir / "snapshot.txt").write_text(snapshot_text, encoding="utf-8")
+    (snap_dir / "snapshot.meta.json").write_text(
+        json.dumps(
+            {
+                "url": "https://www.cls.cn/detail/1",
+                "fetched_at": "2026-12-22T16:00:00+08:00",
+                "sha256": hashlib.sha256(snapshot_text.encode("utf-8")).hexdigest(),
+                "encoding": "utf-8",
+                "char_count": len(snapshot_text),
+            }
+        ),
+        encoding="utf-8",
+    )
+    data = {
+        "signal": "hk_stock_connect_inflow",
+        "subject": {"type": "stock", "code": "00700"},
+        "facts": {
+            "event_date": "2026-12-22",
+            "source_grade": "A",
+            "amount": 850000000,
+            "unit": "HKD",
+        },
+        "judgment": {
+            "direction": "看多",
+            "macro_direction": "pause",
+            "position_cap": 0.3,
+            "horizon": 10,
+            "abstain_reason": None,
+            "rationale": "港股通净流入且来源等级为A，作为右侧确认信号观察。",
+        },
+        "evidence": [{"field": "event_date", "quote": "12-22"}],
+    }
+    assets = load_assets(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    event = _build_event(
+        data,
+        "snap-001",
+        snapshot_text,
+        date(2026, 12, 22),
+        "https://www.cls.cn/detail/1",
+        "test-model",
+        "run-1",
+        set(assets.ontology.signals),
+        {"A"},
+        frozenset(),
+        asset_version="test",
+        rule_slices=assets.rules.slices,
+        alias_index=assets.ontology.alias_index,
+    )
+    assert event.evidence[0].parser == "date_month_day_v1"
+    event_path = tmp_path / "event.json"
+    event_path.write_text(event.model_dump_json(), encoding="utf-8")
+    report = validate_event(
+        event_path, tmp_path / "snapshots", DEFAULT_ONTOLOGY, DEFAULT_RULES, frozenset()
+    )
+    assert report.ok, report.errors

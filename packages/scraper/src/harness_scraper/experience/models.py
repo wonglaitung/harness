@@ -9,7 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 Direction = Literal["看多", "看空", "观望", "待验证"]
 MacroDirection = Literal["hike_unended", "pause", "cut_cycle"]
 SourceGrade = Literal["A", "B", "C"]
-ParserName = Literal["amount_regex_v1", "date_iso_v1", "text_exact_v1"]
+ParserName = Literal[
+    "amount_regex_v1",
+    "date_iso_v1",
+    "date_month_day_v1",
+    "text_exact_v1",
+]
 
 
 class Subject(BaseModel):

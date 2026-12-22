@@ -32,6 +32,10 @@ _DATE_PATTERN = re.compile(
     r"(?P<year>\d{4})[-/.](?P<month>\d{1,2})[-/.](?P<day>\d{1,2})"
     r"|(?P<cyear>\d{4})年(?P<cmonth>\d{1,2})月(?P<cday>\d{1,2})日"
 )
+_MONTH_DAY_PATTERN = re.compile(
+    r"(?<![\d./\-年])(?P<month>1[0-2]|0?[1-9])[-/.月]"
+    r"(?P<day>3[01]|[12]\d|0?[1-9])(?:日)?(?!\d)"
+)
 _FACT_FIELDS = (
     "event_date",
     "effective_date",
@@ -121,6 +125,13 @@ def _failed(checks: list[GateCheck], errors: list[str]) -> GateReport:
     return _report(checks, errors)
 
 
+def _parse_month_day(text: str) -> str:
+    match = _MONTH_DAY_PATTERN.search(text)
+    if match is None:
+        raise ValueError("month_day_not_found")
+    return f"{int(match.group('month')):02d}-{int(match.group('day')):02d}"
+
+
 def _parse_amount(text: str) -> int:
     match = _AMOUNT_PATTERN.search(text)
     if match is None:
@@ -208,7 +219,11 @@ def _check_evidence(event: EventDocument, snapshot: str, snapshot_id: str) -> li
             errors.append("evidence_field_unknown")
             continue
         try:
-            parsed = _PARSERS[item.parser](item.quote)
+            if item.parser == "date_month_day_v1":
+                year = str(_fact_value(event, "event_date"))[:4]
+                parsed = f"{year}-{_parse_month_day(item.quote)}"
+            else:
+                parsed = _PARSERS[item.parser](item.quote)
         except (ValueError, InvalidOperation):
             errors.append("evidence_parse_failed")
             continue

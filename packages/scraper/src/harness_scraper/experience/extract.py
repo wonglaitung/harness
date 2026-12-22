@@ -20,6 +20,7 @@ from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.gate import (
     _parse_amount,
     _parse_date,
+    _parse_month_day,
     collect_event_ids,
     conflict_requires_abstain,
     validate_event,
@@ -269,8 +270,16 @@ def _build_event(
         start = raw_text.find(quote)
         if not quote or start < 0:
             raise ValueError("quote_not_in_snapshot")
+        parser = "amount_regex_v1" if field == "amount" else "date_iso_v1"
         try:
-            parsed_value = _parse_amount(quote) if field == "amount" else _parse_date(quote)
+            if field == "amount":
+                parsed_value = _parse_amount(quote)
+            else:
+                try:
+                    parsed_value = _parse_date(quote)
+                except ValueError:
+                    parsed_value = f"{day.year:04d}-{_parse_month_day(quote)}"
+                    parser = "date_month_day_v1"
         except ValueError:
             raise ValueError(f"quote_not_parseable:{field}") from None
         evidence.append(
@@ -280,7 +289,7 @@ def _build_event(
                 "locator": {"char_start": start, "char_end": start + len(quote)},
                 "quote": quote,
                 "parsed_value": parsed_value,
-                "parser": "amount_regex_v1" if field == "amount" else "date_iso_v1",
+                "parser": parser,
             }
         )
     raw_subject = dict(data.get("subject") or {})
