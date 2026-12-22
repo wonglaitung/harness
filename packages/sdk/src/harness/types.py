@@ -377,13 +377,13 @@ class LLMResponse:
 
     @property
     def is_tool_use(self) -> bool:
-        """Check if response requires tool use."""
-        return self.stop_reason == StopReason.TOOL_USE and len(self.tool_calls) > 0
+        """Check if response requires tool use (even when truncated at max tokens)."""
+        return len(self.tool_calls) > 0
 
     @property
     def is_complete(self) -> bool:
         """Check if response is complete (no more tools needed)."""
-        return self.stop_reason in (
+        return not self.tool_calls and self.stop_reason in (
             StopReason.END_TURN,
             StopReason.MAX_TOKENS,
             StopReason.STOP_SEQUENCE,

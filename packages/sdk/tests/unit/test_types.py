@@ -174,6 +174,15 @@ class TestLLMResponse:
         assert response.is_tool_use
         assert not response.is_complete
 
+    def test_truncated_tool_call_is_not_complete(self):
+        response = LLMResponse(
+            content="",
+            tool_calls=[ToolCall(id="call_1", name="read", arguments={})],
+            stop_reason=StopReason.MAX_TOKENS,
+        )
+        assert response.is_tool_use
+        assert not response.is_complete
+
 
 class TestTokenUsage:
     """Tests for TokenUsage class."""
