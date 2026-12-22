@@ -9,6 +9,7 @@ from datetime import date
 
 from harness_scraper import cli as cli_module
 from harness_scraper.cli import (
+    DEFAULT_FIXTURES,
     DEFAULT_GATE_CONFIG,
     DEFAULT_ONTOLOGY,
     DEFAULT_RULES,
@@ -100,6 +101,7 @@ def test_promotion_job_is_drafted_only_for_open_gap_with_new_label(tmp_path):
         config_path=DEFAULT_GATE_CONFIG,
         ontology_path=DEFAULT_ONTOLOGY,
         rules_path=DEFAULT_RULES,
+        fixtures_path=DEFAULT_FIXTURES,
         bundle_root=tmp_path / "bundle",
         snapshots_dir=tmp_path / "snapshots",
         today=date(2026, 6, 13),
@@ -161,9 +163,14 @@ def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
         return PromotionReport(ok=True, version=2, checks=[], errors=[], audit_health="ok")
 
     monkeypatch.setattr(cli_module, "run_flywheel", fake_flywheel)
-    consistency_path = tmp_path / "consistency.json"
-    consistency_path.write_text(json.dumps({"S": 0.92}), encoding="utf-8")
-    monkeypatch.setattr(cli_module, "DEFAULT_CONSISTENCY", consistency_path)
+
+    consistency_calls = []
+
+    async def fake_consistency(**kwargs):
+        consistency_calls.append(kwargs)
+        return {"S": 0.92}
+
+    monkeypatch.setattr(cli_module, "run_consistency", fake_consistency)
     stats_path = tmp_path / "stats.json"
     args = Namespace(
         events_dir=str(events_dir),
@@ -178,6 +185,7 @@ def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
         stats=str(stats_path),
         auto_promote=True,
         config=str(DEFAULT_GATE_CONFIG),
+        fixtures=str(DEFAULT_FIXTURES),
         metrics=str(tmp_path / "run_metrics.jsonl"),
         consistency=None,
         consistency_file=None,
@@ -193,6 +201,7 @@ def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
     closed = load_gaps(gaps)[0]
     assert closed.status == "resolved"
     assert closed.resolved_version == 2
+    assert len(consistency_calls) == 1
 
 
 def test_auto_promote_retries_twice_then_rejects_gap(tmp_path, monkeypatch, capsys):
@@ -242,6 +251,14 @@ def test_auto_promote_retries_twice_then_rejects_gap(tmp_path, monkeypatch, caps
         )
 
     monkeypatch.setattr(cli_module, "run_flywheel", failing_flywheel)
+
+    consistency_calls = []
+
+    async def fake_consistency(**kwargs):
+        consistency_calls.append(kwargs)
+        return {"S": 0.9}
+
+    monkeypatch.setattr(cli_module, "run_consistency", fake_consistency)
     args = Namespace(
         events_dir=str(tmp_path / "events"),
         ledger=str(tmp_path / "ledger.jsonl"),
@@ -255,6 +272,7 @@ def test_auto_promote_retries_twice_then_rejects_gap(tmp_path, monkeypatch, caps
         stats=str(tmp_path / "stats.json"),
         auto_promote=True,
         config=str(DEFAULT_GATE_CONFIG),
+        fixtures=str(DEFAULT_FIXTURES),
         metrics=str(tmp_path / "run_metrics.jsonl"),
         consistency=None,
         consistency_file=None,
@@ -275,3 +293,4 @@ def test_auto_promote_retries_twice_then_rejects_gap(tmp_path, monkeypatch, caps
     assert cmd_label_pending(args) == 0
     capsys.readouterr()
     assert len(calls) == 2
+    assert len(consistency_calls) == 2

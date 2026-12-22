@@ -1,0 +1,185 @@
+version: 2
+signals:
+  hk_stock_connect_inflow:
+    aliases: [港股通大额流入, 南向资金净流入, 港股通流入]
+  buyback_wave:
+    aliases: [回购潮, 大额回购]
+  game_license:
+    aliases: [游戏版号, 版号获批]
+  index_inclusion:
+    aliases: [指数纳入, 指数扩容, 权重调整]
+  sector_resonance:
+    aliases: [板块全线共振]
+  analyst_upgrade:
+    aliases: [投行评级上调]
+  bear_bull_cert:
+    aliases: [牛熊证重货区]
+  policy_regulatory_easing:
+    aliases: [政策松绑, 监管放松, 监管政策, 融资新规, 行动方案, 政策利好]
+  ipo_supply_expansion:
+    aliases: [IPO, 港股IPO, 制度红利, 递表, 打新, 募资扩容]
+  earnings_release:
+    aliases: [业绩, 财报, 业绩预告, 营收, 利润]
+  share_reduction_placement:
+    aliases: [减持, 配售, 折让配售, 大股东减持]
+nodes:
+  transmissions:
+    hk_stock_connect_inflow:
+      chain: [资金面, 南向资金, 估值]
+      logic: "港股通净流入形成南向买盘，推动相关标的估值修复。"
+    buyback_wave:
+      chain: [基本面, 每股价值, 估值]
+      logic: "回购减少流通股本并传递管理层信心，抬升每股价值与估值。"
+    game_license:
+      chain: [基本面, 盈利预期, 估值]
+      logic: "版号获批恢复产品流水与盈利预期，驱动估值重估。"
+    index_inclusion:
+      chain: [资金面, 被动配置, 估值]
+      logic: "指数纳入触发被动资金按权重买入，改善供需与估值。"
+    sector_resonance:
+      chain: [资金面, 板块广度, 估值]
+      logic: "板块全线走强形成资金共振，只作广度确认，不单独选股。"
+    analyst_upgrade:
+      chain: [资金面, 外资定价, 估值]
+      logic: "投行上调评级与目标价引导外资配置，影响估值中枢。"
+    bear_bull_cert:
+      chain: [衍生品, 情绪, 波动]
+      logic: "牛熊证重货区反映散户情绪与衍生品对冲盘，影响短期波动。"
+    policy_regulatory_easing:
+      chain: [政策面, 风险溢价, 估值]
+      logic: "监管松绑降低风险溢价并改善盈利预期，推动估值修复。"
+    ipo_supply_expansion:
+      chain: [供给面, 流动性, 估值]
+      logic: "IPO 与募资扩容增加供给并分流资金，压制估值与流动性。"
+    earnings_release:
+      chain: [基本面, 盈利预期, 估值]
+      logic: "业绩超预期修正盈利预测，驱动估值与股价重估。"
+    share_reduction_placement:
+      chain: [供给面, 筹码, 估值]
+      logic: "减持与折让配售增加筹码供给，压制短期估值与股价。"
+  conditions:
+    macro_veto:
+      kind: macro_veto
+      macro_directions: [hike_unended]
+      forbid_directions: [看多, 看空]
+    source_grade:
+      kind: source_grade
+      allowed_grades_for_directional: [A]
+    executability:
+      kind: required_fields
+      required_fields: [event_date, amount, source_url, as_of]
+      forbid_directions: [看多, 看空]
+    position_cap:
+      kind: position_cap
+      enforce: true
+    conflict_gate:
+      kind: conflict
+      forbid_directions: [看多]
+    effective_date:
+      kind: required_effective_date
+      forbid_directions: [看多, 看空]
+  invalidators:
+    adverse_move:
+      horizon_trading_days: 10
+      excess_threshold: -0.08
+  outcomes:
+    price_window:
+      measures: [forecast_hit, adverse_move, excess]
+      price_source: yfinance_adjusted
+relations:
+  - {type: requires, from: "signal.hk_stock_connect_inflow", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.hk_stock_connect_inflow", to: "condition.source_grade"}
+  - {type: requires, from: "signal.hk_stock_connect_inflow", to: "condition.executability"}
+  - {type: requires, from: "signal.hk_stock_connect_inflow", to: "condition.position_cap"}
+  - {type: requires, from: "signal.hk_stock_connect_inflow", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.hk_stock_connect_inflow", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.hk_stock_connect_inflow", to: "outcome.price_window"}
+  - {type: requires, from: "signal.buyback_wave", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.buyback_wave", to: "condition.source_grade"}
+  - {type: requires, from: "signal.buyback_wave", to: "condition.executability"}
+  - {type: requires, from: "signal.buyback_wave", to: "condition.position_cap"}
+  - {type: requires, from: "signal.buyback_wave", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.buyback_wave", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.buyback_wave", to: "outcome.price_window"}
+  - {type: requires, from: "signal.game_license", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.game_license", to: "condition.source_grade"}
+  - {type: requires, from: "signal.game_license", to: "condition.executability"}
+  - {type: requires, from: "signal.game_license", to: "condition.position_cap"}
+  - {type: requires, from: "signal.game_license", to: "condition.conflict_gate"}
+  - {type: requires, from: "signal.game_license", to: "condition.effective_date"}
+  - {type: invalidated_by, from: "signal.game_license", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.game_license", to: "outcome.price_window"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.source_grade"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.executability"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.position_cap"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.conflict_gate"}
+  - {type: requires, from: "signal.index_inclusion", to: "condition.effective_date"}
+  - {type: invalidated_by, from: "signal.index_inclusion", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.index_inclusion", to: "outcome.price_window"}
+  - {type: requires, from: "signal.sector_resonance", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.sector_resonance", to: "condition.source_grade"}
+  - {type: requires, from: "signal.sector_resonance", to: "condition.executability"}
+  - {type: requires, from: "signal.sector_resonance", to: "condition.position_cap"}
+  - {type: requires, from: "signal.sector_resonance", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.sector_resonance", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.sector_resonance", to: "outcome.price_window"}
+  - {type: requires, from: "signal.analyst_upgrade", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.analyst_upgrade", to: "condition.source_grade"}
+  - {type: requires, from: "signal.analyst_upgrade", to: "condition.executability"}
+  - {type: requires, from: "signal.analyst_upgrade", to: "condition.position_cap"}
+  - {type: requires, from: "signal.analyst_upgrade", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.analyst_upgrade", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.analyst_upgrade", to: "outcome.price_window"}
+  - {type: requires, from: "signal.bear_bull_cert", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.bear_bull_cert", to: "condition.source_grade"}
+  - {type: requires, from: "signal.bear_bull_cert", to: "condition.executability"}
+  - {type: requires, from: "signal.bear_bull_cert", to: "condition.position_cap"}
+  - {type: requires, from: "signal.bear_bull_cert", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.bear_bull_cert", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.bear_bull_cert", to: "outcome.price_window"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.source_grade"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.executability"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.position_cap"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.conflict_gate"}
+  - {type: requires, from: "signal.policy_regulatory_easing", to: "condition.effective_date"}
+  - {type: invalidated_by, from: "signal.policy_regulatory_easing", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.policy_regulatory_easing", to: "outcome.price_window"}
+  - {type: requires, from: "signal.ipo_supply_expansion", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.ipo_supply_expansion", to: "condition.source_grade"}
+  - {type: requires, from: "signal.ipo_supply_expansion", to: "condition.executability"}
+  - {type: requires, from: "signal.ipo_supply_expansion", to: "condition.position_cap"}
+  - {type: requires, from: "signal.ipo_supply_expansion", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.ipo_supply_expansion", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.ipo_supply_expansion", to: "outcome.price_window"}
+  - {type: requires, from: "signal.earnings_release", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.earnings_release", to: "condition.source_grade"}
+  - {type: requires, from: "signal.earnings_release", to: "condition.executability"}
+  - {type: requires, from: "signal.earnings_release", to: "condition.position_cap"}
+  - {type: requires, from: "signal.earnings_release", to: "condition.conflict_gate"}
+  - {type: invalidated_by, from: "signal.earnings_release", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.earnings_release", to: "outcome.price_window"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.macro_veto"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.source_grade"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.executability"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.position_cap"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.conflict_gate"}
+  - {type: requires, from: "signal.share_reduction_placement", to: "condition.effective_date"}
+  - {type: invalidated_by, from: "signal.share_reduction_placement", to: "invalidator.adverse_move"}
+  - {type: observed_in, from: "signal.share_reduction_placement", to: "outcome.price_window"}
+  - {type: transmits_via, from: "signal.hk_stock_connect_inflow", to: "transmission.hk_stock_connect_inflow"}
+  - {type: transmits_via, from: "signal.buyback_wave", to: "transmission.buyback_wave"}
+  - {type: transmits_via, from: "signal.game_license", to: "transmission.game_license"}
+  - {type: transmits_via, from: "signal.index_inclusion", to: "transmission.index_inclusion"}
+  - {type: transmits_via, from: "signal.sector_resonance", to: "transmission.sector_resonance"}
+  - {type: transmits_via, from: "signal.analyst_upgrade", to: "transmission.analyst_upgrade"}
+  - {type: transmits_via, from: "signal.bear_bull_cert", to: "transmission.bear_bull_cert"}
+  - {type: transmits_via, from: "signal.policy_regulatory_easing", to: "transmission.policy_regulatory_easing"}
+  - {type: transmits_via, from: "signal.ipo_supply_expansion", to: "transmission.ipo_supply_expansion"}
+  - {type: transmits_via, from: "signal.earnings_release", to: "transmission.earnings_release"}
+  - {type: transmits_via, from: "signal.share_reduction_placement", to: "transmission.share_reduction_placement"}
+macro_caps:
+  hike_unended: 0.0
+  pause: 0.3
+  cut_cycle: 0.6

@@ -1,0 +1,15 @@
+version: 2
+prompt:
+  observed: 观察值需来自冻结原文快照
+  false_positive: 常见误报为转述无原文、来源降级、宏观否决命中
+  check: 人工核对快照定位、来源等级、仓位上限与冲突处理
+examples:
+  positive: [hkflow-001]
+  negative: [grade-b-directional, macro-veto-bullish]
+
+experience:
+  status: unverified
+  sample_window: [2026-03-31, 2026-05-31]
+  sample_count: 0
+  source: 飞轮统计待积累
+  metric_spec: A/F/R 与配对 bootstrap ΔQ（口径见 eval/gate.yaml）

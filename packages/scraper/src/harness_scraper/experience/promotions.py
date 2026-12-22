@@ -43,6 +43,7 @@ def build_promotion_jobs(
     config_path: Path,
     ontology_path: Path,
     rules_path: Path,
+    fixtures_path: Path,
     bundle_root: Path,
     snapshots_dir: Path,
     today: date,
@@ -80,7 +81,7 @@ def build_promotion_jobs(
             recovered=new_records,
             bundle_root=str(bundle_root),
             consistency=consistency,
-            fixtures=str(Path(config_path).parent / "fixtures.jsonl"),
+            fixtures=str(fixtures_path),
         )
         job_path = job_dir / "job.json"
         payload = json.dumps(job.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)

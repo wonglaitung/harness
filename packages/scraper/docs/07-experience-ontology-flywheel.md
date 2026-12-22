@@ -358,7 +358,7 @@ packages/scraper/experience/gaps.jsonl
 ```
 
 1. 每次 run 写 manifest：代码 commit SHA、模型 ID/版本、`prompt_hash`、技能版本、工具版本、快照 SHA-256、`gate.yaml` 版本；确定性复跑只重放 gate。
-2. 本体、规则、gate 配置、baseline 作为一个版本目录整体写入临时目录并校验，再用 `os.replace` 原子切换 `current`；读者在 run 开始时 pin 版本。
+2. 本体、规则、gate 配置、baseline 作为一个版本目录整体写入临时目录并校验，再用 `os.replace` 原子切换 `current`；**运行时（`run_goal.py` / CLI 默认）统一读取 `current`，源 `ontology/`、`rules/`、`eval/` 只作初始化种子**；读者在 run 开始时 pin 版本。
 3. 回退＝把 `current` 指回上一版本目录；不做旧格式兼容。
 4. 事件 ID 与 `patch_id` 由业务键派生，重复消费不产生第二份记录；写盘用临时文件 + 原子替换。
 
@@ -396,12 +396,12 @@ packages/scraper/experience/gaps.jsonl
 | 技能重写 | `5822f443` | `hk-stocks-alpha.md` 精简为 SOP：去重判断标准、保留治理 frontmatter/workflow/报告骨架，资产单一来源 |
 | 设计收口 | 本轮 | `Transmission` 节点与 `transmits_via`；冲突按来源等级裁决/同级降级；`links` 引用闭合；审计连续 3 次退化冻结；规则经验四要素校验；`consistency-run` 按冻结夹具 ID 跑三模型并回传晋升 |
 
-**验证基线**：`pytest packages/scraper/tests -q` 81/81 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
+**验证基线**：`pytest packages/scraper/tests -q` 82/82 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 
 **边界与残余风险**：
 
 - 静态看板已做，实时流式看板未做；看板只读不裁决。
-- `consistency-run` 按 `eval/gate.yaml` 的 `metrics.consistency_fixture_ids` 冻结样本跑三模型并写 `experience/consistency.json`，按需在发布/晋升前手动运行（不进每日 Action）；真实网关运行结果仍待首次执行验证。
+- `consistency-run` 按 `gate.yaml` 的 `metrics.consistency_fixture_ids` 冻结样本跑三模型并写 `experience/consistency.json`；`label-pending --auto-promote` 仅在存在待裁决 job 时自动触发（无候选不调用模型），真实网关运行结果仍待首次执行验证。
 - 审计集切分与阈值由配置冻结；审计退化冻结已按连续 3 次晋升实现；统计功效尚未用真实长周期数据验证。
 - 历史报告严格样本几乎为空（A 级来源 + 单一代码仅 1 份且信号归类有噪声），legacy 实际只提供先验；已验证经验需靠每日流水线积累。
 - 低频信号样本不足 30 时只标观察；golden 仍由 LLM 起草，靠双锚与独立审查约束偏差。

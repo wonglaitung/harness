@@ -67,9 +67,9 @@ governance:
 
 本文件是**人读工作流 SOP**；判断标准以可版本化资产为准：
 
-- `../ontology/experience.yaml`：11 类信号、别名、生效日要求、宏观仓位上限。
-- `../rules/experience_rules.yaml`：宏观否决、来源等级、可执行性、冲突处理、正负例。
-- `../eval/gate.yaml`：标签口径、指标权重、样本门槛、双模型。
+- `../assets/ontology/current/ontology.yaml`：11 类信号、别名、生效日要求、宏观仓位上限。
+- `../assets/ontology/current/rules.yaml`：宏观否决、来源等级、可执行性、冲突处理、正负例。
+- `../assets/ontology/current/gate.yaml`：标签口径、指标权重、样本门槛、双模型。
 
 `run_goal.py` 会把上述资产的紧凑投影注入 system prompt。若本文与资产冲突，**以资产为准**；不得凭记忆重写阈值或信号列表。
 

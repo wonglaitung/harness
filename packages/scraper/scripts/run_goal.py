@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "packages" / "scraper" / "
 
 from harness import GoalStatus
 from harness_scraper.config import load_config
+from harness_scraper.experience.bundle import current_assets
 from harness_scraper.experience.injection import build_asset_prompt
 from harness_scraper.goal_agent import GoalAgent
 
@@ -117,10 +118,8 @@ async def run_goal(
 
     asset_prompt = None
     if skill == "hk-stocks-alpha":
-        asset_prompt, digest = build_asset_prompt(
-            Path(__file__).parent.parent / "ontology" / "experience.yaml",
-            Path(__file__).parent.parent / "rules" / "experience_rules.yaml",
-        )
+        ontology_path, rules_path, _ = current_assets()
+        asset_prompt, digest = build_asset_prompt(ontology_path, rules_path)
         print(f"📦 Asset digest: {digest['projection'][:12]}")
 
     agent = GoalAgent(

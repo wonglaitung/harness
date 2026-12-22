@@ -48,6 +48,7 @@ from harness_scraper.config import create_default_config_file, load_config
 from harness_scraper.experience import emit_gate_event, validate_event
 from harness_scraper.experience.acceptance import summarize_acceptance
 from harness_scraper.experience.agents import propose_patch_with_llm, review_patch_with_llm
+from harness_scraper.experience.bundle import DEFAULT_BUNDLE_ROOT, current_assets
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.consistency import ModelOutput, compute_consistency, run_consistency
@@ -88,12 +89,11 @@ SCRAPER_ROOT = Path(__file__).parents[2]
 # Default output directory for One-Pagers
 DEFAULT_OUTPUT_DIR = SCRAPER_ROOT / "output"
 DEFAULT_SNAPSHOT_DIR = SCRAPER_ROOT / "experience" / "snapshots"
-DEFAULT_ONTOLOGY = SCRAPER_ROOT / "ontology" / "experience.yaml"
-DEFAULT_RULES = SCRAPER_ROOT / "rules" / "experience_rules.yaml"
+DEFAULT_ONTOLOGY = DEFAULT_BUNDLE_ROOT / "current" / "ontology.yaml"
+DEFAULT_RULES = DEFAULT_BUNDLE_ROOT / "current" / "rules.yaml"
 DEFAULT_EVENT_LOG = SCRAPER_ROOT / "experience" / "events.jsonl"
-DEFAULT_GATE_CONFIG = SCRAPER_ROOT / "eval" / "gate.yaml"
+DEFAULT_GATE_CONFIG = DEFAULT_BUNDLE_ROOT / "current" / "gate.yaml"
 DEFAULT_LEDGER = SCRAPER_ROOT / "experience" / "ledger.jsonl"
-DEFAULT_BUNDLE_ROOT = SCRAPER_ROOT / "assets" / "ontology"
 DEFAULT_GAPS = SCRAPER_ROOT / "experience" / "gaps.jsonl"
 DEFAULT_DASHBOARD = SCRAPER_ROOT / "experience" / "DASHBOARD.md"
 DEFAULT_PROMOTIONS = SCRAPER_ROOT / "experience" / "promotions"
@@ -113,12 +113,8 @@ DEFAULT_CONSISTENCY_OUTPUTS = SCRAPER_ROOT / "experience" / "consistency_outputs
 def _resolved_assets(args) -> tuple[str, str, str]:
     root = getattr(args, "bundle_root", None)
     if root:
-        current = Path(root) / "current"
-        return (
-            str(current / "ontology.yaml"),
-            str(current / "rules.yaml"),
-            str(current / "gate.yaml"),
-        )
+        ontology, rules, config = current_assets(Path(root))
+        return str(ontology), str(rules), str(config)
     return (
         getattr(args, "ontology", None) or str(DEFAULT_ONTOLOGY),
         getattr(args, "rules", None) or str(DEFAULT_RULES),
@@ -597,21 +593,24 @@ def _record_promotion_error(gaps_path: Path, event_id: str, detail: str) -> None
     )
 
 
+def _load_flywheel_jobs(promotions_dir: Path) -> list[FlywheelJob]:
+    jobs: list[FlywheelJob] = []
+    for job_path in sorted(promotions_dir.glob("*/*/job.json")):
+        try:
+            jobs.append(
+                FlywheelJob.model_validate(
+                    json.loads(job_path.read_text(encoding="utf-8"))
+                )
+            )
+        except (OSError, ValueError, UnicodeDecodeError):
+            continue
+    return jobs
+
+
 def cmd_label_pending(args):
     """Backfill T+10 labels, refresh experience stats and draft promotion jobs."""
     ontology, rules, config_path = _resolved_assets(args)
     today = date.fromisoformat(args.today) if args.today else date.today()
-    consistency = args.consistency
-    if consistency is None:
-        consistency_path = (
-            Path(args.consistency_file) if args.consistency_file else DEFAULT_CONSISTENCY
-        )
-        if consistency_path.exists():
-            consistency = float(
-                json.loads(consistency_path.read_text(encoding="utf-8"))["S"]
-            )
-    if consistency is None:
-        consistency = 0.0
     ledger = Path(args.ledger)
     before = load_ledger(ledger)
     report = label_pending(
@@ -625,16 +624,56 @@ def cmd_label_pending(args):
     config = load_gate_config(Path(config_path))
     legacy = load_ledger(Path(args.legacy_ledger))
     write_experience_stats(Path(args.stats), compute_experience(after + legacy, config))
+    gaps_path = Path(args.gaps)
+    promotions_dir = Path(args.promotions)
+    open_gaps = [item for item in load_gaps(gaps_path) if item.status == "open"]
+    open_gap_ids = {item.gap_id for item in open_gaps}
+    new_events = set(report.written)
+    auto_work = bool(args.auto_promote) and (
+        any(item.event_id in new_events for item in open_gaps)
+        or any(
+            job.gap_id in open_gap_ids
+            for job in _load_flywheel_jobs(promotions_dir)
+        )
+    )
+    consistency = args.consistency
+    if consistency is None and args.consistency_file:
+        consistency = float(
+            json.loads(Path(args.consistency_file).read_text(encoding="utf-8"))["S"]
+        )
+    if consistency is None and auto_work:
+        try:
+            result = asyncio.run(
+                run_consistency(
+                    fixtures_path=Path(args.fixtures),
+                    ontology_path=Path(ontology),
+                    rules_path=Path(rules),
+                    config_path=Path(config_path),
+                    outputs_path=DEFAULT_CONSISTENCY_OUTPUTS,
+                    report_path=DEFAULT_CONSISTENCY,
+                )
+            )
+            consistency = float(result["S"])
+        except Exception:
+            consistency = 0.0
+    if consistency is None:
+        if DEFAULT_CONSISTENCY.exists():
+            consistency = float(
+                json.loads(DEFAULT_CONSISTENCY.read_text(encoding="utf-8"))["S"]
+            )
+        else:
+            consistency = 0.0
     drafts = build_promotion_jobs(
         before=before,
         after=after,
         new_ids=report.written,
-        gaps_path=Path(args.gaps),
+        gaps_path=gaps_path,
         events_dir=Path(args.events_dir),
-        promotions_dir=Path(args.promotions),
+        promotions_dir=promotions_dir,
         config_path=Path(config_path),
         ontology_path=Path(ontology),
         rules_path=Path(rules),
+        fixtures_path=Path(args.fixtures),
         bundle_root=Path(args.bundle_root) if args.bundle_root else DEFAULT_BUNDLE_ROOT,
         snapshots_dir=Path(args.snapshots),
         today=today,
@@ -644,11 +683,10 @@ def cmd_label_pending(args):
     payload["promotion_drafts"] = len(drafts.jobs)
     promotions: list[dict] = []
     if args.auto_promote:
-        gaps_path = Path(args.gaps)
         draft_paths = {str(path) for path in drafts.jobs}
         open_gap_ids = {item.gap_id for item in load_gaps(gaps_path) if item.status == "open"}
         candidates = list(drafts.jobs) + sorted(
-            Path(args.promotions).glob("*/*/job.json"), reverse=True
+            promotions_dir.glob("*/*/job.json"), reverse=True
         )
         seen_paths: set[str] = set()
         seen_gaps: set[str] = set()
@@ -997,6 +1035,7 @@ def main():
         "--auto-promote", action="store_true", help="Run flywheel immediately on drafts"
     )
     label_parser.add_argument("--config", default=str(DEFAULT_GATE_CONFIG))
+    label_parser.add_argument("--fixtures", default=str(DEFAULT_FIXTURES))
     label_parser.add_argument("--metrics", default=str(DEFAULT_RUN_METRICS))
     label_parser.add_argument("--consistency", type=float, default=None)
     label_parser.add_argument("--consistency-file", default=None)

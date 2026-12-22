@@ -8,6 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from harness_scraper.cli import (
+    DEFAULT_BUNDLE_ROOT,
     DEFAULT_GATE_CONFIG,
     DEFAULT_ONTOLOGY,
     DEFAULT_RULES,
@@ -25,6 +26,7 @@ from harness_scraper.experience import (
     upsert_gaps,
     validate_event,
 )
+from harness_scraper.experience.bundle import current_assets
 from harness_scraper.experience.promotion import initialize_bundle
 from test_experience_gate import _event_fixture, _rewrite
 
@@ -137,6 +139,9 @@ def test_alias_gap_is_proposed_and_promoted(tmp_path):
     assert report.ok, report.errors
     assert report.version == 2
     assert (bundle_root / "current").resolve() == (bundle_root / "v" / "000002").resolve()
+    assert current_assets(bundle_root)[0].parent.resolve() == (
+        bundle_root / "v" / "000002"
+    ).resolve()
 
     rollback(bundle_root, 1)
     assert (bundle_root / "current").resolve() == (bundle_root / "v" / "000001").resolve()
@@ -203,3 +208,8 @@ def test_rejected_review_blocks_promotion(tmp_path):
     report = run_promotion(job, apply=False)
     assert not report.ok
     assert "review_not_independent" in report.errors
+
+
+def test_runtime_defaults_resolve_to_current_bundle():
+    assert current_assets() == (DEFAULT_ONTOLOGY, DEFAULT_RULES, DEFAULT_GATE_CONFIG)
+    assert DEFAULT_ONTOLOGY.parent.resolve() == (DEFAULT_BUNDLE_ROOT / "current").resolve()
