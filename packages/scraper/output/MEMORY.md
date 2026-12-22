@@ -272,7 +272,36 @@
 
 ## 2026-12-21 提取
 
+## 2026-12-22 提取
+
 ## 注意事项
+
+### 港股分析
+- **Alpha22-2 同日第2快照 — 智谱派发条件在更晚读数仍成立(35.54亿<40亿) · 半导体链连续第2快照全线重挫6标 · 深演智能+47.15%第10次同构加速 · 仙工智能+11.72%首次记录 · 合格左侧=0**
+
+### 港股分析
+- **2026-12-22 港股Alpha全日终裁 — 10Y 5.01%破5.00关口(利差71bp双升) · 南向19.56%/279只首次双升双破失效线 · 智谱-7.79%成交29.6亿锁死派发 · 合格左侧=0**
+
+### 港股分析
+- **Alpha22-1 宏观否决层：10Y 5.01% 重新站上 5.00% 关口 + 2Y 4.30% 同步上行 → 预设失效条件第 2 条正式触发（A 级）**
+
+### 新范式/工具
+- **Assert — Behavioral-Diff as the Review Unit（先评审产品、再读代码：行为差异即评审对象）** - https://news.ycombinator.com/item?id=50957838
+
+### 新范式/工具
+- **Pi Roam — Multiplayer Agentic App as the Unit of Craft（多人共享的 Agent 应用即创作单元）** - https://pi.dev/roam
+
+### 新范式/工具
+- **LeaderboardCoup — Skill-Registry Trust Collapse（技能注册表信任坍塌 / 排行榜即攻击面）** - https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/
+
+### 新范式/工具
+- **Formal Methods Theater（形式化方法剧场）** - https://buttondown.com/hillelwayne/archive/formal-methods-theater/
+
+### 新范式/工具
+- **NVIDIA NOCA + Five Controls — Deterministic-Envelope Computer Use（模型提方案，模型外的确定性代码做裁决）** - https://research.nvidia.com/ai-security/five-controls-help-keep-computer-use-agents-within-scope
+
+### 新范式/工具
+- **commontraces — Trace-Commoning（把 Agent 轨迹立为 CC0 公共领域语料）** - https://commontraces.org/
 
 ### 港股分析
 - **2026-12-21 港股Alpha增量终裁 v2 — 整合Alpha21-5回购潮106家4.97亿双升 · 宏观三次读数全等(4.98/4.29/69bp) · 新增候选0 · 合格左侧仍为0（附不凑数说明）**
