@@ -740,3 +740,19 @@ def test_stock_subject_code_is_normalized_and_invalid_rejected(tmp_path):
         _build_event(
             dict(base, subject={"type": "stock", "code": ""}), *args, **kwargs
         )
+
+
+def test_schema_error_detail_knows_pydantic_location():
+    from harness_scraper.experience.extract import schema_error_detail
+    from harness_scraper.experience.models import EventDocument
+    from pydantic import ValidationError
+
+    try:
+        EventDocument.model_validate({})
+    except ValidationError as exc:
+        detail = schema_error_detail(exc)
+    else:
+        raise AssertionError("expected ValidationError")
+    assert detail.startswith("event_id:")
+    assert "missing" in detail
+    assert "\n" not in detail

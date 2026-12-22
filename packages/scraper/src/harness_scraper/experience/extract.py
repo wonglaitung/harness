@@ -62,6 +62,21 @@ SYSTEM_PROMPT = (
 )
 
 
+def schema_error_detail(exc: Exception) -> str:
+    """把校验异常压成单行可观测错误码：loc:type 或单行消息。"""
+    if isinstance(exc, ValidationError):
+        errors = exc.errors()
+        if errors:
+            first = errors[0]
+            loc = ".".join(str(part) for part in first.get("loc", ()))
+            return f"{loc}:{first.get('type', 'invalid')}"[:80]
+        return "ValidationError"
+    if isinstance(exc, ValueError):
+        message = str(exc).splitlines()[0][:80]
+        return message or "ValueError"
+    return type(exc).__name__
+
+
 @dataclass(frozen=True)
 class ExtractionReport:
     snapshot_id: str
@@ -421,12 +436,7 @@ async def extract_events(
             )
         except (ValidationError, ValueError, TypeError) as exc:
             rejected += 1
-            detail = (
-                str(exc).splitlines()[0][:80]
-                if isinstance(exc, ValueError)
-                else type(exc).__name__
-            )
-            errors.append(f"event_schema_invalid:{detail}")
+            errors.append(f"event_schema_invalid:{schema_error_detail(exc)}")
             continue
         target = output_dir / day.strftime("%Y-%m-%d") / "stocks"
         target.mkdir(parents=True, exist_ok=True)

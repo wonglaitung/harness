@@ -16,7 +16,12 @@ from harness_scraper.experience.assets import directional_grades, load_assets
 from harness_scraper.experience.bundle import asset_version_for
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
-from harness_scraper.experience.extract import SYSTEM_PROMPT, _build_event, call_json_array
+from harness_scraper.experience.extract import (
+    SYSTEM_PROMPT,
+    _build_event,
+    call_json_array,
+    schema_error_detail,
+)
 from harness_scraper.experience.gate import collect_event_ids, validate_event
 from harness_scraper.experience.injection import build_asset_prompt
 from harness_scraper.experience.labels import PriceCase, compute_label
@@ -166,12 +171,7 @@ async def ingest_reports(
                 )
             except (ValidationError, ValueError, TypeError) as exc:
                 rejected += 1
-                detail = (
-                    str(exc).splitlines()[0][:80]
-                    if isinstance(exc, ValueError)
-                    else type(exc).__name__
-                )
-                errors.append(f"event_schema_invalid:{detail}")
+                errors.append(f"event_schema_invalid:{schema_error_detail(exc)}")
                 continue
             target = events_dir / day.strftime("%Y-%m-%d") / "reports"
             target.mkdir(parents=True, exist_ok=True)

@@ -400,7 +400,7 @@ packages/scraper/experience/gaps.jsonl
 | 设计收口 | 本轮 | `Transmission` 节点与 `transmits_via`；冲突按来源等级裁决/同级降级；`links` 引用闭合；审计连续 3 次退化冻结；规则经验四要素校验；`consistency-run` 按冻结夹具 ID 跑三模型并回传晋升 |
 | 规则级基础 | 本轮 | 永久哈希审计队列 + 滚动验证窗；事件 provenance 冻结决策上下文、`rule_id`、资产版本；账本 `DecisionContext`；4 个预注册切片与 `observing` 统计/向父信号收缩 |
 
-**验证基线**：`pytest packages/scraper/tests -q` 91/91 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
+**验证基线**：`pytest packages/scraper/tests -q` 92/92 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 
 **边界与残余风险**：
 
