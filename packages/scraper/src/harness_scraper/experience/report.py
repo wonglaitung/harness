@@ -152,7 +152,12 @@ async def ingest_reports(
                 )
             except (ValidationError, ValueError, TypeError) as exc:
                 rejected += 1
-                errors.append(f"event_schema_invalid:{type(exc).__name__}")
+                detail = (
+                    str(exc).splitlines()[0][:80]
+                    if isinstance(exc, ValueError)
+                    else type(exc).__name__
+                )
+                errors.append(f"event_schema_invalid:{detail}")
                 continue
             target = events_dir / day.strftime("%Y-%m-%d") / "reports"
             target.mkdir(parents=True, exist_ok=True)

@@ -118,7 +118,7 @@ async def test_extract_rejects_quote_not_in_snapshot(tmp_path, monkeypatch):
     )
     assert report.accepted == 0
     assert report.rejected == 1
-    assert "event_schema_invalid" in report.errors
+    assert any(item.startswith("event_schema_invalid") for item in report.errors)
 
 
 async def test_extract_rejection_goes_to_gap_pool(tmp_path, monkeypatch):
@@ -141,7 +141,7 @@ async def test_extract_rejection_goes_to_gap_pool(tmp_path, monkeypatch):
     assert report.rejected == 1
     gaps = load_gaps(gaps_path)
     assert any(item.gap_type == "gate_rejection" for item in gaps)
-    assert any(item.detail == "macro_veto" for item in gaps)
+    assert any(item.detail == "macro_veto" and item.status == "rejected" for item in gaps)
 
 
 def test_mined_signals_resolve_and_are_gated(tmp_path):

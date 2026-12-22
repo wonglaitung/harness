@@ -123,6 +123,7 @@ def test_promotion_error_is_recorded_in_gap_pool(tmp_path):
     assert len(records) == 1
     assert records[0].gap_type == "promotion_error"
     assert records[0].detail == "no_paired_samples"
+    assert records[0].status == "rejected"
     _record_promotion_error(gaps, "event-1", "no_paired_samples")
     assert load_gaps(gaps) == records
 
@@ -189,3 +190,88 @@ def test_label_pending_auto_runs_flywheel(tmp_path, monkeypatch, capsys):
     assert calls[0][0].consistency == 0.92
     assert payload["promotions"][0]["ok"] is True
     assert stats_path.exists()
+    closed = load_gaps(gaps)[0]
+    assert closed.status == "resolved"
+    assert closed.resolved_version == 2
+
+
+def test_auto_promote_retries_twice_then_rejects_gap(tmp_path, monkeypatch, capsys):
+    gaps = tmp_path / "gaps.jsonl"
+    upsert_gaps(
+        gaps,
+        [
+            GapRecord(
+                gap_id="alias-retry-gap",
+                gap_type="alias_unmapped",
+                event_id=EVENT_ID,
+                target_signal="hk_stock_connect_inflow",
+                observed_alias="南向净流入放大",
+                detail="x",
+            )
+        ],
+    )
+    job_dir = tmp_path / "promotions" / "2026-07-15" / "event"
+    job_dir.mkdir(parents=True)
+    job = FlywheelJob(
+        gap_id="alias-retry-gap",
+        gaps=str(gaps),
+        ontology=str(DEFAULT_ONTOLOGY),
+        rules=str(DEFAULT_RULES),
+        config=str(DEFAULT_GATE_CONFIG),
+        candidate_dir=str(job_dir / "candidate"),
+        review_out=str(job_dir / "review.json"),
+        event="event.json",
+        negative_events=[],
+        snapshots="snapshots",
+        baseline="baseline.jsonl",
+        recovered=[],
+        bundle_root=str(tmp_path / "bundle"),
+        consistency=0.9,
+    )
+    (job_dir / "job.json").write_text(job.model_dump_json(), encoding="utf-8")
+    calls = []
+
+    def failing_flywheel(job, apply):
+        calls.append(job.gap_id)
+        return PromotionReport(
+            ok=False,
+            version=None,
+            checks=[],
+            errors=["no_measurable_improvement"],
+            audit_health="not_evaluated",
+        )
+
+    monkeypatch.setattr(cli_module, "run_flywheel", failing_flywheel)
+    args = Namespace(
+        events_dir=str(tmp_path / "events"),
+        ledger=str(tmp_path / "ledger.jsonl"),
+        legacy_ledger=str(tmp_path / "legacy.jsonl"),
+        report_events=str(tmp_path / "report_events"),
+        today="2026-07-15",
+        bundle_root=None,
+        gaps=str(gaps),
+        snapshots=str(tmp_path / "snapshots"),
+        promotions=str(tmp_path / "promotions"),
+        stats=str(tmp_path / "stats.json"),
+        auto_promote=True,
+        config=str(DEFAULT_GATE_CONFIG),
+        metrics=str(tmp_path / "run_metrics.jsonl"),
+        consistency=None,
+        consistency_file=None,
+    )
+    assert cmd_label_pending(args) == 0
+    capsys.readouterr()
+    first = load_gaps(gaps)[0]
+    assert first.status == "open"
+    assert first.attempts == 1
+    assert first.last_error == "no_measurable_improvement"
+
+    assert cmd_label_pending(args) == 0
+    capsys.readouterr()
+    second = load_gaps(gaps)[0]
+    assert second.status == "rejected"
+    assert second.attempts == 2
+
+    assert cmd_label_pending(args) == 0
+    capsys.readouterr()
+    assert len(calls) == 2

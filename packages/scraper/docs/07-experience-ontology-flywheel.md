@@ -241,6 +241,7 @@ experience:
 }
 ```
 
+- 主体层：`subject.type` 仅限 stock/index/sector/policy/institution，`subject.code` 非空；不合法即按 `event_schema_invalid` 拒绝，不猜测/不补默认类型。
 - 事实层：`facts` / `evidence` / `links` / `conflicts`，必须过 gate（快照定位、字段级解析、类型/范围、引用闭合）。
 - 判断层：`direction` / `position_cap` / `horizon` 是结构化字段，受 gate 约束；`rationale` 可差异但必填且 ≥20 字。
 - `abstain` 必须给理由；禁止沉默跳过。
@@ -395,7 +396,7 @@ packages/scraper/experience/gaps.jsonl
 | 技能重写 | `5822f443` | `hk-stocks-alpha.md` 精简为 SOP：去重判断标准、保留治理 frontmatter/workflow/报告骨架，资产单一来源 |
 | 设计收口 | 本轮 | `Transmission` 节点与 `transmits_via`；冲突按来源等级裁决/同级降级；`links` 引用闭合；审计连续 3 次退化冻结；规则经验四要素校验；`consistency-run` 按冻结夹具 ID 跑三模型并回传晋升 |
 
-**验证基线**：`pytest packages/scraper/tests -q` 79/79 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
+**验证基线**：`pytest packages/scraper/tests -q` 81/81 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 
 **边界与残余风险**：
 
@@ -404,7 +405,7 @@ packages/scraper/experience/gaps.jsonl
 - 审计集切分与阈值由配置冻结；审计退化冻结已按连续 3 次晋升实现；统计功效尚未用真实长周期数据验证。
 - 历史报告严格样本几乎为空（A 级来源 + 单一代码仅 1 份且信号归类有噪声），legacy 实际只提供先验；已验证经验需靠每日流水线积累。
 - 低频信号样本不足 30 时只标观察；golden 仍由 LLM 起草，靠双锚与独立审查约束偏差。
-- Phase 0 已落地：自动晋升默认关闭（`--auto-promote` 才触发），晋升异常写入 `promotion_error` 缺口；工具快照改为原始内容，交易日按 `^HSI` 日历计算。
+- 自动晋升：CLI 默认关闭，每日 Action 以 `--auto-promote` 运行；只有通过审查、负例/夹具、硬门槛与 ΔQ 的候选才会切换版本。晋升成功把原缺口标 `resolved`，失败累计 `attempts/last_error`，2 次后标 `rejected`；正常策略型 gate 拒绝直接 `rejected` 入池。工具快照为原始内容，交易日按 `^HSI` 日历计算。
 - Go 网关不接受 `deepseek-flash`，冻结配置保留 `opencode-go/deepseek-v4.1-flash`；提案用 `opencode-go/hy4-flash`。
 
 ## 11. 技术规范符合性自检

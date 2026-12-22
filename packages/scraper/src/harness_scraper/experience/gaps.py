@@ -10,6 +10,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+MAX_GAP_ATTEMPTS = 2
+
 
 class GapRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -21,6 +23,9 @@ class GapRecord(BaseModel):
     observed_alias: str | None = None
     detail: str
     status: Literal["open", "resolved", "rejected"] = "open"
+    attempts: int = Field(default=0, ge=0)
+    last_error: str | None = None
+    resolved_version: int | None = None
 
 
 def alias_gap_id(target_signal: str, alias: str) -> str:
@@ -43,8 +48,16 @@ def load_gaps(path: Path) -> list[GapRecord]:
 
 def upsert_gaps(path: Path, records: list[GapRecord]) -> list[GapRecord]:
     merged = {item.gap_id: item for item in load_gaps(path)}
-    merged.update({item.gap_id: item for item in records})
-    result = sorted(merged.values(), key=lambda item: item.gap_id)
+    for item in records:
+        existing = merged.get(item.gap_id)
+        if existing is not None and existing.status != "open" and item.status == "open":
+            continue
+        merged[item.gap_id] = item
+    return _write_gaps(path, list(merged.values()))
+
+
+def _write_gaps(path: Path, records: list[GapRecord]) -> list[GapRecord]:
+    result = sorted(records, key=lambda item: item.gap_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = path.with_name(f".{path.name}.tmp")
     lines = [
@@ -54,3 +67,38 @@ def upsert_gaps(path: Path, records: list[GapRecord]) -> list[GapRecord]:
     temp_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     os.replace(temp_path, path)
     return result
+
+
+def mark_gap_resolved(path: Path, gap_id: str, version: int) -> GapRecord | None:
+    records = load_gaps(path)
+    for index, item in enumerate(records):
+        if item.gap_id != gap_id:
+            continue
+        updated = item.model_copy(
+            update={"status": "resolved", "resolved_version": version, "last_error": None}
+        )
+        records[index] = updated
+        _write_gaps(path, records)
+        return updated
+    return None
+
+
+def record_gap_failure(
+    path: Path, gap_id: str, detail: str, max_attempts: int = MAX_GAP_ATTEMPTS
+) -> GapRecord | None:
+    records = load_gaps(path)
+    for index, item in enumerate(records):
+        if item.gap_id != gap_id:
+            continue
+        attempts = item.attempts + 1
+        updated = item.model_copy(
+            update={
+                "attempts": attempts,
+                "last_error": detail[:200],
+                "status": "rejected" if attempts >= max_attempts else "open",
+            }
+        )
+        records[index] = updated
+        _write_gaps(path, records)
+        return updated
+    return None

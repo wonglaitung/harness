@@ -55,6 +55,7 @@ def capture_gaps(event_path: Path, report: GateReport, gaps_path: Path) -> list[
                 event_id=event.event_id,
                 target_signal=target,
                 detail=code,
+                status="rejected",
             )
         )
     return upsert_gaps(gaps_path, records)

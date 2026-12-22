@@ -56,7 +56,13 @@ from harness_scraper.experience.evalsets import EvalSample, split_eval_sets
 from harness_scraper.experience.extract import extract_events
 from harness_scraper.experience.fixtures import evaluate_fixtures, write_fixture_baseline
 from harness_scraper.experience.flywheel import FlywheelJob, run_flywheel
-from harness_scraper.experience.gaps import GapRecord, load_gaps, upsert_gaps
+from harness_scraper.experience.gaps import (
+    GapRecord,
+    load_gaps,
+    mark_gap_resolved,
+    record_gap_failure,
+    upsert_gaps,
+)
 from harness_scraper.experience.gate import collect_event_ids
 from harness_scraper.experience.labels import PriceCase, compute_labels
 from harness_scraper.experience.ledger import load_ledger, to_record, upsert_labels
@@ -585,6 +591,7 @@ def _record_promotion_error(gaps_path: Path, event_id: str, detail: str) -> None
                 event_id=event_id,
                 target_signal="",
                 detail=detail,
+                status="rejected",
             )
         ],
     )
@@ -637,27 +644,51 @@ def cmd_label_pending(args):
     payload["promotion_drafts"] = len(drafts.jobs)
     promotions: list[dict] = []
     if args.auto_promote:
-        for job_path in drafts.jobs:
+        gaps_path = Path(args.gaps)
+        draft_paths = {str(path) for path in drafts.jobs}
+        open_gap_ids = {item.gap_id for item in load_gaps(gaps_path) if item.status == "open"}
+        candidates = list(drafts.jobs) + sorted(
+            Path(args.promotions).glob("*/*/job.json"), reverse=True
+        )
+        seen_paths: set[str] = set()
+        seen_gaps: set[str] = set()
+        for job_path in candidates:
+            path_key = str(job_path)
+            if path_key in seen_paths:
+                continue
             try:
-                job = FlywheelJob.model_validate(json.loads(job_path.read_text(encoding="utf-8")))
+                job = FlywheelJob.model_validate(
+                    json.loads(job_path.read_text(encoding="utf-8"))
+                )
+            except (OSError, ValueError, UnicodeDecodeError):
+                continue
+            if path_key not in draft_paths and job.gap_id not in open_gap_ids:
+                continue
+            if job.gap_id in seen_gaps:
+                continue
+            seen_paths.add(path_key)
+            seen_gaps.add(job.gap_id)
+            try:
                 outcome = run_flywheel(job, apply=True)
-                promotion = {
-                    "job": str(job_path),
-                    "ok": outcome.ok,
-                    "version": outcome.version,
-                    "errors": outcome.errors,
-                }
-                if not outcome.ok:
-                    _record_promotion_error(
-                        Path(args.gaps), job.gap_id, ",".join(outcome.errors)
-                    )
-                promotions.append(promotion)
             except Exception as exc:
                 detail = f"{type(exc).__name__}: {exc}"[:200]
-                promotions.append(
-                    {"job": str(job_path), "ok": False, "error": detail}
-                )
-                _record_promotion_error(Path(args.gaps), job_path.stem, detail)
+                record_gap_failure(gaps_path, job.gap_id, detail)
+                _record_promotion_error(gaps_path, job.gap_id, detail)
+                promotions.append({"job": path_key, "ok": False, "error": detail})
+                continue
+            promotion = {
+                "job": path_key,
+                "ok": outcome.ok,
+                "version": outcome.version,
+                "errors": outcome.errors,
+            }
+            if outcome.ok and outcome.version is not None:
+                mark_gap_resolved(gaps_path, job.gap_id, outcome.version)
+            else:
+                detail = ",".join(outcome.errors) or outcome.audit_health
+                record_gap_failure(gaps_path, job.gap_id, detail)
+                _record_promotion_error(gaps_path, job.gap_id, detail)
+            promotions.append(promotion)
     payload["promotions"] = promotions
     upsert_run_metric(
         Path(args.metrics),

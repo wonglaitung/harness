@@ -250,7 +250,7 @@ jobs:
           echo "No tool snapshots in this run; skip report-ingest"
         fi
         uv run python -m harness_scraper.cli extract --date "$TODAY" --max-events 5
-        uv run python -m harness_scraper.cli label-pending --today "$TODAY"
+        uv run python -m harness_scraper.cli label-pending --today "$TODAY" --auto-promote
         uv run python -m harness_scraper.cli dashboard --out packages/scraper/experience/DASHBOARD.md
 
     - name: Commit flywheel state

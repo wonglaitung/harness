@@ -268,10 +268,14 @@ def _build_event(
                 "parser": "amount_regex_v1" if field == "amount" else "date_iso_v1",
             }
         )
-    subject = dict(data.get("subject") or {})
-    if subject.get("type") not in _SUBJECT_TYPES:
-        subject["type"] = "index"
-    subject["code"] = str(subject.get("code") or "")
+    raw_subject = dict(data.get("subject") or {})
+    subject_type = raw_subject.get("type")
+    if subject_type not in _SUBJECT_TYPES:
+        raise ValueError("subject_type_invalid")
+    subject_code = str(raw_subject.get("code") or "").strip()
+    if not subject_code:
+        raise ValueError("subject_code_missing")
+    subject = {"type": subject_type, "code": subject_code}
     signal = _normalize_signal(raw_text, data, allowed_signals)
     if not signal:
         raise ValueError("signal_unmapped")
@@ -367,9 +371,14 @@ async def extract_events(
                 grade_set,
                 effective_date_signals,
             )
-        except (ValidationError, ValueError, TypeError):
+        except (ValidationError, ValueError, TypeError) as exc:
             rejected += 1
-            errors.append("event_schema_invalid")
+            detail = (
+                str(exc).splitlines()[0][:80]
+                if isinstance(exc, ValueError)
+                else type(exc).__name__
+            )
+            errors.append(f"event_schema_invalid:{detail}")
             continue
         target = output_dir / day.strftime("%Y-%m-%d") / "stocks"
         target.mkdir(parents=True, exist_ok=True)

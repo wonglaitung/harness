@@ -431,3 +431,36 @@ def test_rules_experience_envelope_is_validated(tmp_path):
     )
     with pytest.raises(AssetError, match="rules_invalid_experience_sample_count"):
         load_assets(DEFAULT_ONTOLOGY, invalid)
+
+
+def test_subject_type_and_code_are_strict(tmp_path):
+    from datetime import date
+
+    from harness_scraper.experience.extract import _build_event
+
+    event_path, _ = _event_fixture(tmp_path)
+    base = json.loads(event_path.read_text(encoding="utf-8"))
+    assets = load_assets(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    args = (
+        "snap-001",
+        SNAPSHOT_TEXT,
+        date(2026, 6, 13),
+        "https://www.cls.cn/detail/1",
+        "test-model",
+        "run-1",
+        set(assets.ontology.signals),
+        {"A"},
+        frozenset(),
+    )
+
+    unknown = dict(base, subject={"type": "company", "code": "00700"})
+    with pytest.raises(ValueError, match="subject_type_invalid"):
+        _build_event(unknown, *args)
+
+    missing = dict(base, subject={"type": "stock", "code": "  "})
+    with pytest.raises(ValueError, match="subject_code_missing"):
+        _build_event(missing, *args)
+
+    event = _build_event(dict(base, subject={"type": "stock", "code": " 00700 "}), *args)
+    assert event.subject.type == "stock"
+    assert event.subject.code == "00700"
