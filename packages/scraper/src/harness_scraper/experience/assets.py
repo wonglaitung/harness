@@ -59,6 +59,7 @@ class Rules:
     prompt: dict[str, str]
     examples: dict[str, list[str]]
     experience: dict[str, Any]
+    slices: tuple[dict[str, Any], ...]
 
 
 @dataclass(frozen=True)
@@ -293,6 +294,53 @@ def _require_list(block: dict[str, Any], key: str) -> list[Any]:
     return value
 
 
+_SLICE_VALUES: dict[str, set[str]] = {
+    "macro_direction": {"hike_unended", "pause", "cut_cycle"},
+    "source_grade": {"A", "B", "C"},
+}
+_SLICE_KEYS = set(_SLICE_VALUES) | {"effective_date_required"}
+
+
+def _load_slices(data: dict[str, Any]) -> tuple[dict[str, Any], ...]:
+    raw = data.get("slices")
+    if not isinstance(raw, list) or not raw:
+        raise AssetError("rules_invalid_slices")
+    result: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            raise AssetError("rules_invalid_slice")
+        slice_id = item.get("id")
+        signal = item.get("signal")
+        when = item.get("when")
+        if not isinstance(slice_id, str) or not slice_id or slice_id in seen:
+            raise AssetError("rules_invalid_slice_id")
+        seen.add(slice_id)
+        if not isinstance(signal, str) or not signal:
+            raise AssetError(f"rules_invalid_slice_signal: {slice_id}")
+        if not isinstance(when, dict) or not when:
+            raise AssetError(f"rules_invalid_slice_when: {slice_id}")
+        normalized: dict[str, Any] = {}
+        for key, value in when.items():
+            if key not in _SLICE_KEYS:
+                raise AssetError(f"rules_invalid_slice_axis: {slice_id}:{key}")
+            if key == "effective_date_required":
+                if not isinstance(value, bool):
+                    raise AssetError(f"rules_invalid_slice_when: {slice_id}:{key}")
+                normalized[key] = value
+                continue
+            if (
+                not isinstance(value, list)
+                or not value
+                or not all(isinstance(entry, str) and entry for entry in value)
+                or any(entry not in _SLICE_VALUES[key] for entry in value)
+            ):
+                raise AssetError(f"rules_invalid_slice_when: {slice_id}:{key}")
+            normalized[key] = tuple(value)
+        result.append({"id": slice_id, "signal": signal, "when": normalized})
+    return tuple(result)
+
+
 def _load_rules(path: Path) -> Rules:
     data = _read_yaml(path)
     prompt = _require_block(data, "prompt")
@@ -332,6 +380,7 @@ def _load_rules(path: Path) -> Rules:
         not isinstance(experience["status"], str) or not experience["status"].strip()
     ):
         raise AssetError("rules_invalid_experience_status")
+    slices = _load_slices(data)
     return Rules(
         version=int(data.get("version", 0)),
         prompt={key: str(prompt[key]) for key in ("observed", "false_positive", "check")},
@@ -340,7 +389,33 @@ def _load_rules(path: Path) -> Rules:
             "negative": [str(item) for item in negative],
         },
         experience=dict(experience),
+        slices=slices,
     )
+
+
+def match_rule_id(
+    signal: str,
+    macro_direction: str,
+    source_grade: str,
+    effective_date_required: bool,
+    slices: tuple[dict[str, Any], ...],
+) -> str:
+    """按预注册切片首个匹配返回 rule_id；否则返回父信号规则 ID。"""
+    for item in slices:
+        if item["signal"] != signal:
+            continue
+        when = item["when"]
+        if "macro_direction" in when and macro_direction not in when["macro_direction"]:
+            continue
+        if "source_grade" in when and source_grade not in when["source_grade"]:
+            continue
+        if (
+            "effective_date_required" in when
+            and effective_date_required != when["effective_date_required"]
+        ):
+            continue
+        return str(item["id"])
+    return f"signal:{signal}"
 
 
 def directional_grades(ontology: Ontology) -> frozenset[str]:
@@ -362,4 +437,7 @@ def load_assets(ontology_path: Path, rules_path: Path) -> Assets:
             for macro in condition.params["macro_directions"]:
                 if macro not in ontology.macro_caps:
                     raise AssetError(f"rule_macro_cap_missing: {macro}")
+    for item in rules.slices:
+        if item["signal"] not in ontology.signals:
+            raise AssetError(f"rule_slice_unknown_signal: {item['id']}")
     return Assets(ontology=ontology, rules=rules)

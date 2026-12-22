@@ -34,8 +34,34 @@ class SignalExperience:
 
 
 @dataclass(frozen=True)
+class RuleExperience:
+    rule_id: str
+    signal: str
+    source: str
+    sample_window: list[str]
+    sample_count: int
+    valid_count: int
+    invalid_count: int
+    abstain_count: int
+    A: float
+    F: float
+    R: float
+    a_ci: list[float]
+    f_ci: list[float]
+    parent_a: float
+    parent_f: float
+    parent_r: float
+    shrink_weight: float
+    shrunk_a: float
+    shrunk_f: float
+    shrunk_r: float
+    status: str = "observation"
+
+
+@dataclass(frozen=True)
 class ExperienceReport:
     signals: list[SignalExperience]
+    rules: list[RuleExperience]
     input_digest: str
 
 
@@ -123,7 +149,56 @@ def compute_experience(records: list[LabelRecord], config: GateConfig) -> Experi
                 status="verified" if verified else "observation",
             )
         )
-    return ExperienceReport(signals=result, input_digest=_digest(records))
+    parents = {(item.signal, item.source): item for item in result}
+    grouped: dict[tuple[str, str, str], list[LabelRecord]] = {}
+    for item in records:
+        if item.context is None:
+            continue
+        grouped.setdefault((item.context.rule_id, item.signal, item.source), []).append(item)
+    rule_result: list[RuleExperience] = []
+    for (rule_id, signal, source), subset in sorted(grouped.items()):
+        directional = [item for item in subset if item.sample_class in {"valid", "invalid"}]
+        valid = [item for item in directional if item.sample_class == "valid"]
+        invalid = [item for item in directional if item.sample_class == "invalid"]
+        abstain = [item for item in subset if item.sample_class == "abstain"]
+        hits = sum(1 for item in directional if item.hit)
+        adverses = sum(1 for item in directional if item.adverse)
+        a = _ratio(hits, len(directional))
+        f = _ratio(adverses, len(directional))
+        r = _ratio(sum(item.excess for item in directional), len(directional))
+        parent = parents.get((signal, source))
+        parent_a = parent.A if parent else 0.0
+        parent_f = parent.F if parent else 0.0
+        parent_r = parent.R if parent else 0.0
+        shrink = len(valid) / (len(valid) + config.metrics.min_valid_samples)
+        rule_result.append(
+            RuleExperience(
+                rule_id=rule_id,
+                signal=signal,
+                source=source,
+                sample_window=[
+                    min(item.as_of for item in subset).isoformat(),
+                    max(item.as_of for item in subset).isoformat(),
+                ],
+                sample_count=len(directional),
+                valid_count=len(valid),
+                invalid_count=len(invalid),
+                abstain_count=len(abstain),
+                A=a,
+                F=f,
+                R=r,
+                a_ci=_wilson(hits, len(directional)),
+                f_ci=_wilson(adverses, len(directional)),
+                parent_a=parent_a,
+                parent_f=parent_f,
+                parent_r=parent_r,
+                shrink_weight=shrink,
+                shrunk_a=shrink * a + (1 - shrink) * parent_a,
+                shrunk_f=shrink * f + (1 - shrink) * parent_f,
+                shrunk_r=shrink * r + (1 - shrink) * parent_r,
+            )
+        )
+    return ExperienceReport(signals=result, rules=rule_result, input_digest=_digest(records))
 
 
 def write_experience_stats(path: Path, report: ExperienceReport) -> None:
@@ -131,6 +206,7 @@ def write_experience_stats(path: Path, report: ExperienceReport) -> None:
     payload = {
         "input_digest": report.input_digest,
         "signals": [asdict(item) for item in report.signals],
+        "rules": [asdict(item) for item in report.rules],
     }
     path.write_text(json.dumps(payload, sort_keys=True, ensure_ascii=False), encoding="utf-8")
 

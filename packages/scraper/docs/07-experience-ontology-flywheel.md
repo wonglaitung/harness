@@ -236,12 +236,15 @@ experience:
   "unmapped": [], "findings": [], "conflicts": [],
   "provenance": {
     "model": "...", "prompt_hash": "...", "skill_version": "...",
-    "run_id": "...", "suggested_signal": "hk_stock_connect_inflow"
+    "run_id": "...", "suggested_signal": "hk_stock_connect_inflow",
+    "asset_version": "v000001", "rule_id": "hkflow_pause_a",
+    "effective_date_required": false
   }
 }
 ```
 
 - 主体层：`subject.type` 仅限 stock/index/sector/policy/institution，`subject.code` 非空；不合法即按 `event_schema_invalid` 拒绝，不猜测/不补默认类型。
+- 决策上下文：事件生成时在 `provenance` 冻结 `asset_version`、`rule_id`（按预注册切片首个匹配，否则父规则 `signal:<name>`）、`effective_date_required`；标签落账时复制为 `DecisionContext`（含方向/仓位/宏观/来源/弃权/生效日状态），T+10 不得按新版本重算。
 - 事实层：`facts` / `evidence` / `links` / `conflicts`，必须过 gate（快照定位、字段级解析、类型/范围、引用闭合）。
 - 判断层：`direction` / `position_cap` / `horizon` 是结构化字段，受 gate 约束；`rationale` 可差异但必填且 ≥20 字。
 - `abstain` 必须给理由；禁止沉默跳过。
@@ -308,8 +311,8 @@ experience:
 
 - 自动晋升要求 **≥30 个 `valid` 方向样本**；低频信号不足只标观察，允许显式 `pool_key` 合并后仍须 ≥30。
 - 配对 bootstrap 1000 次（固定种子）取 95% 区间；`ΔQ` 下界 > 0 且 `ΔF` 上界 ≤ 0 才允许晋升。
-- 滚动前向：训练集 `as_of < c`，验证集 `[c, c+30天]`；因 `H=10` 交易日，验证集末尾 10 个交易日样本清除，避免结果跨边界。
-- 最终审计集永不参与提案/训练/晋升，只出报告；每次晋升后对审计集做配对 bootstrap，连续 3 次（`audit_degradation_runs`）退化（下界 < 0）写 `frozen.json` 冻结后续晋升，历史写入 `audit_history.json`。
+- 滚动前向：以最新非审计样本 `as_of` 为验证窗终点，`validation_days` 为验证窗长度，末尾 `boundary_clear_days` 为边界清除区；窗口配置与版本随晋升 job 固定。
+- 最终审计集永不参与提案/训练/晋升：固定夹具 4 条写入 `audit_event_ids`；实时事件按 `sha256(audit_salt|event_id)` 落入 `audit_ratio` 的确定性分桶永久归 audit（不随日期过期），只出报告；每次晋升后对审计集做配对 bootstrap，连续 3 次（`audit_degradation_runs`）退化（下界 < 0）写 `frozen.json` 冻结后续晋升，历史写入 `audit_history.json`。
 
 ### 6.4 gate 硬条件
 
@@ -395,8 +398,9 @@ packages/scraper/experience/gaps.jsonl
 | Phase 4 验收观测 | `8955246` + `fc22441` | `run_metrics.jsonl`（extract/report-ingest/label-pending 的候选/接受/打标/晋升/错误码）；`acceptance` 摘要与看板「运行验收」；`consistency --out` 与 `label-pending --consistency-file` 注入真实 `S` |
 | 技能重写 | `5822f443` | `hk-stocks-alpha.md` 精简为 SOP：去重判断标准、保留治理 frontmatter/workflow/报告骨架，资产单一来源 |
 | 设计收口 | 本轮 | `Transmission` 节点与 `transmits_via`；冲突按来源等级裁决/同级降级；`links` 引用闭合；审计连续 3 次退化冻结；规则经验四要素校验；`consistency-run` 按冻结夹具 ID 跑三模型并回传晋升 |
+| 规则级基础 | 本轮 | 永久哈希审计队列 + 滚动验证窗；事件 provenance 冻结决策上下文、`rule_id`、资产版本；账本 `DecisionContext`；4 个预注册切片与 `observing` 统计/向父信号收缩 |
 
-**验证基线**：`pytest packages/scraper/tests -q` 82/82 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
+**验证基线**：`pytest packages/scraper/tests -q` 84/84 通过；盘点范围 `experience` / `cli.py` / 相关测试 ruff 通过；mypy 仅剩仓库原有的 `yaml` stub 缺失（`config.py` 同样存在），非本次引入。
 
 **边界与残余风险**：
 
@@ -486,4 +490,61 @@ packages/scraper/experience/gaps.jsonl
 | 晋升 | gate 通过自动合入，整体版本目录原子切换 + diff + baseline 留痕 |
 | 回退 | `current` 切回上一版本；不做旧格式兼容（编码规约 #11） |
 | 落地顺序 | P0 → P0.5 定义冻结门 → P1 → P2 → CI/legacy 增强；门已通过，全部实现 |
+| 主体边界 | 主体只作事件标签 `{type, code}`，非法类型/空代码严格拒绝，不静默归类；不做主体图谱 |
+| 当前经验层级 | 只完成信号级统计与固定夹具回归晋升；真实 T+10 标签暂只进统计/看板，规则级经验待真实前向样本达标后启用（§15） |
 | 提交 | 标题按 `type(scope): 简述 [AI]`（提交信息规约） |
+
+## 15. 后续演进：信号级经验 → 规则级经验（待跟进）
+
+**当前判断**：原设计的经验链方向仍成立，但现阶段真正落地的是「信号级经验 schema + 确定性 gate + 固定夹具回归 + 实时观测账本」；规则级 `experience` 目前只是结构占位（`unverified`），自动晋升的 `ΔQ` 来自固定 fixture，真实 T+10 标签尚未参与晋升。不要通过增加节点/图谱掩盖这一点。
+
+### 15.1 目标定义
+
+规则级经验是**由决策时上下文切分出的经验包络**，不是 LLM 生成的一堆 `if` 硬规则：
+
+- 规则键 `rule_id` 由预注册切片派生，例如 `signal × macro_direction × source_grade`；
+- 每条规则记录样本区间、有效样本数、`valid/abstain/invalid`、`A/F/R`、置信区间、衰减权重；
+- 规则经验先影响提示词/排序/经验权重；只有验证稳定且对应明确风险条件时，才升级为代码执行的确定性 `Condition`；
+- 方向判断仍由 LLM 提出并结构化，统计结论不能直接改写硬约束。
+
+### 15.2 现在可做（只打基础，不改裁决口径）
+
+1. **真实 CI 验收**：手动触发 `workflow_dispatch`，确认运行时读取 `assets/ontology/current`、`manifest` 记录资产摘要、晋升后下一次运行使用新版本、按需 `consistency-run` 与缺口状态符合预期。
+2. **决策时上下文入账**：在标签/账本记录创建时冻结 `rule_id`、`asset_version`、`gate_version`、`signal`、`source_grade`、`macro_direction`、`position_cap`、`direction`、`abstain`、是否要求/具备 `effective_date`、事件时间。必须当时写入，禁止用新 gate 版本事后回算旧事件。
+3. **预注册少量规则切片**：先定义 2–4 个固定切片（如 `hkflow / macro=pause / source=A`、`hkflow / macro=cut_cycle / source=A`）；只用本体已有离散字段，不做金额分桶、连续天数、笛卡尔积或自动规则挖掘。
+4. **统计分层只观测**：`stats.json`/看板增加规则切片 `observing` 视图；真实样本不足时向信号级均值收缩，不参与晋升。`S` 暂保持全局/信号级，不为少量切片单独计算。
+5. **fixture 回归与真实经验隔离**：fixture 继续只负责「不把已会的东西改坏」；真实 T+10 标签单独累计，先观测，达到门槛后再接入晋升 `ΔQ`。
+6. **缺口终态保持**：正常策略型 gate 拒绝直接 `rejected`；有候选的自动晋升成功 `resolved`、失败 2 次 `rejected`；无候选的 `alias_unmapped` 仍明确留在 open，不伪装闭环。
+
+### 15.3 将来可做（真实数据达标后）
+
+1. **规则级统计与验证**：单个 `rule_id` 至少 30 个 `valid` 方向样本；使用滚动前向验证、时间衰减、分层收缩（向父信号）、配对 bootstrap；最终审计集继续只报告、不参与选择。
+2. **双门槛晋升**：fixture golden/负例不退化 **且** 真实滚动验证集相对父信号 `ΔQ` 下界 > 0、`ΔF` 上界 ≤ 0，再加覆盖率/无效样本/一致性硬门槛与未冻结检查；不满足继续积累，不降低门槛。
+3. **规则经验落盘**：达到门槛后将经验包络写入规则资产（`experience` 四要素 + 区间/权重）；LLM 只能提案，独立审查与代码 gate 裁决；先影响提示词/排序，稳定后再考虑窄化为确定性 `Condition`。
+4. **按证据扩展结构**：只有当某个 gate 明确需要时，才增加窄主体关系（如个股→板块/指数）；继续不做全量知识图谱。别名缺口可在有真实支撑后补确定性修复入口。
+5. **失效条件/期限演进**：只有单信号和对应切片都有足够样本、且不同期限切片通过前向验证，才评估调整 `adverse_move / horizon`；当前固定 10 交易日、-8% 不提前改。
+6. **更细模型一致性**：单切片样本充足后，再评估是否把 `S` 拆到规则级；在此之前保持全局固定模型/固定夹具一致性。
+
+### 15.4 明确不做
+
+- 不做自动规则挖掘/决策树生成，不按小样本切分规则；
+- 不让 LLM 直接把统计结论改写成硬 gate；
+- 不用新 gate 版本回算历史事件伪造规则经验；
+- 不为规则级经验新增队列、数据库或常驻服务；
+- 不做主体图谱，不恢复每日全量三模型调用。
+
+### 15.5 升级验收标准
+
+- 账本中每条新标签都有不可变的决策上下文与 `rule_id`；
+- 规则切片可展示样本数/区间/状态（`observing`），且不影响当前 gate；
+- 当某切片达标并晋升后，fixture 回归、真实前向 `ΔQ`、审计隔离与版本切换都有留痕；
+- 下一次运行确实读取新版本，且 `acceptance` / `manifest` 能看出规则经验已生效。
+
+
+### 15.6 本轮实现状态
+
+- 已实现：永久审计分桶（`audit_ratio` / `audit_salt` / 显式 `audit_event_ids`，不再依赖会过期的 `audit_start`）与单窗滚动验证；
+- 已实现：事件 provenance 的 `asset_version` / `rule_id` / `effective_date_required`，标签账本 `DecisionContext`；
+- 已实现：规则资产 `slices` 预注册 4 个切片并校验，`rule_id` 抽取时冻结；
+- 已实现：`stats.json` 与看板规则切片 `observing` 统计及向父信号收缩，不参与晋升；
+- 待做/持续：真实 CI 首轮验证、`quote_not_parseable` 等样本产出改善、真实样本达到门槛后再接入规则级 ΔQ/双门槛。

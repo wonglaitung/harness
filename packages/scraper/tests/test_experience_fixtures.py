@@ -42,19 +42,12 @@ def test_fixture_corpus_all_matched_and_baseline_deterministic(tmp_path):
     assert payload["audit_records"] == 4
 
 
-def test_audit_fixtures_are_isolated(tmp_path):
-    config = yaml.safe_load(DEFAULT_GATE_CONFIG.read_text(encoding="utf-8"))
-    config["eval_sets"]["cutoffs"] = ["2026-01-01"]
-    config["eval_sets"]["audit_start"] = "2026-01-09"
-    config_path = tmp_path / "gate.yaml"
-    config_path.write_text(
-        yaml.safe_dump(config, sort_keys=False, allow_unicode=True), encoding="utf-8"
-    )
+def test_audit_fixtures_are_isolated():
     report = evaluate_fixtures(
-        DEFAULT_FIXTURES, DEFAULT_ONTOLOGY, DEFAULT_RULES, config_path
+        DEFAULT_FIXTURES, DEFAULT_ONTOLOGY, DEFAULT_RULES, DEFAULT_GATE_CONFIG
     )
-    assert report.audit_records
-    assert report.records
+    assert len(report.audit_records) == 4
+    assert len(report.records) == 36
     eval_ids = {item.event_id for item in report.records}
     audit_ids = {item.event_id for item in report.audit_records}
     assert not eval_ids & audit_ids

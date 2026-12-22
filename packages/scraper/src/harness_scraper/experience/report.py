@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from harness_scraper.experience.agents import _client
 from harness_scraper.experience.assets import directional_grades, load_assets
+from harness_scraper.experience.bundle import asset_version_for
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.extract import SYSTEM_PROMPT, _build_event, call_json_array
@@ -117,6 +118,7 @@ async def ingest_reports(
     written: list[str] = []
     cutoff = today - timedelta(days=config.eval_sets.boundary_clear_days)
     known_event_ids = set(collect_event_ids(events_dir))
+    asset_version = asset_version_for(ontology_path)
 
     for report_path in reports:
         day = _report_day(report_path)
@@ -149,6 +151,8 @@ async def ingest_reports(
                     item, snapshot_id, snapshot_text, day, source_url,
                     model_identifier, run_id, allowed, grade_set,
                     effective_date_signals,
+                    asset_version=asset_version,
+                    rule_slices=assets.rules.slices,
                 )
             except (ValidationError, ValueError, TypeError) as exc:
                 rejected += 1

@@ -13,6 +13,20 @@ from pydantic import BaseModel, ConfigDict, Field
 from harness_scraper.experience.labels import LabelResult, PriceCase
 
 
+class DecisionContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rule_id: str = Field(min_length=1)
+    asset_version: str = Field(min_length=1)
+    source_grade: str
+    macro_direction: str
+    position_cap: float
+    direction: str
+    abstain: bool
+    effective_date_required: bool
+    effective_date_present: bool
+
+
 class LabelRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -26,6 +40,7 @@ class LabelRecord(BaseModel):
     adverse: bool
     excess: float
     source: str = "gate"
+    context: DecisionContext | None = None
 
 
 def to_record(case: PriceCase, result: LabelResult) -> LabelRecord:

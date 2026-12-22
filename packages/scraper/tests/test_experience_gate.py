@@ -88,6 +88,9 @@ def _event_fixture(tmp_path: Path) -> tuple[Path, Path]:
             "prompt_hash": "hash-1",
             "skill_version": "0.1.0",
             "run_id": "run-1",
+            "asset_version": "test",
+            "rule_id": "hkflow_pause_a",
+            "effective_date_required": False,
         },
     }
     event_path = tmp_path / "event.json"
@@ -403,6 +406,8 @@ def test_extraction_downgrades_equal_grade_conflict(tmp_path):
         set(assets.ontology.signals),
         {"A"},
         frozenset(),
+        asset_version="test",
+        rule_slices=(),
     )
     assert event.judgment.direction == "待验证"
     assert event.judgment.position_cap == 0.0
@@ -455,12 +460,44 @@ def test_subject_type_and_code_are_strict(tmp_path):
 
     unknown = dict(base, subject={"type": "company", "code": "00700"})
     with pytest.raises(ValueError, match="subject_type_invalid"):
-        _build_event(unknown, *args)
+        _build_event(unknown, *args, asset_version="test", rule_slices=())
 
     missing = dict(base, subject={"type": "stock", "code": "  "})
     with pytest.raises(ValueError, match="subject_code_missing"):
-        _build_event(missing, *args)
+        _build_event(missing, *args, asset_version="test", rule_slices=())
 
-    event = _build_event(dict(base, subject={"type": "stock", "code": " 00700 "}), *args)
+    event = _build_event(
+        dict(base, subject={"type": "stock", "code": " 00700 "}),
+        *args,
+        asset_version="test",
+        rule_slices=(),
+    )
     assert event.subject.type == "stock"
     assert event.subject.code == "00700"
+
+
+def test_rule_slice_and_asset_version_are_provenance(tmp_path):
+    from datetime import date
+
+    from harness_scraper.experience.extract import _build_event
+
+    event_path, _ = _event_fixture(tmp_path)
+    data = json.loads(event_path.read_text(encoding="utf-8"))
+    assets = load_assets(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    event = _build_event(
+        data,
+        "snap-001",
+        SNAPSHOT_TEXT,
+        date(2026, 6, 13),
+        "https://www.cls.cn/detail/1",
+        "test-model",
+        "run-1",
+        set(assets.ontology.signals),
+        {"A"},
+        frozenset(),
+        asset_version="v000001",
+        rule_slices=assets.rules.slices,
+    )
+    assert event.provenance.asset_version == "v000001"
+    assert event.provenance.rule_id == "hkflow_pause_a"
+    assert event.provenance.effective_date_required is False

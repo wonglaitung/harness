@@ -12,7 +12,13 @@ from pydantic import ValidationError
 
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.labels import PriceCase, compute_label
-from harness_scraper.experience.ledger import LabelRecord, load_ledger, to_record, upsert_labels
+from harness_scraper.experience.ledger import (
+    DecisionContext,
+    LabelRecord,
+    load_ledger,
+    to_record,
+    upsert_labels,
+)
 from harness_scraper.experience.models import EventDocument
 
 
@@ -156,7 +162,20 @@ def label_pending(
             bench_exit=bench_exit,
         )
         source = "run_goal_report" if "report_events" in event_path.parts else "gate"
-        record = to_record(case, compute_label(case, config)).model_copy(update={"source": source})
+        context = DecisionContext(
+            rule_id=event.provenance.rule_id,
+            asset_version=event.provenance.asset_version,
+            source_grade=event.facts.source_grade,
+            macro_direction=event.judgment.macro_direction,
+            position_cap=event.judgment.position_cap,
+            direction=event.judgment.direction,
+            abstain=event.judgment.direction in {"观望", "待验证"},
+            effective_date_required=event.provenance.effective_date_required,
+            effective_date_present=event.facts.effective_date is not None,
+        )
+        record = to_record(case, compute_label(case, config)).model_copy(
+            update={"source": source, "context": context}
+        )
         records.append(record)
         written.append(event.event_id)
 

@@ -47,8 +47,9 @@ def test_default_config_is_frozen_and_valid():
     assert config.review.proposer_model == "opencode-go/hy4-flash"
     assert config.review.reviewer_model == "opencode-go/deepseek-v4.1-flash"
     assert config.review.proposer_model != config.review.reviewer_model
-    assert config.eval_sets.audit_start > config.eval_sets.cutoffs[-1]
+    assert 0 < config.eval_sets.audit_ratio < 1
     assert config.eval_sets.boundary_clear_days >= config.label_spec.horizon_trading_days
+    assert len(config.eval_sets.audit_event_ids) == 4
 
 
 def test_config_rejects_invalid_weights_and_same_reviewer(tmp_path):
@@ -109,21 +110,30 @@ def test_label_replay_is_deterministic():
     assert payloads[0] == payloads[1]
 
 
-def test_eval_split_isolates_audit_and_boundary():
-    config = load_gate_config(DEFAULT_GATE_CONFIG)
+def test_eval_split_isolates_audit_and_boundary(tmp_path):
+    data = yaml.safe_load(DEFAULT_GATE_CONFIG.read_text(encoding="utf-8"))
+    data["eval_sets"]["audit_ratio"] = 0.000001
+    config_path = tmp_path / "gate.yaml"
+    config_path.write_text(
+        yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+    config = load_gate_config(config_path)
+    audit_id = "hk_stock_connect_inflow|00700|2026-06-05|audit"
     samples = [
         EvalSample("train", date(2026, 3, 1), "hk_stock_connect_inflow", "A"),
-        EvalSample("validate", date(2026, 4, 5), "hk_stock_connect_inflow", "A"),
+        EvalSample("validate", date(2026, 5, 1), "hk_stock_connect_inflow", "A"),
         EvalSample("boundary", date(2026, 5, 20), "hk_stock_connect_inflow", "A"),
-        EvalSample("audit", date(2026, 6, 20), "hk_stock_connect_inflow", "A"),
+        EvalSample(audit_id, date(2026, 6, 20), "hk_stock_connect_inflow", "A"),
     ]
     split = split_eval_sets(samples, config)
-    assert "audit" in split.audit_ids
+    assert audit_id in split.audit_ids
     used = set()
     for window in split.windows:
         used.update(window.train_ids)
         used.update(window.validation_ids)
         used.update(window.boundary_excluded_ids)
-    assert "audit" not in used
-    assert "boundary" not in split.windows[1].validation_ids
-    assert "boundary" in split.windows[1].boundary_excluded_ids
+    assert audit_id not in used
+    assert "validate" in split.windows[0].validation_ids
+    assert "boundary" not in split.windows[0].validation_ids
+    assert "boundary" in split.windows[0].boundary_excluded_ids
+    assert "train" in split.windows[0].train_ids

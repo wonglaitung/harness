@@ -86,6 +86,9 @@ class Provenance(BaseModel):
     skill_version: str
     run_id: str
     suggested_signal: str | None = None
+    asset_version: str = Field(min_length=1)
+    rule_id: str = Field(min_length=1)
+    effective_date_required: bool
 
 
 class EventDocument(BaseModel):

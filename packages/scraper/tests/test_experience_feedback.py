@@ -26,7 +26,7 @@ from harness_scraper.experience import (
 from harness_scraper.experience.config import load_gate_config
 from harness_scraper.experience.flywheel import FlywheelJob
 from harness_scraper.experience.gaps import GapRecord, alias_gap_id, load_gaps, upsert_gaps
-from harness_scraper.experience.ledger import serialize_ledger, upsert_labels
+from harness_scraper.experience.ledger import DecisionContext, serialize_ledger, upsert_labels
 
 EVENT_ID = "hkflow|00700|2026-06-13|cls-1"
 
@@ -294,3 +294,32 @@ def test_auto_promote_retries_twice_then_rejects_gap(tmp_path, monkeypatch, caps
     capsys.readouterr()
     assert len(calls) == 2
     assert len(consistency_calls) == 2
+
+
+def test_rule_observing_stats_shrink_to_parent():
+    config = load_gate_config(DEFAULT_GATE_CONFIG)
+    context = DecisionContext(
+        rule_id="hkflow_pause_a",
+        asset_version="v000001",
+        source_grade="A",
+        macro_direction="pause",
+        position_cap=0.3,
+        direction="看多",
+        abstain=False,
+        effective_date_required=False,
+        effective_date_present=False,
+    )
+    slashed = _record("with-context", "hk_stock_connect_inflow", hit=True).model_copy(
+        update={"context": context}
+    )
+    without = _record("no-context", "hk_stock_connect_inflow", hit=False)
+    report = compute_experience([slashed, without], config)
+    assert len(report.rules) == 1
+    rule = report.rules[0]
+    assert rule.rule_id == "hkflow_pause_a"
+    assert rule.status == "observation"
+    assert rule.sample_count == 1
+    assert rule.A == 1.0
+    assert rule.parent_a == 0.5
+    assert 0.5 < rule.shrunk_a < 1.0
+    assert 0 < rule.shrink_weight < 1

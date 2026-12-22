@@ -105,6 +105,8 @@ def test_non_a_source_is_downgraded_to_abstain():
         "model",
         "run",
         {"buyback_wave"},
+        asset_version="test",
+        rule_slices=(),
     )
     assert event.judgment.direction == "待验证"
     assert event.judgment.position_cap == 0
@@ -131,7 +133,13 @@ def test_label_pending_covers_report_events(tmp_path, monkeypatch):
         report_events_dir=tmp_path / "report_events",
     )
     assert result.labeled == 1
-    assert load_ledger(ledger)[0].source == "run_goal_report"
+    record = load_ledger(ledger)[0]
+    assert record.source == "run_goal_report"
+    assert record.context is not None
+    assert record.context.rule_id == "hkflow_pause_a"
+    assert record.context.asset_version == "test"
+    assert record.context.abstain is False
+    assert record.context.effective_date_present is False
 
 
 async def test_report_ingest_writes_isolated_ledger(tmp_path, monkeypatch):

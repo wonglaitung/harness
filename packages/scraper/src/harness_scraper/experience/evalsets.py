@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -37,33 +38,46 @@ def _order(sample: EvalSample) -> tuple[date, str]:
     return (sample.as_of, sample.event_id)
 
 
-def split_eval_sets(samples: list[EvalSample], config: GateConfig) -> EvalSplit:
-    """按冻结配置切分；最终审计集永不进入训练或验证。"""
+def is_audit_event(
+    event_id: str, config: GateConfig, *, include_hash: bool = True
+) -> bool:
+    """永久审计归属：显式 ID 优先，实时事件按 event_id 哈希分桶。"""
     spec = config.eval_sets
-    audit = sorted(
-        (sample for sample in samples if sample.as_of >= spec.audit_start),
-        key=_order,
-    )
-    pool = [sample for sample in samples if sample.as_of < spec.audit_start]
-    audit_ids = tuple(sample.event_id for sample in audit)
+    if event_id in spec.audit_event_ids:
+        return True
+    if not include_hash:
+        return False
+    digest = hashlib.sha256(f"{spec.audit_salt}|{event_id}".encode()).hexdigest()
+    return int(digest[:8], 16) / 0xFFFFFFFF < spec.audit_ratio
+
+
+def split_eval_sets(samples: list[EvalSample], config: GateConfig) -> EvalSplit:
+    """永久审计集隔离；其余样本按最新日期生成滚动前向窗口。"""
+    spec = config.eval_sets
+    ordered = sorted(samples, key=_order)
+    audit = [item for item in ordered if is_audit_event(item.event_id, config)]
+    pool = [item for item in ordered if not is_audit_event(item.event_id, config)]
+    audit_ids = tuple(item.event_id for item in audit)
 
     windows: list[WindowSplit] = []
-    for cutoff in sorted(spec.cutoffs):
-        validation_start = cutoff
-        validation_end = cutoff + timedelta(days=spec.validation_days)
+    if pool:
+        validation_end = max(item.as_of for item in pool)
+        validation_start = validation_end - timedelta(days=spec.validation_days)
         boundary_start = validation_end - timedelta(days=spec.boundary_clear_days)
-        train = sorted((item for item in pool if item.as_of < cutoff), key=_order)
-        validation = sorted(
-            (item for item in pool if validation_start <= item.as_of < boundary_start),
-            key=_order,
-        )
-        boundary = sorted(
-            (item for item in pool if boundary_start <= item.as_of <= validation_end),
-            key=_order,
-        )
+        train = [item for item in pool if item.as_of < validation_start]
+        validation = [
+            item
+            for item in pool
+            if validation_start <= item.as_of < boundary_start
+        ]
+        boundary = [
+            item
+            for item in pool
+            if boundary_start <= item.as_of <= validation_end
+        ]
         windows.append(
             WindowSplit(
-                cutoff=cutoff,
+                cutoff=validation_start,
                 validation_start=validation_start,
                 validation_end=validation_end,
                 boundary_start=boundary_start,

@@ -158,6 +158,22 @@ def render_dashboard(
         lines.append("- 未提供经验统计")
     lines.append("")
 
+    lines += ["## 规则切片经验（observing，不参与裁决）", ""]
+    rules = stats.get("rules", []) if stats else []
+    if rules:
+        for item in sorted(rules, key=lambda row: str(row.get("rule_id", ""))):
+            lines.append(
+                f"- {item.get('rule_id')} [{item.get('signal')} / {item.get('source')}]："
+                f"{item.get('status', 'observation')} / 样本 {item.get('sample_count', 0)}"
+                f"（有效 {item.get('valid_count', 0)} / 弃权 {item.get('abstain_count', 0)}"
+                f" / 无效 {item.get('invalid_count', 0)}）/ A {item.get('A', 0):.4f}"
+                f" / F {item.get('F', 0):.4f} / R {item.get('R', 0):.4f}"
+                f" / 收缩A {item.get('shrunk_a', 0):.4f}"
+            )
+    else:
+        lines.append("- 暂无规则切片样本")
+    lines.append("")
+
     if metrics_path:
         acceptance = summarize_acceptance(metrics_path, stats_path, gaps_path)
         lines += [

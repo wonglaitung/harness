@@ -50,7 +50,12 @@ review:
   reviewer_model: "opencode-go/deepseek-v4.1-flash"
   require_distinct: true
 eval_sets:
-  cutoffs: ["2026-03-31", "2026-04-30", "2026-05-31"]
   validation_days: 30
   boundary_clear_days: 14
-  audit_start: "2026-06-01"
+  audit_ratio: 0.2
+  audit_salt: "harness-live-audit-v1"
+  audit_event_ids:
+    - "hk_stock_connect_inflow|00700|2026-06-05|audit"
+    - "buyback_wave|09988|2026-06-06|audit"
+    - "ipo_supply_expansion|03690|2026-06-07|audit"
+    - "policy_regulatory_easing|01810|2026-06-08|audit"

@@ -14,7 +14,8 @@ from typing import Any
 from pydantic import ValidationError
 
 from harness_scraper.experience.agents import _client, call_llm
-from harness_scraper.experience.assets import directional_grades, load_assets
+from harness_scraper.experience.assets import directional_grades, load_assets, match_rule_id
+from harness_scraper.experience.bundle import asset_version_for
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.gate import (
     _parse_amount,
@@ -244,6 +245,9 @@ def _build_event(
     allowed_signals: set[str],
     directional_grade_set: frozenset[str] = frozenset({"A"}),
     effective_date_signals: frozenset[str] = frozenset(),
+    *,
+    asset_version: str,
+    rule_slices: tuple[dict[str, Any], ...],
 ) -> EventDocument:
     evidence = []
     for item in data.get("evidence", []):
@@ -293,6 +297,7 @@ def _build_event(
     event_key = f"{signal}|{subject['code']}|{day.isoformat()}|{source_url}"
     digest = hashlib.sha256(event_key.encode("utf-8")).hexdigest()[:8]
     event_id = f"{signal}|{subject['code']}|{day.strftime('%Y%m%d')}|{digest}"
+    effective_date_required = signal in effective_date_signals
     event = EventDocument.model_validate(
         {
             "event_id": event_id,
@@ -311,6 +316,15 @@ def _build_event(
                 "skill_version": "0.1.0",
                 "run_id": run_id,
                 "suggested_signal": data.get("suggested_signal"),
+                "asset_version": asset_version,
+                "rule_id": match_rule_id(
+                    signal,
+                    judgment["macro_direction"],
+                    facts["source_grade"],
+                    effective_date_required,
+                    rule_slices,
+                ),
+                "effective_date_required": effective_date_required,
             },
         }
     )
@@ -356,6 +370,7 @@ async def extract_events(
     errors: list[str] = []
     rejected = 0
     known_event_ids = set(collect_event_ids(output_dir))
+    asset_version = asset_version_for(ontology_path)
 
     for item in items:
         try:
@@ -370,6 +385,8 @@ async def extract_events(
                 allowed_signals,
                 grade_set,
                 effective_date_signals,
+                asset_version=asset_version,
+                rule_slices=assets.rules.slices,
             )
         except (ValidationError, ValueError, TypeError) as exc:
             rejected += 1

@@ -108,10 +108,11 @@ def test_bootstrap_delta_is_deterministic():
 def test_cli_report_excludes_audit_set(tmp_path, capsys):
     ledger = tmp_path / "ledger.jsonl"
     cases = tmp_path / "cases.json"
+    audit_id = "hk_stock_connect_inflow|00700|2026-06-05|audit"
     cases.write_text(
         json.dumps([
             _case("train-1", date(2026, 4, 5)),
-            _case("audit-1", date(2026, 6, 20)),
+            _case(audit_id, date(2026, 6, 20)),
         ]),
         encoding="utf-8",
     )
@@ -135,7 +136,7 @@ def test_cli_report_excludes_audit_set(tmp_path, capsys):
     assert cmd_experience_report(report_args) == 0
     report = json.loads(capsys.readouterr().out)
 
-    assert report["audit"]["event_ids"] == ["audit-1"]
+    assert report["audit"]["event_ids"] == [audit_id]
     assert report["counts"]["valid"] == 1
     assert report["counts"]["candidates"] == 1
     assert report["counts"]["directional"] == 1

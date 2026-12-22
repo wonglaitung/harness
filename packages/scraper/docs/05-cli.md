@@ -277,7 +277,7 @@ harness-scraper replay --manifest experience/manifest.json
 harness-scraper rollback 1 --bundle-root packages/scraper/assets/ontology
 ```
 
-`extract` / `report-ingest` 每次运行写 `experience/manifest.json`（代码 commit、模型、prompt/skill 摘要、工具版本、快照 sha256、gate/本体/规则摘要与事件列表）。`replay` 只用冻结快照与资产重放 gate，不重跑 LLM，检测事件是否漂移；`rollback` 把 `current` 指回指定版本目录（版本不存在返回非 0）。
+`extract` / `report-ingest` 生成的事件在 `provenance` 冻结 `asset_version / rule_id / effective_date_required`；`label-pending` 把 `DecisionContext` 复制进账本（不复算旧版本），`stats.json` / dashboard 展示规则切片 `observing` 统计。评测审计集由显式 `audit_event_ids` + `audit_ratio` 事件哈希永久分桶，验证窗按最新非审计日期滚动。`extract` / `report-ingest` 每次运行写 `experience/manifest.json`（代码 commit、模型、prompt/skill 摘要、工具版本、快照 sha256、gate/本体/规则摘要与事件列表）。`replay` 只用冻结快照与资产重放 gate，不重跑 LLM，检测事件是否漂移；`rollback` 把 `current` 指回指定版本目录（版本不存在返回非 0）。
 
 ### acceptance 命令（Phase 4 验收）
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
 from pathlib import Path
 
 import yaml
@@ -87,17 +86,18 @@ class ReviewConfig(BaseModel):
 class EvalSetsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    cutoffs: list[date] = Field(min_length=1)
     validation_days: int = Field(gt=0)
     boundary_clear_days: int = Field(gt=0)
-    audit_start: date
+    audit_ratio: float = Field(gt=0, lt=1)
+    audit_salt: str = Field(min_length=1)
+    audit_event_ids: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _check_windows(self):
-        if self.cutoffs != sorted(set(self.cutoffs)):
-            raise ValueError("cutoffs must be unique and ascending")
-        if self.audit_start <= self.cutoffs[-1]:
-            raise ValueError("audit_start must be after the last cutoff")
+        if self.boundary_clear_days >= self.validation_days:
+            raise ValueError("boundary_clear_days must be less than validation_days")
+        if len(set(self.audit_event_ids)) != len(self.audit_event_ids):
+            raise ValueError("audit_event_ids must be unique")
         return self
 
 

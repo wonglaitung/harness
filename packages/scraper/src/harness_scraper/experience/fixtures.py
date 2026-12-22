@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from harness_scraper.experience.config import load_gate_config
+from harness_scraper.experience.evalsets import is_audit_event
 from harness_scraper.experience.gate import validate_event
 from harness_scraper.experience.ledger import LabelRecord
 from harness_scraper.experience.models import EventDocument
@@ -169,8 +170,7 @@ def evaluate_fixtures(
                 fixture, actual, config.label_spec.thresholds.invalid_excess
             )
             if record is not None:
-                event_day = date.fromisoformat(fixture.event.facts.event_date)
-                if event_day >= config.eval_sets.audit_start:
+                if is_audit_event(record.event_id, config, include_hash=False):
                     audit_records.append(record)
                 else:
                     eval_records.append(record)

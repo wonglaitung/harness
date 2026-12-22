@@ -12,6 +12,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 from harness_scraper.experience.config import GateConfig, load_gate_config
+from harness_scraper.experience.evalsets import is_audit_event
 from harness_scraper.experience.models import EventDocument
 
 FIELDS = (
@@ -117,6 +118,7 @@ async def run_consistency(
     """按 gate.yaml 冻结夹具 ID 自动跑三模型并落盘输出与 S 报告。"""
     from harness_scraper.experience.agents import _client
     from harness_scraper.experience.assets import directional_grades, load_assets
+    from harness_scraper.experience.bundle import asset_version_for
     from harness_scraper.experience.extract import (
         SYSTEM_PROMPT,
         _build_event,
@@ -130,6 +132,7 @@ async def run_consistency(
     allowed = set(assets.ontology.signals) | set(assets.ontology.alias_index)
     grade_set = directional_grades(assets.ontology)
     asset_prompt, _ = build_asset_prompt(ontology_path, rules_path)
+    asset_version = asset_version_for(ontology_path)
     records = {item.fixture_id: item for item in load_fixtures(fixtures_path)}
     samples = []
     for fixture_id in config.metrics.consistency_fixture_ids:
@@ -138,7 +141,7 @@ async def run_consistency(
             raise ValueError(f"consistency_fixture_missing: {fixture_id}")
         if not record.expected_pass or record.label is None:
             raise ValueError(f"consistency_fixture_invalid: {fixture_id}")
-        if date.fromisoformat(record.event.facts.event_date) >= config.eval_sets.audit_start:
+        if is_audit_event(record.event.event_id, config, include_hash=False):
             raise ValueError(f"consistency_fixture_in_audit: {fixture_id}")
         samples.append(record)
 
@@ -167,6 +170,8 @@ async def run_consistency(
                     allowed,
                     grade_set,
                     assets.ontology.effective_date_signals,
+                    asset_version=asset_version,
+                    rule_slices=assets.rules.slices,
                 )
             except Exception as exc:
                 errors.append(f"{record.fixture_id}|{model}|{type(exc).__name__}")
