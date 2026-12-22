@@ -680,3 +680,63 @@ def test_month_day_evidence_uses_event_year_and_passes_gate(tmp_path):
         event_path, tmp_path / "snapshots", DEFAULT_ONTOLOGY, DEFAULT_RULES, frozenset()
     )
     assert report.ok, report.errors
+
+
+def test_stock_subject_code_is_normalized_and_invalid_rejected(tmp_path):
+    from datetime import date
+
+    from harness_scraper.experience.extract import _build_event
+
+    assets = load_assets(DEFAULT_ONTOLOGY, DEFAULT_RULES)
+    base = {
+        "signal": "hk_stock_connect_inflow",
+        "facts": {
+            "event_date": "2026-12-22",
+            "source_grade": "A",
+            "amount": 850000000,
+            "unit": "HKD",
+        },
+        "judgment": {
+            "direction": "看多",
+            "macro_direction": "pause",
+            "position_cap": 0.3,
+            "horizon": 10,
+            "abstain_reason": None,
+            "rationale": "港股通净流入且来源等级为A，作为右侧确认信号观察。",
+        },
+    }
+    args = (
+        "snap-001",
+        "公告 2026-12-22 港股通净流入 8.5亿港元",
+        date(2026, 12, 22),
+        "https://www.cls.cn/detail/1",
+        "test-model",
+        "run-1",
+        set(assets.ontology.signals),
+        {"A"},
+        frozenset(),
+    )
+    kwargs = {
+        "asset_version": "test",
+        "rule_slices": assets.rules.slices,
+        "alias_index": assets.ontology.alias_index,
+    }
+    event = _build_event(
+        dict(base, subject={"type": "stock", "code": "2513.HK"}), *args, **kwargs
+    )
+    assert event.subject.code == "02513"
+
+    event = _build_event(
+        dict(base, subject={"type": "sector", "code": "半导体"}), *args, **kwargs
+    )
+    assert event.subject.code == "半导体"
+
+    with pytest.raises(ValueError, match="subject_code_invalid:stock"):
+        _build_event(
+            dict(base, subject={"type": "stock", "code": "腾讯"}), *args, **kwargs
+        )
+
+    with pytest.raises(ValueError, match="subject_code_missing:stock"):
+        _build_event(
+            dict(base, subject={"type": "stock", "code": ""}), *args, **kwargs
+        )

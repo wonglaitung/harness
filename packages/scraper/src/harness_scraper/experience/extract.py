@@ -47,6 +47,10 @@ SYSTEM_PROMPT = (
     "sector_resonance/analyst_upgrade/bear_bull_cert/policy_regulatory_easing/"
     "ipo_supply_expansion/earnings_release/share_reduction_placement；"
     "subject.type 只能是 stock/index/sector/policy/institution；"
+    "subject.code 规则：stock 必须是原文可核验的港股代码（可写 02513 或 2513.HK，"
+    "由代码规范化为 5 位数字），缺股票代码的事件不要输出；"
+    "index/sector/policy/institution 填原文中的指数代码或固定简称"
+    "（如 HSTECH/半导体/平台经济），不得为空或臆造；"
     "source_grade 只能是 A/B/C；direction 只能是 看多/看空/观望/待验证；"
     "macro_direction 只能是 hike_unended/pause/cut_cycle；"
     "parser 只能是 amount_regex_v1/date_iso_v1。"
@@ -298,7 +302,12 @@ def _build_event(
         raise ValueError("subject_type_invalid")
     subject_code = str(raw_subject.get("code") or "").strip()
     if not subject_code:
-        raise ValueError("subject_code_missing")
+        raise ValueError(f"subject_code_missing:{subject_type}")
+    if subject_type == "stock":
+        normalized_code = subject_code.upper().removesuffix(".HK").strip()
+        if not normalized_code.isdigit() or len(normalized_code) > 5:
+            raise ValueError("subject_code_invalid:stock")
+        subject_code = normalized_code.zfill(5)
     subject = {"type": subject_type, "code": subject_code}
     signal = _normalize_signal(raw_text, data, allowed_signals)
     if not signal:
