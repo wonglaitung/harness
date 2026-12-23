@@ -274,7 +274,27 @@
 
 ## 2026-12-22 提取
 
+## 2026-12-23 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-23 港股Alpha早盘终裁 — 宏观零增量(5.01%/4.33%/68bp)·否决维持0仓位·红利防御轮动第二日·智谱派发双快照续证·合格左侧=0**
+
+### 新范式/工具
+- **Mistral Discovery — Frontier-Reasoning-on-Academic-Hardware（科学主权：把前沿推理压到单台笔记本）** - https://mistral.ai/news/mistral-discovery/
+
+### 新范式/工具
+- **Needs-Clause Injection — 服务声明即测试接缝（Capability-Declaration-as-Test-Seam）** - https://github.com/anomalyco/blood
+
+### 新范式/工具
+- **Verified ZDR — Evidence-Based Retention Attestation** - https://openrouter.ai/blog/announcements/verified-zdr/
+
+### 新范式/工具
+- **Decision-Model-as-Prefill-Only（决策模型即 prefill 单趟）** - https://www.gradiated.com/library/train-your-own-decision-model/
+
+### 新范式/工具
+- **Tokenizer Prohibition（能力类门禁）— 护栏从「危险行为清单」下沉到「知识类别」** - https://news.ycombinator.com/item?id=50999227
 
 ### 港股分析
 - **2026-12-22 港股Alpha 收市终裁 v8（末次读数补验）— 10Y 5.03%回踩至5.01%（−2bp）· 2Y 4.33%持平 · 利差收窄至68bp（当日最窄）· 解锁条件反而远离 · 合格左侧=0**
