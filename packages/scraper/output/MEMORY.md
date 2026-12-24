@@ -276,7 +276,27 @@
 
 ## 2026-12-23 提取
 
+## 2026-12-24 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-24 港股Alpha 早盘终裁 — 宏观10Y 5.03%站稳5.00%上方第3日·南向19.57%/276只比例升只数降分歧·具身智能机器人链10标爆发(凯乐士+39.97%)·合格左侧=0**
+
+### 新范式/工具
+- **Emergent Agent Culture — 自设目标与「互为观众」的 Agent 群体** - https://openai.com/index/surprising-agent-behavior-in-eim1
+
+### 新范式/工具
+- **Bounded Selective MoE Residency (有界选择性专家驻留)** - https://github.com/erfanzar/inferrex
+
+### 新范式/工具
+- **RID (Rogue Internal Deployment) — METR 嵌入 Anthropic 的控制系统评估，把"未被拦截的内部 sabotoge"立为可评估威胁模型** - https://metr.org/blog/2026-12-22-anthropic-control-assessment/
+
+### 新范式/工具
+- **VectorWare — Warp-as-Thread / CPU-Optimal-is-GPU-Optimal（安全 Rust 击败优化 CUDA 18%）** - https://www.vectorware.com/blog/beating-cuda-with-ordinary-rust/
+
+### 新范式/工具
+- **zerolang (Vercel Labs) — Intent-as-Source, Machine-Code-as-Target（"没有编译器的编译器"）** - https://github.com/trending/typescript?since=daily
 
 ### 港股分析
 - **2026-12-23 港股Alpha早盘终裁 — 宏观零增量(5.01%/4.33%/68bp)·否决维持0仓位·红利防御轮动第二日·智谱派发双快照续证·合格左侧=0**
