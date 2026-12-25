@@ -1,6 +1,0 @@
-time_utc: 2026-12-24T02:13:55Z
-base_url: https://opencode.ai/zen/v1
-model: deepseek-v4.1-flash
-session_header_set: yes
-http_status: 402
-body: {"error":{"type":"invalid_request_error","message":"This model is from OpenCode API, which is billed from your balance, not your Go subscription. Your balance is empty. Switch to an OpenCode Go model, or add balance: https://opencode.ai/console/wrk_01KQ6MD36Q56NNZ4PGYNNZGJ7T/billing?credits=1"},"metadata":{"workspace":"wrk_01KQ6MD36Q56NNZ4PGYNNZGJ7T","source":"balance","action":{"kind":"add_balance","url":"https://opencode.ai/console/wrk_01KQ6MD36Q56NNZ4PGYNNZGJ7T/billing?credits=1"}}}

@@ -278,7 +278,42 @@
 
 ## 2026-12-24 提取
 
+## 2026-12-25 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-25 港股Alpha 终裁 v2（工具恢复补验）— fetch_hkex 恢复返回20只完整量价快照·前收分母倒推确认属12-24半日市口径·成交额缺口补齐·合格左侧=0**
+
+### 港股分析
+- **2026-12-25 港股Alpha 圣诞休市终裁 — 宏观利差回归70bp(2Y转降1bp)·半日市收盘口径确认恒科+0.81%·豪特节能通过聆讯(数据中心能源管理·IPO供给第5记录)·合格左侧=0**
+
+### 新范式/工具
+- **ARIS — Auto-Research-In-Sleep（睡觉时自动研究）+ Cross-Model Review Gate** - https://github.com/trending/python?since=daily
+
+### 新范式/工具
+- **Langlands Lab — Mathematical Lab as Post-Apprenticeship Training Form（数学实验室即后学徒制训练形式）** - https://xenaproject.wordpress.com/2026/12/22/the-langlands-lab/
+
+### 新范式/工具
+- **HN Lab/Model Sentiment Index — 把「评模型」与「评公司」拆成两条不可互推的情感账** - https://www.adriankrebs.ch/hn-lab-sentiment/
+
+### 新范式/工具
+- **OpenAI Control Room + Safety Cases — 训练许可是可执行前置条件（Approval-as-Precondition）**
+
+### 新范式/工具
+- **Qwen4 Harness Adapters — 单个 LoRA 适配器覆盖全部推理档位（Harness-Trained Adapter）**
+
+### 新范式/工具
+- **Neon vs Opus — 行为信号度量（Behavioral Session Signals over Benchmarks）**
+
+### 新范式/工具
+- **Inkling Interaction — Interaction-as-a-Model-Property（交互性写进模型，而非外挂脚手架）** - https://thinkingmachines.ai/news/inkling-interaction/
+
+### 新范式/工具
+- **Anthropic Sandbox Runtime (srt) — Container-Free OS-Level Sandbox + Dual Isolation Model** - https://github.com/anthropics/sandbox-runtime
+
+### 新范式/工具
+- **Neutrino-2 — Intelligence Density (pts/GB) 作为一等指标 + 环形模型 11× 压缩** - https://www.fermionresearch.com/research/neutrino-2/
 
 ### 港股分析
 - **2026-12-24 港股Alpha 早盘终裁 — 宏观10Y 5.03%站稳5.00%上方第3日·南向19.57%/276只比例升只数降分歧·具身智能机器人链10标爆发(凯乐士+39.97%)·合格左侧=0**
