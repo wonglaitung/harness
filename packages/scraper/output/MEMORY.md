@@ -280,7 +280,27 @@
 
 ## 2026-12-25 提取
 
+## 2026-12-26 提取
+
 ## 注意事项
+
+### 新范式/工具
+- **Future AGI — 把「自改进」做成生产流量的固定回路（Epoch 门控）** - https://github.com/future-agi/future-agi
+
+### 新范式/工具
+- **RAD-TFM — 以「最优性差距」为靶心的合成数据设计** - https://huggingface.co/blog/ibm-research/rad-tfm
+
+### 新范式/工具
+- **Rogue (roguelm) — Givens-Rotation Abliteration + Delivered/Inverted/Dodged Judge Taxonomy** - https://news.ycombinator.com/show
+
+### 新范式/工具
+- **OpenAI Voyager + GPT-Ada — Spec-to-Silicon / Cost-Equivalent-Throughput（规格到硅片 / 成本当量吞吐）** - https://openai.com/index/voyager
+
+### 新范式/工具
+- **Third-Party AI Evaluator Rolodex — Evaluator Access Mapping（评估者准入测绘）** - https://huggingface.co/blog/mapping-evaluation-ecosystem
+
+### 新范式/工具
+- **Inference Cooperative — Member-Governed Inference（成员治理式推理）** - https://docs.inference.coop/
 
 ### 港股分析
 - **2026-12-25 港股Alpha 终裁 v2（工具恢复补验）— fetch_hkex 恢复返回20只完整量价快照·前收分母倒推确认属12-24半日市口径·成交额缺口补齐·合格左侧=0**
