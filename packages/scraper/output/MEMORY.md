@@ -282,7 +282,21 @@
 
 ## 2026-12-26 提取
 
+## 2026-12-27 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-27 港股Alpha 周度终裁 v2（数值回填纠错）— 曦华科技备案原文含发行21,191,600股+全流通104,422,410股(4.93倍新增发行)·推翻v1「缺发行规模」标注·仓位上限0%·合格左侧=0**
+
+### 港股分析
+- **2026-12-27 港股 Alpha 周度终裁 — 宏观零增量(5.03%/4.33%/70bp)·南向全周净卖13.16亿首获方向读数·合格左侧=0**
+
+### 新范式/工具
+- **Laptop-Class Capability Diffusion Lag（笔记本级能力扩散滞后 ≈ 11 个月）** - https://epoch.ai/data-insights/laptop-open-models-eci-gap
+
+### 新范式/工具
+- **Superintelligence 1 — Block Attention Residuals (Block AttnRes)** - https://news.ycombinator.com/item?id=Superintelligence-1 (HN 219 points, 2026-12-25)
 
 ### 新范式/工具
 - **Future AGI — 把「自改进」做成生产流量的固定回路（Epoch 门控）** - https://github.com/future-agi/future-agi
