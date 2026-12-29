@@ -284,7 +284,24 @@
 
 ## 2026-12-27 提取
 
+## 2026-12-29 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-29 港股Alpha早盘终裁 — 10Y 5.04%利差走阔至73bp·医药链麦科+61.95%与AI应用链同日共振·金管局贴现窗口353亿创1998年有记录最高·合格左侧=0**
+
+### 新范式/工具
+- **Agent Sprite Forge — Measure-and-Mend Generation Pipeline + Paint-Role Routing（测量-修补式生成管线 / 画工分派）** - https://github.com/0x0funky/agent-sprite-forge
+
+### 新范式/工具
+- **DeClaude — Accountability Ledger as Community Infrastructure（问责台账即社区基础设施）** - https://de-claude.net/accountability
+
+### 新范式/工具
+- **Umber Finch Check — Residual-Evidence Ladder for Hidden Device Checks（残留物取证阶梯：用本地文件反推「隐藏模块跑到了第几步」）** - https://github.com/LayoutXML/Umber-Finch-check
+
+### 新范式/工具
+- **Lusor — 云端真机群即 Agent 端点 + 确定性脚本/AI 回退双模**
 
 ### 港股分析
 - **2026-12-27 港股Alpha 周度终裁 v2（数值回填纠错）— 曦华科技备案原文含发行21,191,600股+全流通104,422,410股(4.93倍新增发行)·推翻v1「缺发行规模」标注·仓位上限0%·合格左侧=0**
