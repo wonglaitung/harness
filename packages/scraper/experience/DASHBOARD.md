@@ -50,10 +50,10 @@
 ## 运行验收（最近 3 次）
 
 - 状态：未达标
-- 候选 / 接受：44 / 12
+- 候选 / 接受：43 / 17
 - 打标签：0；晋升草稿：0；晋升 ok/failed：0 / 0
 - 统计非空：否（signals 0）
-- 错误码：{'abstain_reason_missing': 1, 'event_schema_invalid': 7, 'evidence_not_in_snapshot': 1, 'evidence_value_mismatch': 1}
+- 错误码：{'abstain_reason_missing': 1, 'event_schema_invalid': 5, 'evidence_not_in_snapshot': 1, 'evidence_value_mismatch': 1}
 - 缺口：{'field_unmapped/open': 2, 'gate_rejection/open': 4, 'gate_rejection/rejected': 9}
 
 ## 版本状态
