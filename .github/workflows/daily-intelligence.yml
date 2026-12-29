@@ -39,6 +39,7 @@ jobs:
   scrape-and-send:
     if: ${{ github.event_name == 'schedule' || github.event.inputs.mode != 'flywheel' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 110
     env:
       TZ: Asia/Hong_Kong
     steps:
@@ -121,10 +122,11 @@ jobs:
 
     - name: Run AI intelligence scraper (Goal-Driven)
       if: ${{ github.event.inputs.skill == 'all' || github.event.inputs.skill == 'ai-intelligence' || github.event.inputs.skill == '' }}
+      timeout-minutes: 35
       run: |
         echo "=== Running AI Intelligence (Goal-Driven) ==="
         set +e
-        uv run python packages/scraper/scripts/run_goal.py --skill ai-intelligence --max-iterations ${{ github.event.inputs.max_iterations || '25' }} --timeout 1800 --max-context-resets 1 > /tmp/ai_intelligence.log 2>&1
+        timeout --signal=TERM --kill-after=20s 1900s uv run python packages/scraper/scripts/run_goal.py --skill ai-intelligence --max-iterations ${{ github.event.inputs.max_iterations || '25' }} --timeout 1800 --max-context-resets 1 > /tmp/ai_intelligence.log 2>&1
         rc=$?
         if [ "$rc" -ne 0 ]; then
           mkdir -p packages/scraper/output/diagnostics
@@ -139,12 +141,13 @@ jobs:
 
     - name: Run HK stocks scraper (Goal-Driven)
       if: ${{ github.event.inputs.skill == 'all' || github.event.inputs.skill == 'hk-stocks-alpha' || github.event.inputs.skill == '' }}
+      timeout-minutes: 65
       env:
         HARNESS_SNAPSHOT_DIR: packages/scraper/experience/snapshots/tool
       run: |
         echo "=== Running HK Stocks Alpha (Goal-Driven) ==="
         set +e
-        uv run python packages/scraper/scripts/run_goal.py --skill hk-stocks-alpha --max-iterations ${{ github.event.inputs.max_iterations || '30' }} --timeout 3600 --max-context-resets 2 > /tmp/hk_stocks.log 2>&1
+        timeout --signal=TERM --kill-after=20s 3700s uv run python packages/scraper/scripts/run_goal.py --skill hk-stocks-alpha --max-iterations ${{ github.event.inputs.max_iterations || '30' }} --timeout 3600 --max-context-resets 2 > /tmp/hk_stocks.log 2>&1
         rc=$?
         if [ "$rc" -ne 0 ]; then
           mkdir -p packages/scraper/output/diagnostics
@@ -205,6 +208,7 @@ jobs:
     needs: scrape-and-send
     if: ${{ always() && (github.event_name == 'schedule' || github.event.inputs.mode != 'scrape') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       TZ: Asia/Hong_Kong
     steps:
