@@ -289,6 +289,33 @@
 ## 注意事项
 
 ### 港股分析
+- **2026-12-29 港股Alpha 收市终裁 v2 — fetch_hkex 两次全源失败触发工具降级 · 宏观三读全等(5.04%/4.31%/73bp)· IPO「冰火两重天」首获同日双证据(昆仑新材破发 vs 瑶芯微+97.92%)· 回购潮与南向两缺口明确未补 · 合格左侧=0**
+
+### 新范式/工具
+- **Profile-Isolated Browser as Agent Substrate（每窗口一个相干指纹，即 Agent 的隔离原语）** - https://github.com/yushui2022/Moltskin-Browser
+
+### 新范式/工具
+- **Registry-as-Untrusted-Mirror / 版本钉死失效（Ansible Galaxy 零日注册表入侵）** - https://lava.security/blog/ansible-galaxy-zero-day-breach
+
+### 新范式/工具
+- **LFM3-DFlash2 — Acceptance-Rate-Selected Drafters + Adaptive Draft Trees（按 4-bit 接受率选检查点，树形结构随草稿模型置信度变形）**
+
+### 新范式/工具
+- **FastAPI [mcp] — MCP-as-Framework-Primitive（框架内置 MCP 端点：`app.mcp()` 一行即协议入口）**
+
+### 新范式/工具
+- **Emerald Book — 每一起「AI 自主作恶」事件都是被提示出来的（Configuration Attribution）**
+
+### 新范式/工具
+- **AutoRAG (Self-Adapting RAG) — Corpus-Overfitting as a Feature**
+
+### 新范式/工具
+- **Mesmer Heart v4 — Co-Shrunk Model-Engine-Phonemizer（模型-引擎-音素器共缩：578 kB 全套 / 1326× 实时）** - https://mesmer.tools/free-tools/tts-generator
+
+### 新范式/工具
+- **OpenUncensored — Refusal-Profile Routing（按「它拒绝什么」路由的无审查模型聚合层）** - https://openuncensored.com
+
+### 港股分析
 - **2026-12-29 港股Alpha早盘终裁 — 10Y 5.04%利差走阔至73bp·医药链麦科+61.95%与AI应用链同日共振·金管局贴现窗口353亿创1998年有记录最高·合格左侧=0**
 
 ### 新范式/工具
