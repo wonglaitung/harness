@@ -296,3 +296,19 @@ def test_tool_snapshot_meta_is_readable_by_gate(tmp_path, monkeypatch):
     text, check = _load_snapshot(snapshot_id, tmp_path / "snapshots")
     assert check.passed
     assert text == SNAPSHOT_TEXT
+
+
+def test_blocking_daemon_timeout_does_not_block():
+    import asyncio
+    import time
+
+    from harness_scraper.tools.blocking import run_blocking_daemon
+
+    start = time.monotonic()
+    try:
+        asyncio.run(run_blocking_daemon(time.sleep, 0.2, timeout=0.01))
+    except TimeoutError:
+        pass
+    else:
+        raise AssertionError("expected timeout")
+    assert time.monotonic() - start < 0.15

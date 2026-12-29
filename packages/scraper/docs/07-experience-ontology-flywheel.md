@@ -295,9 +295,9 @@ slices:
 ### 6.1 已实现并验证
 
 - 核心实现：事件契约、额度 gate、11 信号/关系/Transmission、冲突裁决、引用闭合、永久审计分桶、滚动前向、`DecisionContext`、4 个规则切片 observing、版本目录/回退、manifest/replay、缺口状态机与自动晋升、按需三模型 S、看板/验收。
-- 本地：`pytest packages/scraper/tests -q` **92/92**、相关 ruff 通过。
+- 本地：`pytest packages/scraper/tests -q` **93/93**、相关 ruff 通过。
 - CI：`workflow_dispatch` 运行 `51075656373` **success**；最近一次运行 `extract` 接受 4/5、`report-ingest` 接受 6/12，已落 6 个报告事件；`label-pending` 扫描 10 个新事件待 T+10；无诊断日志。
-- 已修复的真实问题：工具快照 `tool/session_id` meta 兼容（`snapshot_unreadable`）、月-日证据 `date_month_day_v1`、主体代码规范化、金额 `M/B/K` 与千分位、`ValidationError` 可观测详情、SDK 截断响应仍执行 `tool_calls`。
+- 已修复的真实问题：工具快照 `tool/session_id` meta 兼容（`snapshot_unreadable`）、月-日证据 `date_month_day_v1`、主体代码规范化、金额 `M/B/K` 与千分位、`ValidationError` 可观测详情、SDK 截断响应仍执行 `tool_calls`；阻塞抓取改为 daemon 线程 + 显式超时，避免挂起请求在 `asyncio.run` 退出时阻塞进程（曾导致 Action 6 小时被取消）。
 
 ### 6.2 当前数据状态与残余风险
 
@@ -305,7 +305,7 @@ slices:
 - 样本门槛：信号级 `verified` 与将来规则级均需 **≥30 `valid`**（当前真实样本 0）；低频信号只观察，禁止降门槛。
 - 规则级经验只有观测/占位：`experience.status=unverified`，`rule_id` 目前只用于归因；无真实数据前不自动改阈值或硬约束。
 - 已知例外：无候选的 `alias_unmapped` 缺口仍保持 open；`field_unmapped` 依赖后续标签/任务；schema 错误只进运行指标不入池。
-- 运维缺口：`fetch_financial_news` 显式超时未补；流式实时看板未做；真实长周期统计功效待验证。
+- 运维缺口：流式实时看板未做；真实长周期统计功效待验证；Action 抓取步骤已加外层/步骤超时，避免无限挂起。
 - 复杂主体关系/知识图谱明确不做；仅当 gate 有具体需要时才加窄关系。
 
 ## 7. 演进路线：信号级经验 → 规则级经验
@@ -357,7 +357,7 @@ slices:
 | 资源释放 | 满足 | 文件上下文管理；版本/JSONL 原子替换 |
 | 避免竞态 | **部分满足** | 单机定时 CLI 为主，版本切换用原子符号链接；**风险**：多写者手工改 YAML 可能丢更新；**缓解**：版本目录写入/回退，避免手工绕过 |
 | 写操作幂等 | 满足 | `event_id/patch_id/gap_id` 派生；重复消费一致；`current` 同版本为空操作 |
-| 重试退避 | **部分满足** | LLM/价格/抓取已有重试与上限；`fetch_financial_news` 显式超时未补，待统一超时与错误记录 |
+| 重试退避 | **部分满足** | LLM/价格/抓取已有重试与上限；阻塞抓取使用 daemon 线程 + 超时，挂起线程不再阻塞进程退出 |
 
 ## 9. A–H 防翻车清单映射
 
@@ -367,7 +367,7 @@ slices:
 | B 边界与权限 | 工具白名单、资产 schema、gate 保护版本指针 | 提案/审查工具集显式收窄 |
 | C 校验过滤 | 格式/事实/逻辑/防作弊 gate 代码裁决 | 规则语义正确性靠负例、独立审查、审计集 |
 | D 交付对账 | 字段↔快照逐字/逐值对账；无来源进 unmapped | 转述类新闻溯源失败率偏高，按来源降级 |
-| E 韧性 | 超时/重试上限/熔断/工具降级 | 新闻工具超时待补 |
+| E 韧性 | 超时/重试上限/熔断/工具降级；daemon 阻塞调用不阻塞退出 | 流式实时看板待补 |
 | F 可观测 | 看板 + 运行验收 + S/指标/缺口状态 | 实时流式看板未做 |
 | G 人机协同 | 自动优先，版本+diff+manifest 留痕，审计冻结 | 自动合入靠 gate/rollback；禁止绕过 gate 手工改 |
 | H 多 Agent | 单 Agent SDK；提案/审查是同一 Agent 不同 run | 非目标：多 Agent 治理 |

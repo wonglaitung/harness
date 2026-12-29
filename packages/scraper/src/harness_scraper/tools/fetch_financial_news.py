@@ -8,7 +8,6 @@ Uses stable, community-maintained data sources:
 This is production-ready and avoids fragile commercial API scraping.
 """
 
-import asyncio
 import logging
 from datetime import datetime
 from typing import Any
@@ -18,6 +17,7 @@ from harness.tools.base import Tool, ToolContext
 from harness.types import ToolResult
 
 from harness_scraper.experience.tool_snapshots import save_tool_snapshot
+from harness_scraper.tools.blocking import run_blocking_daemon
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +32,7 @@ class FetchFinancialNewsTool(Tool):
 
     capability = "read"
     idempotent = True
+    timeout = 120.0
 
     @property
     def name(self) -> str:
@@ -120,11 +121,8 @@ class FetchFinancialNewsTool(Tool):
 
     async def _fetch_cailian(self, keywords: list[str], limit: int) -> list[dict]:
         """Fetch news from East Money via AkShare."""
-        loop = asyncio.get_running_loop()
-
         try:
-            # Run AkShare in thread pool
-            df = await loop.run_in_executor(None, self._get_financial_news)
+            df = await run_blocking_daemon(self._get_financial_news, timeout=60.0)
 
             if df.empty:
                 logger.warning("Financial news returned empty data")
@@ -175,10 +173,8 @@ class FetchFinancialNewsTool(Tool):
 
     async def _fetch_macro_rates(self) -> dict | None:
         """Fetch US macro rates (Treasury yields) via yfinance."""
-        loop = asyncio.get_running_loop()
-
         try:
-            rates = await loop.run_in_executor(None, self._get_us_rates)
+            rates = await run_blocking_daemon(self._get_us_rates, timeout=30.0)
 
             if not rates:
                 return None

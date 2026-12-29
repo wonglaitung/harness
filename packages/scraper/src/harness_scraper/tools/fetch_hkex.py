@@ -20,6 +20,7 @@ from harness.tools.base import Tool, ToolContext
 from harness.types import ToolResult
 
 from harness_scraper.experience.tool_snapshots import save_tool_snapshot
+from harness_scraper.tools.blocking import run_blocking_daemon
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,7 @@ DEFAULT_LIMIT = 20
 
 MAX_ATTEMPTS_PER_SOURCE = 2
 SOURCE_BACKOFF_SECONDS = 1.0
+SOURCE_TIMEOUT_SECONDS = 30.0
 SOURCES = ("stock_hk_spot_em", "stock_hk_main_board_spot_em", "stock_hk_spot")
 REQUIRED_COLUMNS = ("代码", "名称", "最新价", "涨跌幅", "成交额")
 
@@ -158,7 +160,6 @@ class FetchHKEXTool(Tool):
         focus_codes: list[str],
         limit: int,
     ) -> list[dict]:
-        loop = asyncio.get_running_loop()
         errors: list[str] = []
         df = pd.DataFrame()
 
@@ -166,7 +167,11 @@ class FetchHKEXTool(Tool):
             for attempt in range(MAX_ATTEMPTS_PER_SOURCE):
                 candidate: pd.DataFrame | None = None
                 try:
-                    raw = await loop.run_in_executor(None, self._get_hk_spot_data, source)
+                    raw = await run_blocking_daemon(
+                        self._get_hk_spot_data,
+                        source,
+                        timeout=SOURCE_TIMEOUT_SECONDS,
+                    )
                     candidate = self._normalize_columns(raw)
                 except Exception as e:
                     errors.append(f"{source}: {type(e).__name__}: {e}")
