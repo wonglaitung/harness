@@ -627,7 +627,7 @@ CI 工作流会发送两封邮件：
 1. **AI 情报日报** - 包含 `ai/` 目录下的 One-Pagers
 2. **港股异动日报** - 包含 `stocks/` 目录下的 One-Pagers
 
-邮件使用 HTML 格式，支持 Markdown 渲染（表格、列表、链接）；发送前由 `harness_scraper.glossary` 根据正文实际出现的英文缩写与本体英文 ID 自动在顶部附加「术语说明」（HN/MCP/LLM/RAG/MoE/HSI/HSTECH/IPO/ETF/10Y/bp 等，以及 `sector_resonance`、`eval_verification` 等本体 ID 的中文名称），AI 与港股两封邮件共用同一份术语表；技能规范也要求正文优先写中文名、首次出现用「中文名（缩写/ID）」。
+邮件使用 HTML 格式，支持 Markdown 渲染（表格、列表、链接）；AI 邮件开头先由 `ai_trends` 生成中文「AI 趋势概览」；发送前由 `harness_scraper.glossary` 本地化本体英文 ID 并在正文/概览之后附加「术语说明」（股票邮件放在正文之后，不放最前）（HN/MCP/LLM/RAG/MoE/HSI/HSTECH/IPO/ETF/10Y/bp 等），AI 与港股两封邮件共用同一份术语表；技能规范也要求正文优先写中文名、首次出现用「中文名（缩写/ID）」。
 
 ## 下一步
 

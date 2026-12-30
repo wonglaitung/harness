@@ -295,7 +295,7 @@ slices:
 ### 6.1 已实现并验证
 
 - 核心实现：事件契约、额度 gate、11 信号/关系/Transmission、冲突裁决、引用闭合、永久审计分桶、滚动前向、`DecisionContext`、4 个规则切片 observing、版本目录/回退、manifest/replay、缺口状态机与自动晋升、按需三模型 S、看板/验收。
-- 本地：`pytest packages/scraper/tests -q` **93/93**、相关 ruff 通过。
+- 本地：`pytest packages/scraper/tests -q` **99/99**、相关 ruff 通过。
 - CI：`workflow_dispatch` 运行 `51075656373` **success**；最近一次运行 `extract` 接受 4/5、`report-ingest` 接受 6/12，已落 6 个报告事件；`label-pending` 扫描 10 个新事件待 T+10；无诊断日志。
 - 已修复的真实问题：工具快照 `tool/session_id` meta 兼容（`snapshot_unreadable`）、月-日证据 `date_month_day_v1`、主体代码规范化、金额 `M/B/K` 与千分位、`ValidationError` 可观测详情、SDK 截断响应仍执行 `tool_calls`；阻塞抓取改为 daemon 线程 + 显式超时，避免挂起请求在 `asyncio.run` 退出时阻塞进程（曾导致 Action 6 小时被取消）。
 

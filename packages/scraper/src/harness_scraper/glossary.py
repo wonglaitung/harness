@@ -84,8 +84,8 @@ def localize_ontology_ids(content: str) -> str:
     return content
 
 
-def annotate_abbreviations(content: str) -> str:
-    """本地化本体 ID，并在正文前添加实际出现的英文缩写说明。"""
+def abbreviation_section(content: str) -> str:
+    """返回实际出现的英文缩写说明块；无缩写返回空串。"""
     content = localize_ontology_ids(content)
     found: list[tuple[str, str]] = []
     seen: set[str] = set()
@@ -96,8 +96,16 @@ def annotate_abbreviations(content: str) -> str:
             found.append((label, explanation))
             seen.add(label)
     if not found:
-        return content
+        return ""
     lines = ["## 术语说明", ""]
     lines.extend(f"- **{label}**：{explanation}" for label, explanation in found)
-    lines.extend(["", "---", ""])
-    return "\n".join(lines) + content
+    return "\n".join(lines)
+
+
+def annotate_abbreviations(content: str) -> str:
+    """本地化本体 ID，并在正文后附加实际出现的英文缩写说明。"""
+    content = localize_ontology_ids(content)
+    section = abbreviation_section(content)
+    if not section:
+        return content
+    return content + "\n\n---\n\n" + section

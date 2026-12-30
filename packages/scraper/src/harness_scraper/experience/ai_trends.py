@@ -394,6 +394,57 @@ def render_ai_trend_report(report: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def render_ai_trend_overview(report: dict[str, Any]) -> str:
+    """给每日 AI 邮件开头的简短趋势概览（全中文展示）。"""
+    if report["counts"]["current_reports"] == 0:
+        return ""
+    as_of = date.fromisoformat(report["as_of"])
+    start = as_of - timedelta(days=report["window"]["current_days"] - 1)
+    lines = [
+        f"## AI 趋势概览（近 {report['window']['current_days']} 天）",
+        "",
+        f"> 经验窗口：{start.isoformat()} ~ {report['as_of']}｜"
+        f"本期报告 {report['counts']['current_reports']} 篇｜"
+        f"新范式 {report['counts']['new_paradigm_current']} 篇｜"
+        f"上期报告 {report['counts']['previous_reports']} 篇",
+        "",
+    ]
+    rising = [
+        row
+        for row in report["trends"]
+        if row["state"] in {"rising", "emerging"} and row["current_reports"] > 0
+    ][:3]
+    others = [
+        row
+        for row in report["trends"]
+        if row["current_reports"] > 0 and row not in rising
+    ][:3]
+    if rising:
+        lines += ["### 升温趋势"]
+        for row in rising:
+            lines.append(
+                f"- {row['name']}：{row['current_reports']} 篇"
+                f"（上期 {row['previous_reports']}，占比 {row['share_delta']:+.2f}，"
+                f"新范式 {row['new_paradigm']}）"
+            )
+        lines.append("")
+    if others:
+        lines += ["### 平稳 / 降温趋势"]
+        for row in others:
+            lines.append(
+                f"- {row['name']}：{row['current_reports']} 篇"
+                f"（上期 {row['previous_reports']}，占比 {row['share_delta']:+.2f}）"
+            )
+        lines.append("")
+    if report["top_reports"]:
+        lines += ["### 本期代表报告"]
+        for item in report["top_reports"][:3]:
+            status = _STATUS_LABELS.get(item["status"], item["status"])
+            lines.append(f"- {item['date']} {item['title']}（{status}）")
+        lines += ["", "> 单篇报告末尾「趋势归属」说明与上述趋势的关系；完整明细见 AI_TRENDS.md。"]
+    return "\n".join(lines)
+
+
 def _public_report(report: dict[str, Any]) -> dict[str, Any]:
     """面向展示的统计不输出 ontology 英文 ID，只保留中文名。"""
     public = dict(report)

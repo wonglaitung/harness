@@ -24,7 +24,11 @@ from email.mime.multipart import MIMEMultipart
 from pathlib import Path
 from typing import Optional
 
-from harness_scraper.glossary import annotate_abbreviations
+from harness_scraper.experience.ai_trends import (
+    analyze_ai_trends,
+    render_ai_trend_overview,
+)
+from harness_scraper.glossary import abbreviation_section, localize_ontology_ids
 
 # Default output directory for One-Pagers
 DEFAULT_OUTPUT_DIR = Path(__file__).parent.parent / "output"
@@ -268,6 +272,33 @@ def send_email(
         return False
 
 
+def compose_ai_email(trend_overview: str, reports_content: str) -> str:
+    """AI 邮件顺序：趋势概览 → 术语说明 → 报告正文。"""
+    reports_content = localize_ontology_ids(reports_content)
+    section = abbreviation_section((trend_overview + "\n" + reports_content).strip())
+    blocks = []
+    if trend_overview:
+        blocks.append(trend_overview)
+        if section:
+            blocks.append(section)
+        blocks.append(reports_content)
+    else:
+        if reports_content:
+            blocks.append(reports_content)
+        if section:
+            blocks.append(section)
+    return "\n\n---\n\n".join(block for block in blocks if block)
+
+
+def compose_stock_email(reports_content: str) -> str:
+    """股票邮件顺序：报告正文 → 术语说明（不放最前）。"""
+    reports_content = localize_ontology_ids(reports_content)
+    section = abbreviation_section(reports_content)
+    if section:
+        return reports_content + "\n\n---\n\n" + section
+    return reports_content
+
+
 def send_daily_emails(dry_run: bool = False) -> dict:
     """Send daily intelligence emails"""
     today = datetime.now().strftime("%Y-%m-%d")
@@ -280,7 +311,19 @@ def send_daily_emails(dry_run: bool = False) -> dict:
 
     # 1. AI Intelligence Email
     ai_dir = base_dir / "ai"
-    ai_content = annotate_abbreviations(collect_markdown_files(ai_dir))
+    ai_reports = collect_markdown_files(ai_dir)
+    ai_overview = ""
+    if ai_reports:
+        try:
+            ai_report = analyze_ai_trends(
+                Path(__file__).parent.parent / "ontology" / "ai_trends.yaml",
+                DEFAULT_OUTPUT_DIR,
+                datetime.strptime(today, "%Y-%m-%d").date(),
+            )
+            ai_overview = render_ai_trend_overview(ai_report)
+        except Exception as exc:
+            logging.warning("AI trend overview skipped: %s", exc)
+    ai_content = compose_ai_email(ai_overview, ai_reports)
 
     if ai_content:
         print(f"\n=== Sending AI Intelligence Email ===")
@@ -297,7 +340,7 @@ def send_daily_emails(dry_run: bool = False) -> dict:
 
     # 2. HK Stocks Email
     stocks_dir = base_dir / "stocks"
-    stocks_content = annotate_abbreviations(collect_markdown_files(stocks_dir))
+    stocks_content = compose_stock_email(collect_markdown_files(stocks_dir))
 
     if stocks_content:
         print(f"\n=== Sending HK Stocks Email ===")

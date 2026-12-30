@@ -11,6 +11,7 @@ from harness_scraper.experience.ai_trends import (
     analyze_ai_trends,
     build_ai_asset_prompt,
     load_ai_ontology,
+    render_ai_trend_overview,
     render_ai_trend_report,
     write_ai_trend_report,
 )
@@ -142,3 +143,39 @@ def test_email_abbreviation_glossary_is_conditional():
     assert "**GPU**" not in annotated
     plain = "# 只有中文的标题\n\n没有缩写。"
     assert annotate_abbreviations(plain) == plain
+
+
+def test_ai_trend_overview_is_chinese_and_compact(tmp_path):
+    ontology = _write_ontology(tmp_path / "ai_trends.yaml")
+    reports = tmp_path / "output"
+    _write_report(reports, "2026-01-02", "alpha", "Agent Runtime", "agent runtime 沙箱")
+    report = analyze_ai_trends(ontology, reports, date(2026, 1, 3))
+    overview = render_ai_trend_overview(report)
+    assert "## AI 趋势概览" in overview
+    assert "运行时" in overview
+    assert "agent_runtime" not in overview
+    assert "rising" not in overview
+    assert "本期代表报告" in overview
+
+
+def test_email_composition_order_and_no_ids():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "send_intelligence_email", "packages/scraper/scripts/send_intelligence_email.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    overview = "## AI 趋势概览\n\n- 运行时：1 篇"
+    reports = "# 报告\n\nHN 讨论 sector_resonance"
+    ai_mail = module.compose_ai_email(overview, reports)
+    assert ai_mail.index("AI 趋势概览") < ai_mail.index("## 术语说明") < ai_mail.index("# 报告")
+    assert "sector_resonance" not in ai_mail
+    assert "板块全线共振" in ai_mail
+
+    stock_mail = module.compose_stock_email("# 报告\n\nEval 与 sector_resonance")
+    assert stock_mail.startswith("# 报告")
+    assert stock_mail.index("# 报告") < stock_mail.index("## 术语说明")
+    assert "sector_resonance" not in stock_mail
+    assert "板块全线共振" in stock_mail
