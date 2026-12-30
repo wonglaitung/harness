@@ -48,6 +48,11 @@ from harness_scraper.config import create_default_config_file, load_config
 from harness_scraper.experience import emit_gate_event, validate_event
 from harness_scraper.experience.acceptance import summarize_acceptance
 from harness_scraper.experience.agents import propose_patch_with_llm, review_patch_with_llm
+from harness_scraper.experience.ai_trends import (
+    analyze_ai_trends,
+    state_label,
+    write_ai_trend_report,
+)
 from harness_scraper.experience.bundle import DEFAULT_BUNDLE_ROOT, current_assets
 from harness_scraper.experience.capture import capture_gaps
 from harness_scraper.experience.config import load_gate_config
@@ -108,6 +113,9 @@ DEFAULT_MANIFEST = SCRAPER_ROOT / "experience" / "manifest.json"
 DEFAULT_RUN_METRICS = SCRAPER_ROOT / "experience" / "run_metrics.jsonl"
 DEFAULT_CONSISTENCY = SCRAPER_ROOT / "experience" / "consistency.json"
 DEFAULT_CONSISTENCY_OUTPUTS = SCRAPER_ROOT / "experience" / "consistency_outputs.json"
+DEFAULT_AI_TRENDS_ONTOLOGY = SCRAPER_ROOT / "ontology" / "ai_trends.yaml"
+DEFAULT_AI_TRENDS = SCRAPER_ROOT / "experience" / "AI_TRENDS.md"
+DEFAULT_AI_TRENDS_STATS = SCRAPER_ROOT / "experience" / "ai_trend_stats.json"
 
 
 def _resolved_assets(args) -> tuple[str, str, str]:
@@ -747,6 +755,41 @@ def cmd_label_pending(args):
     return 0
 
 
+def cmd_ai_trends(args):
+    """Aggregate AI reports against trend ontology and write trend experience."""
+    as_of = date.fromisoformat(args.today) if args.today else date.today()
+    report = analyze_ai_trends(
+        Path(args.ontology),
+        Path(args.reports_dir),
+        as_of,
+        window_days=args.window_days,
+        previous_days=args.previous_days,
+    )
+    write_ai_trend_report(report, Path(args.out), Path(args.stats))
+    print(
+        json.dumps(
+            {
+                "as_of": report["as_of"],
+                "counts": report["counts"],
+                "top_trends": [
+                    {
+                        "name": row["name"],
+                        "state": state_label(row["state"]),
+                        "current_reports": row["current_reports"],
+                        "previous_reports": row["previous_reports"],
+                    }
+                    for row in report["trends"][:5]
+                ],
+                "markdown": str(args.out),
+                "stats": str(args.stats),
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
 def cmd_dashboard(args):
     """Render a read-only Markdown dashboard from experience artifacts."""
     _, _, config_path = _resolved_assets(args)
@@ -1096,6 +1139,18 @@ def main():
     experience_parser.set_defaults(func=cmd_refresh_experience)
 
     # dashboard command
+    ai_trends_parser = subparsers.add_parser(
+        "ai-trends", help="Aggregate AI reports into trend experience"
+    )
+    ai_trends_parser.add_argument("--reports-dir", default=str(DEFAULT_OUTPUT_DIR))
+    ai_trends_parser.add_argument("--ontology", default=str(DEFAULT_AI_TRENDS_ONTOLOGY))
+    ai_trends_parser.add_argument("--today", default=None, help="ISO date (default: today)")
+    ai_trends_parser.add_argument("--window-days", type=int, default=None)
+    ai_trends_parser.add_argument("--previous-days", type=int, default=None)
+    ai_trends_parser.add_argument("--out", default=str(DEFAULT_AI_TRENDS))
+    ai_trends_parser.add_argument("--stats", default=str(DEFAULT_AI_TRENDS_STATS))
+    ai_trends_parser.set_defaults(func=cmd_ai_trends)
+
     dashboard_parser = subparsers.add_parser("dashboard", help="Render Markdown dashboard")
     dashboard_parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
     dashboard_parser.add_argument("--consistency", default=str(DEFAULT_CONSISTENCY))

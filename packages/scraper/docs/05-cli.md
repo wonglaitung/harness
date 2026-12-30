@@ -309,6 +309,14 @@ harness-scraper label-pending             # 默认读取 experience/consistency.
 
 `outputs.json` 是 `{model, fixture_id, event}` 数组；`eval/gate.yaml` 的 `metrics.consistency_models` 锁定固定模型集，只有三个模型都在且固定字段（含 `abstain_reason`、`links`、`conflicts`）完全一致、理由非空且 ≥20 字的样本才计为一致。`consistency-run` 按 `metrics.consistency_fixture_ids` 冻结的非审计正例 ID 调三模型并经同一抽取归一化后写 `experience/consistency_outputs.json` 与 `experience/consistency.json`；`label-pending --auto-promote` 仅在有候选 job 且未给显式 S 时自动运行 `consistency-run` 并落盘；无候选时读取既有 `experience/consistency.json`（可用 `--consistency-file` / `--consistency` 显式覆盖），缺失按 0.0 fail-closed。
 
+### ai-trends 命令（AI 趋势经验）
+
+```bash
+harness-scraper ai-trends --today 2026-12-29
+```
+
+读取 `output/*/ai/*.md` 与 `ontology/ai_trends.yaml`，按当前/上一窗口聚合趋势经验，写 `experience/AI_TRENDS.md` 与 `experience/ai_trend_stats.json`；`run_goal.py --skill ai-intelligence` 自动把本体与趋势摘要注入生成 prompt，AI 报告需写 `## 趋势归属`。详见 `08-ai-trends.md`。
+
 ### dashboard 命令（只读看板）
 
 ```bash
@@ -619,7 +627,7 @@ CI 工作流会发送两封邮件：
 1. **AI 情报日报** - 包含 `ai/` 目录下的 One-Pagers
 2. **港股异动日报** - 包含 `stocks/` 目录下的 One-Pagers
 
-邮件使用 HTML 格式，支持 Markdown 渲染（表格、列表、链接）。
+邮件使用 HTML 格式，支持 Markdown 渲染（表格、列表、链接）；发送前由 `harness_scraper.glossary` 根据正文实际出现的英文缩写与本体英文 ID 自动在顶部附加「术语说明」（HN/MCP/LLM/RAG/MoE/HSI/HSTECH/IPO/ETF/10Y/bp 等，以及 `sector_resonance`、`eval_verification` 等本体 ID 的中文名称），AI 与港股两封邮件共用同一份术语表；技能规范也要求正文优先写中文名、首次出现用「中文名（缩写/ID）」。
 
 ## 下一步
 

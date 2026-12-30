@@ -24,6 +24,8 @@ from email.mime.multipart import MIMEMultipart
 from pathlib import Path
 from typing import Optional
 
+from harness_scraper.glossary import annotate_abbreviations
+
 # Default output directory for One-Pagers
 DEFAULT_OUTPUT_DIR = Path(__file__).parent.parent / "output"
 
@@ -278,7 +280,7 @@ def send_daily_emails(dry_run: bool = False) -> dict:
 
     # 1. AI Intelligence Email
     ai_dir = base_dir / "ai"
-    ai_content = collect_markdown_files(ai_dir)
+    ai_content = annotate_abbreviations(collect_markdown_files(ai_dir))
 
     if ai_content:
         print(f"\n=== Sending AI Intelligence Email ===")
@@ -295,7 +297,7 @@ def send_daily_emails(dry_run: bool = False) -> dict:
 
     # 2. HK Stocks Email
     stocks_dir = base_dir / "stocks"
-    stocks_content = collect_markdown_files(stocks_dir)
+    stocks_content = annotate_abbreviations(collect_markdown_files(stocks_dir))
 
     if stocks_content:
         print(f"\n=== Sending HK Stocks Email ===")

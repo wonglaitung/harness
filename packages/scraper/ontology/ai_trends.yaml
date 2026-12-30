@@ -1,0 +1,232 @@
+version: 1
+name: AI 行业趋势经验本体
+description: 从 AI 情报报告中按时间窗聚合的趋势分类；用于报告归类和当前 trend 经验总结。
+experience:
+  window_days: 14
+  previous_window_days: 14
+  half_life_days: 14
+trends:
+  - id: agent_runtime
+    name: 智能体运行时、沙箱与 Harness
+    description: 关注 agent 运行时、沙箱隔离、会话循环与编排基础设施的演进。
+    keywords:
+      - agent harness
+      - runtime
+      - 运行时
+      - 沙箱
+      - sandbox
+      - container
+      - 容器
+      - agent loop
+      - orchestrator
+      - 编排
+      - session
+      - 会话
+  - id: security_governance
+    name: 安全、治理与问责
+    description: 关注 AI 系统的安全边界、权限、审计、问责与治理机制。
+    keywords:
+      - security
+      - 安全
+      - safety
+      - alignment
+      - 对齐
+      - governance
+      - 治理
+      - accountability
+      - 问责
+      - audit
+      - 审计
+      - permission
+      - 权限
+      - trust
+      - 信任
+      - ownership
+      - 所有权
+      - compliance
+      - 合规
+      - 监管
+  - id: eval_verification
+    name: 评测、验证与证据
+    description: 关注可复算评测、验证闭环、证据链与正确性证明。
+    keywords:
+      - evaluation
+      - eval
+      - 评测
+      - benchmark
+      - 基准
+      - verification
+      - verify
+      - 验证
+      - evidence
+      - 证据
+      - proof
+      - 证明
+      - attest
+      - 存证
+      - correctness
+      - 正确性
+      - test
+      - 测试
+  - id: memory_context
+    name: 记忆、上下文与状态
+    description: 关注长期记忆、上下文压缩、检索、状态管理与会话延续。
+    keywords:
+      - memory
+      - 记忆
+      - context window
+      - context engineering
+      - context compression
+      - context compaction
+      - 上下文
+      - 压缩
+      - retrieval
+      - 检索
+      - state management
+      - 状态管理
+      - kv cache
+      - 缓存
+  - id: inference_efficiency
+    name: 推理效率与硬件
+    description: 关注推理服务、GPU/CPU、prefill/decode、吞吐延迟与专家驻留。
+    keywords:
+      - inference
+      - 推理
+      - gpu
+      - cpu
+      - prefill
+      - decode
+      - latency
+      - 延迟
+      - throughput
+      - 吞吐
+      - serving
+      - 服务
+      - quantization
+      - 量化
+      - residency
+      - 驻留
+      - accelerator
+      - 加速器
+      - hardware
+      - 芯片
+  - id: model_architecture
+    name: 模型架构与训练方法
+    description: 关注模型结构、注意力、训练方法、蒸馏与推理模型能力演进。
+    keywords:
+      - model architecture
+      - 模型架构
+      - transformer
+      - attention
+      - 注意力
+      - moe
+      - 专家
+      - lora
+      - distillation
+      - 蒸馏
+      - training
+      - 训练
+      - reinforcement
+      - 强化学习
+      - pretraining
+      - 预训练
+      - reasoning model
+      - 推理模型
+  - id: agentic_coding_tools
+    name: 编程、浏览器与工具使用
+    description: 关注 coding agent、浏览器/computer-use、工具调用与软件工程自动化。
+    keywords:
+      - coding
+      - 编程
+      - code
+      - 代码
+      - browser
+      - 浏览器
+      - computer use
+      - computer-use
+      - tool use
+      - 工具
+      - repository
+      - 仓库
+      - github
+      - ide
+      - cli
+      - software engineering
+      - 软件工程
+  - id: protocol_capability
+    name: 协议、技能与能力生态
+    description: 关注 MCP/协议、技能、插件、能力声明、适配器与标准生态。
+    keywords:
+      - mcp
+      - protocol
+      - 协议
+      - skill
+      - 技能
+      - capability
+      - 能力
+      - plugin
+      - 插件
+      - adapter
+      - 适配
+      - registry
+      - 注册表
+      - schema
+      - 契约
+      - standard
+      - 标准
+  - id: multi_agent
+    name: 多智能体与协作
+    description: 关注多智能体协作、群体行为、分工与涌现文化。
+    keywords:
+      - multi-agent
+      - 多智能体
+      - swarm
+      - 群体
+      - collaboration
+      - 协作
+      - team
+      - 团队
+      - culture
+      - 文化
+      - delegation
+      - 委派
+      - emergent
+      - 涌现
+  - id: science_research
+    name: 科研自动化与发现
+    description: 关注 AI 驱动科研、数学/科学发现、自动实验与论文探索。
+    keywords:
+      - research
+      - 研究
+      - science
+      - 科学
+      - math
+      - 数学
+      - paper
+      - 论文
+      - lab
+      - 实验室
+      - discovery
+      - 发现
+      - experiment
+      - 实验
+      - theorem
+      - 定理
+  - id: data_learning
+    name: 数据、合成数据与学习循环
+    description: 关注数据集、合成数据、蒸馏、数据飞轮与持续学习闭环。
+    keywords:
+      - synthetic data
+      - 合成数据
+      - dataset
+      - 数据集
+      - data generation
+      - 数据生成
+      - data flywheel
+      - 数据飞轮
+      - distillation
+      - 蒸馏
+      - learning loop
+      - 学习循环
+      - training data
+      - 训练数据

@@ -10,6 +10,8 @@
 - [04-skills.md](./04-skills.md) - 技能系统
 - [05-cli.md](./05-cli.md) - CLI 使用指南
 - [06-configuration.md](./06-configuration.md) - 配置说明
+- [07-experience-ontology-flywheel.md](./07-experience-ontology-flywheel.md) - 股票经验本体与质量飞轮
+- [08-ai-trends.md](./08-ai-trends.md) - AI 趋势本体与经验总结
 
 ## 项目定位
 

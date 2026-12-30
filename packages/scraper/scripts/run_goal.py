@@ -19,7 +19,7 @@ import asyncio
 import logging
 import os
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 # Add packages to path
@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "packages" / "scraper" / "
 
 from harness import GoalStatus
 from harness_scraper.config import load_config
+from harness_scraper.experience.ai_trends import build_ai_asset_prompt
 from harness_scraper.experience.bundle import current_assets
 from harness_scraper.experience.injection import build_asset_prompt
 from harness_scraper.goal_agent import GoalAgent
@@ -121,6 +122,13 @@ async def run_goal(
         ontology_path, rules_path, _ = current_assets()
         asset_prompt, digest = build_asset_prompt(ontology_path, rules_path)
         print(f"📦 Asset digest: {digest['projection'][:12]}")
+    elif skill == "ai-intelligence":
+        asset_prompt, digest = build_ai_asset_prompt(
+            Path(__file__).parent.parent / "ontology" / "ai_trends.yaml",
+            output_dir,
+            date.today(),
+        )
+        print(f"📦 AI trend asset digest: {digest['projection'][:12]}")
 
     agent = GoalAgent(
         config=config,
