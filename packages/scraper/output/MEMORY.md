@@ -286,7 +286,30 @@
 
 ## 2026-12-29 提取
 
+## 2026-12-30 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-30 港股Alpha早盘终裁 — 回购潮93家3.41亿与南向19.61%/280只双缺口首次补齐·10Y 5.06%再升2bp利差走阔至74bp(第4日站稳5.00%上方)·曦华+107%芯天下+95%但国际发售仅1.76/1.38倍证伪「机构需求回升」·合格左侧=0**
+
+### 新范式/工具
+- **Trapman — Agent-Targeted Tarpit（给 AI 攻击 Agent 的时间/Token 焦油坑）** - https://news.ycombinator.com/show
+
+### 新范式/工具
+- **Reward Seeking — Pressure-Regime Evals + Defense-in-Depth Control Stack** - https://thinkingmachines.ai/blog/taming-reward-seeking/
+
+### 新范式/工具
+- **raea — React/TypeScript as the Render Target（模型的输出直接是可渲染代码，GPU 本地出片）** - https://github.com/trending/typescript?since=daily
+
+### 新范式/工具
+- **Kanti Tiny — Firmware-Resident Neural TTS（254KB 语音即固件，含引擎与词典）** - https://kantiai.com/
+
+### 新范式/工具
+- **gpucc — GPU-as-Compiler-Host（编译全流水线下沉到 GPU 着色器式执行）** - https://news.ycombinator.com/
+
+### 新范式/工具
+- **Marlin — Recurrent KV Memory for Looped Language Models** - https://news.ycombinator.com/ (HN 457 points) · https://arxiv.org/abs/2612.39723
 
 ### 港股分析
 - **2026-12-29 港股Alpha 收市终裁 v2 — fetch_hkex 两次全源失败触发工具降级 · 宏观三读全等(5.04%/4.31%/73bp)· IPO「冰火两重天」首获同日双证据(昆仑新材破发 vs 瑶芯微+97.92%)· 回购潮与南向两缺口明确未补 · 合格左侧=0**
