@@ -1,0 +1,197 @@
+skill: ai-intelligence
+exit_code: 1
+--- log (tail 400) ---
+13:03:31 [INFO] harness_scraper.goal_agent: Loaded skill from repo: /home/runner/work/harness/harness/packages/scraper/skills/ai-intelligence.md
+13:03:31 [INFO] harness_scraper.goal_agent: Loaded skill: ai-intelligence
+13:03:31 [INFO] harness_scraper.goal_agent: Auto-selected tools: ['fetch_rss', 'fetch_hn', 'fetch_show_hn', 'fetch_github_trending', 'fetch_url', 'save_one_pager']
+13:03:31 [INFO] harness.llm.openai: OpenAIClient.__init__: api_key=********, base_url=https://opencode.ai/inference/go/openai/v1
+13:03:32 [INFO] harness.llm.openai: OpenAI module pre-imported, version: 2.38.0
+13:03:33 [INFO] harness.sdk.harness: [AgentHarness] _load_skill_metadata called, id=140356200888336
+13:03:33 [INFO] harness.sdk.harness: [AgentHarness] Total skills in _skill_metadata: 0, unique names: 0
+13:03:33 [INFO] harness_scraper.goal_agent: Running GoalAgent with goal: 提取 AI 行业情报，找到 3 个以上的新范式项目：
+
+1. 抓取 OpenAI 和 Hugging...
+13:03:33 [INFO] harness.loop.goal_loop: Starting goal loop: 提取 AI 行业情报，找到 3 个以上的新范式项目：
+
+1. 抓取 OpenAI 和 HuggingFace RSS 博客
+2. 抓取 Hacker News 高分帖子（>150 points）
+3....
+13:03:33 [INFO] harness.sdk.harness: Tool registry has 6 tools; exposing 6 (skills: -)
+13:03:33 [INFO] harness.core.agent_loop: _run_impl called, prompt length=694, tools=6: ['fetch_rss', 'fetch_hn', 'fetch_show_hn', 'fetch_github_trending', 'fetch_url', 'save_one_pager']
+13:03:33 [INFO] harness.core.agent_loop: Starting loop, max_iterations=25
+13:03:33 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=1
+13:03:33 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:03:33 [INFO] harness.llm.openai: OpenAI API request: messages=2, tools=6
+13:03:33 [INFO] harness.llm.openai: sync_call: Starting API request
+13:03:33 [INFO] harness.llm.openai: Creating OpenAI client instance...
+13:03:33 [INFO] harness.llm.openai: OpenAI client created (sync mode for compatibility)
+13:03:36 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:03:36 [INFO] harness.llm.openai: sync_call: API request completed
+13:03:36 [INFO] harness.llm.openai: OpenAI response received: finish_reason=tool_calls
+13:03:36 [INFO] harness.core.agent_loop: LLM response: content_len=14, stop_reason=StopReason.TOOL_USE, tool_calls=4
+13:03:36 [INFO] harness.core.step_budget: Step budget check: tool=fetch_rss, projected_step=1/10, projected_total=1/200
+13:03:37 [INFO] harness.core.step_budget: Step budget check: tool=fetch_rss, projected_step=2/10, projected_total=2/200
+13:03:37 [INFO] harness.core.step_budget: Step budget check: tool=fetch_hn, projected_step=3/10, projected_total=3/200
+13:03:39 [INFO] harness.core.step_budget: Step budget check: tool=fetch_show_hn, projected_step=4/10, projected_total=4/200
+13:03:41 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=6
+13:03:41 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:03:41 [INFO] harness.llm.openai: OpenAI API request: messages=7, tools=6
+13:03:41 [INFO] harness.llm.openai: sync_call: Starting API request
+13:03:54 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:03:54 [INFO] harness.llm.openai: sync_call: API request completed
+13:03:54 [INFO] harness.llm.openai: OpenAI response received: finish_reason=tool_calls
+13:03:54 [INFO] harness.core.agent_loop: LLM response: content_len=49, stop_reason=StopReason.TOOL_USE, tool_calls=2
+13:03:54 [INFO] harness.core.step_budget: Step budget check: tool=fetch_github_trending, projected_step=1/10, projected_total=5/200
+13:03:55 [INFO] harness.core.step_budget: Step budget check: tool=fetch_github_trending, projected_step=2/10, projected_total=6/200
+13:03:56 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=9
+13:03:56 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:03:56 [INFO] harness.llm.openai: OpenAI API request: messages=10, tools=6
+13:03:56 [INFO] harness.llm.openai: sync_call: Starting API request
+13:04:10 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:04:10 [INFO] harness.llm.openai: sync_call: API request completed
+13:04:10 [INFO] harness.llm.openai: OpenAI response received: finish_reason=tool_calls
+13:04:10 [INFO] harness.core.agent_loop: LLM response: content_len=215, stop_reason=StopReason.TOOL_USE, tool_calls=6
+13:04:10 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=1/10, projected_total=7/200
+13:04:10 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=2/10, projected_total=8/200
+13:04:10 [INFO] harness_scraper.tools.fetch_url: Fetched README from https://raw.githubusercontent.com/constantterm/gln/main/README.md
+13:04:10 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=3/10, projected_total=9/200
+13:04:10 [INFO] harness_scraper.tools.fetch_url: Fetched README from https://raw.githubusercontent.com/facebookresearch/stem-fission/main/README.md
+13:04:10 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=4/10, projected_total=10/200
+13:04:10 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=5/10, projected_total=11/200
+13:04:10 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=6/10, projected_total=12/200
+13:04:10 [INFO] harness_scraper.tools.fetch_url: Fetched README from https://raw.githubusercontent.com/Thysrael/Horizon/main/README.md
+13:04:10 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=16
+13:04:10 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:04:10 [INFO] harness.llm.openai: OpenAI API request: messages=17, tools=6
+13:04:10 [INFO] harness.llm.openai: sync_call: Starting API request
+13:04:27 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:04:27 [INFO] harness.llm.openai: sync_call: API request completed
+13:04:27 [INFO] harness.llm.openai: OpenAI response received: finish_reason=tool_calls
+13:04:27 [INFO] harness.core.agent_loop: LLM response: content_len=37, stop_reason=StopReason.TOOL_USE, tool_calls=4
+13:04:27 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=1/10, projected_total=13/200
+13:04:27 [INFO] harness_scraper.tools.fetch_url: Fetched README from https://raw.githubusercontent.com/Thysrael/Horizon/main/README.md
+13:04:27 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=2/10, projected_total=14/200
+13:04:28 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=3/10, projected_total=15/200
+13:04:28 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=4/10, projected_total=16/200
+13:04:28 [INFO] harness.core.agent_loop: Injected circuit breaker stop message
+13:04:28 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=23
+13:04:28 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:04:28 [INFO] harness.llm.openai: OpenAI API request: messages=24, tools=6
+13:04:28 [INFO] harness.llm.openai: sync_call: Starting API request
+13:05:11 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:05:11 [INFO] harness.llm.openai: sync_call: API request completed
+13:05:11 [INFO] harness.llm.openai: OpenAI response received: finish_reason=stop
+13:05:11 [INFO] harness.core.agent_loop: LLM response: content_len=6251, stop_reason=StopReason.END_TURN, tool_calls=0
+13:05:11 [INFO] harness.core.agent_loop: Loop completed, iterations=4, content_len=6251
+13:05:11 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:05:11 [INFO] harness.llm.openai: OpenAI API request: messages=2, tools=0
+13:05:11 [INFO] harness.llm.openai: sync_call: Starting API request
+13:05:14 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:05:14 [INFO] harness.llm.openai: sync_call: API request completed
+13:05:14 [INFO] harness.llm.openai: OpenAI response received: finish_reason=stop
+13:05:14 [INFO] harness.loop.goal_loop: Context reset 1/1
+13:05:14 [INFO] harness.sdk.harness: Tool registry has 6 tools; exposing 6 (skills: -)
+13:05:14 [INFO] harness.core.agent_loop: _run_impl called, prompt length=1681, tools=6: ['fetch_rss', 'fetch_hn', 'fetch_show_hn', 'fetch_github_trending', 'fetch_url', 'save_one_pager']
+13:05:14 [INFO] harness.core.agent_loop: Starting loop, max_iterations=25
+13:05:14 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=1
+13:05:14 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:05:14 [INFO] harness.llm.openai: OpenAI API request: messages=2, tools=6
+13:05:14 [INFO] harness.llm.openai: sync_call: Starting API request
+13:05:18 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:05:18 [INFO] harness.llm.openai: sync_call: API request completed
+13:05:18 [INFO] harness.llm.openai: OpenAI response received: finish_reason=tool_calls
+13:05:18 [INFO] harness.core.agent_loop: LLM response: content_len=37, stop_reason=StopReason.TOOL_USE, tool_calls=2
+13:05:18 [INFO] harness.core.step_budget: Step budget check: tool=fetch_show_hn, projected_step=1/10, projected_total=1/200
+13:05:20 [INFO] harness.core.step_budget: Step budget check: tool=fetch_hn, projected_step=2/10, projected_total=2/200
+13:05:21 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=4
+13:05:21 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:05:21 [INFO] harness.llm.openai: OpenAI API request: messages=5, tools=6
+13:05:21 [INFO] harness.llm.openai: sync_call: Starting API request
+13:05:27 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:05:27 [INFO] harness.llm.openai: sync_call: API request completed
+13:05:27 [INFO] harness.llm.openai: OpenAI response received: finish_reason=tool_calls
+13:05:27 [INFO] harness.core.agent_loop: LLM response: content_len=36, stop_reason=StopReason.TOOL_USE, tool_calls=3
+13:05:27 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=1/10, projected_total=3/200
+13:05:27 [INFO] harness_scraper.tools.fetch_url: Fetched README from https://raw.githubusercontent.com/constantterm/gln/main/README.md
+13:05:27 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=2/10, projected_total=4/200
+13:05:27 [INFO] harness_scraper.tools.fetch_url: Fetched README from https://raw.githubusercontent.com/facebookresearch/stem-fission/main/README.md
+13:05:27 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=3/10, projected_total=5/200
+13:05:29 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=8
+13:05:29 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:05:29 [INFO] harness.llm.openai: OpenAI API request: messages=9, tools=6
+13:05:29 [INFO] harness.llm.openai: sync_call: Starting API request
+13:05:31 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:05:31 [INFO] harness.llm.openai: sync_call: API request completed
+13:05:31 [INFO] harness.llm.openai: OpenAI response received: finish_reason=tool_calls
+13:05:31 [INFO] harness.core.agent_loop: LLM response: content_len=63, stop_reason=StopReason.TOOL_USE, tool_calls=2
+13:05:31 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=1/10, projected_total=6/200
+13:05:32 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=2/10, projected_total=7/200
+13:05:32 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=12
+13:05:32 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:05:32 [INFO] harness.llm.openai: OpenAI API request: messages=13, tools=6
+13:05:32 [INFO] harness.llm.openai: sync_call: Starting API request
+13:05:39 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:05:39 [INFO] harness.llm.openai: sync_call: API request completed
+13:05:39 [INFO] harness.llm.openai: OpenAI response received: finish_reason=tool_calls
+13:05:39 [INFO] harness.core.agent_loop: LLM response: content_len=69, stop_reason=StopReason.TOOL_USE, tool_calls=2
+13:05:39 [INFO] harness.core.step_budget: Step budget check: tool=fetch_github_trending, projected_step=1/10, projected_total=8/200
+13:05:39 [INFO] harness.core.step_budget: Step budget check: tool=fetch_github_trending, projected_step=2/10, projected_total=9/200
+13:05:40 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=15
+13:05:40 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:05:40 [INFO] harness.llm.openai: OpenAI API request: messages=16, tools=6
+13:05:40 [INFO] harness.llm.openai: sync_call: Starting API request
+13:05:51 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:05:51 [INFO] harness.llm.openai: sync_call: API request completed
+13:05:51 [INFO] harness.llm.openai: OpenAI response received: finish_reason=tool_calls
+13:05:51 [INFO] harness.core.agent_loop: LLM response: content_len=62, stop_reason=StopReason.TOOL_USE, tool_calls=2
+13:05:51 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=1/10, projected_total=10/200
+13:05:51 [INFO] harness_scraper.tools.fetch_url: Fetched README from https://raw.githubusercontent.com/Panniantong/Agent-Reach/main/README.md
+13:05:51 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=2/10, projected_total=11/200
+13:05:51 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=18
+13:05:51 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:05:51 [INFO] harness.llm.openai: OpenAI API request: messages=19, tools=6
+13:05:51 [INFO] harness.llm.openai: sync_call: Starting API request
+13:06:04 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:06:04 [INFO] harness.llm.openai: sync_call: API request completed
+13:06:04 [INFO] harness.llm.openai: OpenAI response received: finish_reason=tool_calls
+13:06:04 [INFO] harness.core.agent_loop: LLM response: content_len=37, stop_reason=StopReason.TOOL_USE, tool_calls=2
+13:06:04 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=1/10, projected_total=12/200
+13:06:04 [INFO] harness.core.step_budget: Step budget check: tool=fetch_url, projected_step=2/10, projected_total=13/200
+13:06:04 [INFO] harness.core.agent_loop: Injected circuit breaker stop message
+13:06:04 [INFO] harness.core.agent_loop: Calling LLM, attempt=1, messages=23
+13:06:04 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:06:04 [INFO] harness.llm.openai: OpenAI API request: messages=24, tools=6
+13:06:04 [INFO] harness.llm.openai: sync_call: Starting API request
+13:06:24 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:06:24 [INFO] harness.llm.openai: sync_call: API request completed
+13:06:25 [INFO] harness.llm.openai: OpenAI response received: finish_reason=stop
+13:06:25 [INFO] harness.core.agent_loop: LLM response: content_len=5008, stop_reason=StopReason.END_TURN, tool_calls=0
+13:06:25 [INFO] harness.core.agent_loop: Loop completed, iterations=6, content_len=5008
+13:06:25 [INFO] harness.llm.openai: OpenAI call starting: model=deepseek-v4.1-flash, base_url=https://opencode.ai/inference/go/openai/v1
+13:06:25 [INFO] harness.llm.openai: OpenAI API request: messages=2, tools=0
+13:06:25 [INFO] harness.llm.openai: sync_call: Starting API request
+13:06:27 [INFO] httpx: HTTP Request: POST https://opencode.ai/inference/go/openai/v1/chat/completions "HTTP/1.1 200 OK"
+13:06:27 [INFO] harness.llm.openai: sync_call: API request completed
+13:06:27 [INFO] harness.llm.openai: OpenAI response received: finish_reason=stop
+13:06:27 [INFO] harness.loop.goal_loop: Context reset 2/1
+13:06:27 [WARNING] harness.loop.goal_loop: Max context resets (1) exceeded
+13:06:27 [WARNING] harness_scraper.goal_agent: Goal not achieved: GoalStatus.MAX_RESETS after 10 iterations
+📦 AI trend asset digest: 44ef03135c3f
+
+🎯 Goal: 提取 AI 行业情报，找到 3 个以上的新范式项目：
+
+1. 抓取 OpenAI 和 HuggingFace RSS 博客
+2. 抓取 Hacker News 高分帖子（>150 points）
+3....
+📋 Success Criteria: 生成至少 3 个 One-Pager，每个包含：项目名、新概念定义、首发时间、社区热度证据
+⏱️ Max Iterations: 25, Timeout: 1800s, Context Resets: 1
+
+
+=== Result ===
+Status: GoalStatus.MAX_RESETS
+Iterations: 10
+Elapsed: 174.4s
+❌ Goal not achieved: GoalStatus.MAX_RESETS
+
+Generated 0 One-Pagers:
+No files generated
