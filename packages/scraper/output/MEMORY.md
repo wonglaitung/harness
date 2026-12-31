@@ -288,7 +288,27 @@
 
 ## 2026-12-30 提取
 
+## 2026-12-31 提取
+
 ## 注意事项
+
+### 港股分析
+- **2026-12-31 港股Alpha年末收官终裁 — 10年期美债5.18%·利差走阔至88基点否决再加固 · 半日市收盘口径双源冲突降级待验证 · 回购与南向双缺口第3日无读数 · 合格左侧=0**
+
+### 新范式/工具
+- **tokenizers v1.0.0 — Per-Release Throughput Race as Public Benchmark（逐版本吞吐竞速即公开基准）** - https://huggingface.co/blog/tokenizers-v1-release
+
+### 新范式/工具
+- **Picgrep — Image-Query-as-Grep-Expression（图像查询即 grep 表达式）+ Contact-Sheet-as-Agent-Output（拼版图即交付单元）** - https://news.ycombinator.com/show (Show HN 114 points)
+
+### 新范式/工具
+- **Computer, Please — SSH-Key-as-Account（公钥即账号）+ Model-Credentials-Out-of-VM（模型凭证不进虚拟机）** - https://computerplease.dev/ (HN 285 points)
+
+### 新范式/工具
+- **Shrooms.md — Context Pharmacology / Skill-as-Dose（技能即剂量：把「重新语境化」做成可分级注入的技能）** - https://news.ycombinator.com/ (HN 649 points)
+
+### 新范式/工具
+- **Cache-Evidence Disclosure（本地缓存取证式披露）— Claude Desktop 缓存中第三方追踪器明文会话标题证据集** - https://news.ycombinator.com/ (HN 838 points)
 
 ### 港股分析
 - **2026-12-30 港股Alpha收市前增量终裁 — 宏观三读全等(5.06%/4.32%/74bp)·智谱跌超10%与MINIMAX跌超17%大模型链二次崩塌获原文span·深演智能连续三日各跌超40%首次确认·量价工具降级延续·合格左侧=0**
