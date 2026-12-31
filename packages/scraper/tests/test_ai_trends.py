@@ -160,9 +160,11 @@ def test_ai_trend_overview_is_chinese_and_compact(tmp_path):
 
 def test_email_composition_order_and_no_ids():
     import importlib.util
+    from pathlib import Path
 
+    script_path = Path(__file__).resolve().parents[1] / "scripts" / "send_intelligence_email.py"
     spec = importlib.util.spec_from_file_location(
-        "send_intelligence_email", "packages/scraper/scripts/send_intelligence_email.py"
+        "send_intelligence_email", str(script_path)
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
