@@ -290,7 +290,30 @@
 
 ## 2026-12-31 提取
 
+## 2027-01-01 提取
+
 ## 注意事项
+
+### 港股分析
+- **2027-01-01 港股Alpha 二次增量补验 — IPO供给全年定格138家/4130.85亿港元·2027三机构预测回落20%-27%构成双向裁决 · 农业银行早盘创历史新高首获具名读数 · 宏观第2读全等(5.20%/4.31%/89基点) · 合格左侧=0**
+
+### 港股分析
+- **2027-01-01 港股Alpha元旦休市终裁 — 10年期美债5.20%+2年期4.31%=利差89bp双端同步上行(第4次连升)·否决再加固·半日市板块领涨领跌明细首获·合格左侧=0**
+
+### 新范式/工具
+- **ARTEX — Agent-as-Attacker 与「群体共享地图」的攻防范式（94 起具名攻击 / 计划者-工人-报告者三环）** - https://stopartex.com/ttps
+
+### 新范式/工具
+- **Performance Prompts — 性能工程第三纪元：提示词即性能制品 + AI 分析器必须被打分** - https://www.brendangregg.com/blog/2026-12-29/performance-prompts.html
+
+### 新范式/工具
+- **Opt-Out Non-Binding Telemetry — 隐私开关失效与本地缓存取证（ChatGPT Desktop 未提交代码自动外传）** - https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass
+
+### 新范式/工具
+- **Blood Ouroboros — 语言覆盖饱和（Empirical Saturation）作为能力上限证据** - https://ghuntley.com/quine/
+
+### 新范式/工具
+- **River-1-Base — 稀疏度优先预训练（Sparsity-First Pretraining）+ Engram 条件记忆** - https://river.ai/river-1-base
 
 ### 港股分析
 - **2026-12-31 港股Alpha年末收官终裁 — 10年期美债5.18%·利差走阔至88基点否决再加固 · 半日市收盘口径双源冲突降级待验证 · 回购与南向双缺口第3日无读数 · 合格左侧=0**
