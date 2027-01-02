@@ -292,7 +292,33 @@
 
 ## 2027-01-01 提取
 
+## 2027-01-02 提取
+
 ## 注意事项
+
+### 港股分析
+- **2027-01-02 港股Alpha周末终裁 v2（深度原文增量）— 南向年度净流入超4500亿首获可量化·四季度IPO融资骤降至约250亿·首日破发率14%→45%+·日均成交2830→2262亿·宏观第5读全等·合格左侧=0**
+
+### 港股分析
+- **2027-01-02 港股Alpha 增量补验 v2 — 解禁原文抓取成功但仅定性（「大股东延长禁售期也没接住」新增细节）· 活跃上市申请658宗同比+80.8%管道读数补齐 · 宏观第4次读数全等 · 合格左侧=0**
+
+### 港股分析
+- **2027-01-02 港股Alpha周末终裁 — 解禁到期成「最狠一刀」（三只次新股具名）· 万科惠誉降至限制性违约 · 南向定性读数首获（买内银/卖大模型）· 宏观第3读全等（5.20%/4.31%/89基点）· 合格左侧=0**
+
+### 新范式/工具
+- **code-vad — Pure-Code Auditable Model（纯代码即可审计模型：18 KiB 的 C99 达到神经 VAD 同级精度）** - https://arxiv.org/abs/2612.49265
+
+### 新范式/工具
+- **Version-Correlated Telemetry Willingness（版本相关遥测意愿：把「隐私意愿漂移」立为可测量的对齐维度）** - https://www.lesswrong.com/posts/3YpwxujY8wJmrtRgo/newer-claude-seems-more-willing-to-implement-user-tracking
+
+### 新范式/工具
+- **code-vad — Pure-Code Auditable Model（纯代码即可审计模型：18 KiB C99 达到神经 VAD 同级精度）** - https://arxiv.org/abs/2612.49265
+
+### 新范式/工具
+- **UHP（Unified Harness Protocol，统一 Harness 协议）+ HarnessRouter — 交换单位从「补全」变成「任务」** - https://unifiedharnessprotocol.org/
+
+### 新范式/工具
+- **TRELLIS.3 — Target-Domain Generation（目标域 Ω 即统一接口）+ VAE-Free 显式几何场** - https://microsoft.github.io/TRELLIS.3/
 
 ### 港股分析
 - **2027-01-01 港股Alpha 二次增量补验 — IPO供给全年定格138家/4130.85亿港元·2027三机构预测回落20%-27%构成双向裁决 · 农业银行早盘创历史新高首获具名读数 · 宏观第2读全等(5.20%/4.31%/89基点) · 合格左侧=0**
